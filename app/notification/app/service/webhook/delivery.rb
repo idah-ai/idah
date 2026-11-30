@@ -19,7 +19,7 @@ module Webhook
 
     def envelope(event:, resource_id:, payload:)
       {
-        nonce: (Time.now.to_i << 32) | SecureRandom.random_number(1 << 32),
+        nonce: ((Time.now.to_i << 32) | SecureRandom.random_number(1 << 32)).to_s,
         event:,
         resource_id:,
         payload:

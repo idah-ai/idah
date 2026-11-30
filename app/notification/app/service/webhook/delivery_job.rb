@@ -7,16 +7,29 @@ module Webhook
     self.max_retries = 8
 
     def run_impl
+      authorization = arguments[:authorization]
+      return skip("missing authorization metadata") unless authorization.is_a?(Hash)
+
       webhook = webhooks.find(arguments[:webhook_id])
       return unless webhook
 
-      unless webhook.enabled
-        update_job(response: "not sent: webhook disabled")
-        return
-      end
+      return skip("webhook disabled") unless webhook.enabled
 
       begin
-        http_code, response = Delivery.post(webhook, arguments[:body])
+        access = Access.new(Verse::Auth::Context[:system])
+        recipients = access.recipients([webhook], authorization, retry_on_failure: true)
+        return skip("webhook owner is no longer authorized") unless recipients.key?(webhook)
+
+        body = arguments.fetch(:body)
+        payload = body.fetch(:payload)
+        if payload.key?(:organization_ids)
+          organization_ids = payload.fetch(:organization_ids) & recipients.fetch(webhook)
+          return skip("webhook owner is no longer authorized") if organization_ids.empty?
+
+          body = body.merge(payload: payload.merge(organization_ids:))
+        end
+
+        http_code, response = Delivery.post(webhook, body)
       rescue StandardError
         update_job(http_code: nil, response: nil)
         raise
@@ -27,6 +40,11 @@ module Webhook
     end
 
     private
+
+    def skip(reason)
+      update_job(http_code: nil, response: nil)
+      emit(:error, error: "not sent: #{reason}", retryable: false)
+    end
 
     def update_job(attributes) = jobs.no_event { _1.update!(job_id, attributes) }
 

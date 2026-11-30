@@ -15,8 +15,8 @@ module Jobs
       )
     end
 
-    def show(id, included: [])
-      repo.find!(id, included:)
+    def show(webhook_id, id, included: [])
+      repo.find_for_webhook!(webhook_id, id, included:)
     end
 
     def cleanup

@@ -22,7 +22,11 @@ class WebhookJobsExpo < BaseExpo
       end
     end
 
-    show
+    show do
+      body do |service|
+        service.show(params[:webhook_id], params[:resource_id], included: params.fetch(:included, []))
+      end
+    end
   end
 
   expose on_schedule("30 0 * * *") do

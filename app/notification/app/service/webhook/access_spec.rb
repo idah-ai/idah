@@ -69,7 +69,7 @@ RSpec.describe Webhook::Access, database: true do
   end
 
   def allowed_ids(rule)
-    access.allowed(all_hooks, rule).map(&:account_id)
+    access.recipients(all_hooks, rule || { rule: "role" }).keys.map(&:account_id)
   end
 
   describe "owner status" do
@@ -92,7 +92,7 @@ RSpec.describe Webhook::Access, database: true do
 
   describe "org rule" do
     it "allows admins and owners of the organization, without asking dataset" do
-      expect(allowed_ids({ rule: "org", organization_ids: ["1"] })).to contain_exactly(1, 2)
+      expect(allowed_ids({ rule: "org", organization_ids: [1] })).to contain_exactly(1, 2)
       expect(a_request(:post, %r{dataset/access})).not_to have_been_made
     end
   end

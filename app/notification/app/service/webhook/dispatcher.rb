@@ -35,7 +35,8 @@ module Webhook
       subscribed = subscribed_to(handler)
       return if subscribed.empty? || !handler.match.call(message)
 
-      recipients = Access.new(auth_context).allowed(subscribed, handler.check&.call(message))
+      rule = handler.check&.call(message) || { rule: "role" }
+      recipients = Access.new(auth_context).recipients(subscribed, rule)
       return if recipients.empty?
 
       resource_id = message.content[:resource_id]
@@ -43,10 +44,13 @@ module Webhook
       at = message.content.dig(:metadata, :at)
       at = at.iso8601(6) if at.is_a?(Time)
 
-      recipients.each do |webhook|
+      recipients.each do |webhook, organization_ids|
+        authorization = organization_ids ? rule.merge(organization_ids:) : rule
+        recipient_payload = payload.key?(:organization_ids) ? payload.merge(organization_ids:) : payload
+        body = Delivery.envelope(event: handler.id, resource_id:, payload: recipient_payload)
         jobs.enqueue(
           job_class: DeliveryJob.name,
-          arguments: { webhook_id: webhook.id, body: Delivery.envelope(event: handler.id, resource_id:, payload:) },
+          arguments: { webhook_id: webhook.id, body:, authorization: },
           webhook_id: webhook.id,
           # A bus event can be delivered twice: one job per webhook, event and occurrence.
           unicity: [webhook.id, handler.id, resource_id, at].join(":"),
