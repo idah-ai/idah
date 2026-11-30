@@ -6,6 +6,7 @@ Verse.on_boot do
     ExportsExpo,
     JobsExpo,
     ProjectMembership::CacheExpo,
-    StorageRegistry::EvictionExpo
+    StorageRegistry::EvictionExpo,
+    AccessExpo
   ].each(&:register)
 end

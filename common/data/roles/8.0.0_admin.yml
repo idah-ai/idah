@@ -46,6 +46,10 @@ admin:
     - "setting:storage_targets.test.*"
     - "setting:storage_targets.list_available.*"
 
+    # Notification Service
+    - "notification:webhooks.*.own"
+    - "notification:jobs.read.own"
+
     # Sync Service
     - "sync:jobs.read.*"
     - "sync:exports.read.*"
