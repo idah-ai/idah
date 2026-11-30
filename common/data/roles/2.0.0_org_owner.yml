@@ -32,6 +32,8 @@ org_owner:
     - "dataset:note_feeds.*.as_org_owner"
     - "dataset:note_comments.*.as_org_owner"
     - "dataset:entry_stats.read.as_org_owner"
+    - "dataset:entry_category_counts.read.as_org_owner"
+    - "dataset:entry_work_times.read.as_org_owner"
     - "dataset:label_config_templates.*.as_org_owner"
     - "dataset:feedback_config_templates.*.as_org_owner"
 
@@ -41,6 +43,8 @@ org_owner:
 
     # Setting Service
     - "setting:account_settings.*.own"
+    # Storage targets their organizations may pick for a new project.
+    - "setting:storage_targets.list_available.as_org_owner"
 
     # Notification Service
     - "notification:webhooks.*.own"

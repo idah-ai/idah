@@ -107,7 +107,7 @@ RSpec.describe Webhook::Dispatcher, database: true do
       resource_id: "7",
       payload: { project: { name: "Renamed", organization_id: 1 } }
     )
-    expect(job.arguments[:body][:nonce]).to be_a(Integer)
+    expect(job.arguments[:body][:nonce]).to be_a(String)
   end
 
   it "skips disabled, unsubscribed and role-not-allowed webhooks" do
@@ -179,9 +179,14 @@ RSpec.describe Webhook::Dispatcher, database: true do
     create_webhook(events: ["dataset.project.updated"])
     stub_show("dataset/projects/7", { name: "Renamed" })
 
-    2.times { publish("dataset:projects", "updated", resource_id: "7") }
+    publish("dataset:projects", "updated", resource_id: "7")
+    nonce = jobs.index({}).first.arguments.dig(:body, :nonce)
+    publish("dataset:projects", "updated", resource_id: "7")
 
     expect(jobs.index({}).count).to eq 1
+    job = jobs.index({}).first
+    expect(job.arguments.dig(:body, :nonce)).to eq(nonce)
+    expect(job[:arguments][:authorization]).to include(rule: "allowed")
   end
 
   it "enqueues each occurrence of an event, even within the same second" do
@@ -356,7 +361,10 @@ RSpec.describe Webhook::Dispatcher, database: true do
       expect(delivered(admin_hook)).to include("iam.organization.owner.added")
       expect(delivered(org_owner_hook)).to eq ["iam.organization.owner.added"]
       expect(jobs.index({ webhook_id: org_owner_hook }).first.arguments.dig(:body, :payload))
-        .to eq(account: { id: "9" }, organization_ids: %w[1 3])
+        .to eq(account: { id: "9" }, organization_ids: ["1"])
+      admin_jobs = jobs.index({ webhook_id: admin_hook })
+      owner_added = admin_jobs.find { _1.arguments.dig(:body, :event) == "iam.organization.owner.added" }
+      expect(owner_added.arguments.dig(:body, :payload, :organization_ids)).to eq(%w[1 3])
     end
 
     it "sends owner.removed when organizations leave an org owner's scope, by edit or org deletion" do
@@ -369,6 +377,32 @@ RSpec.describe Webhook::Dispatcher, database: true do
       expect(delivered(org_owner_hook)).to eq ["iam.organization.owner.removed"]
       expect(jobs.index({ webhook_id: org_owner_hook }).first.arguments.dig(:body, :payload))
         .to eq(account: { id: "9" }, organization_ids: ["1"])
+    end
+
+    it "isolates the payload for owners with overlapping scopes" do
+      second_hook = create_webhook(events: ["iam.organization.owner.removed"], role_name: "org_owner", account_id: 5)
+      stub_request(:get, %r{\Ahttp://idah\.test/iam/accounts\?}).to_return(
+        status: 200,
+        body: JSON.generate(
+          data: [
+            { type: "iam:accounts", id: "2",
+              attributes: { role_name: "org_owner", role_scope: { org: %w[1 2] }, enabled: true } },
+            { type: "iam:accounts", id: "5",
+              attributes: { role_name: "org_owner", role_scope: { org: %w[2 3] }, enabled: true } }
+          ]
+        ),
+        headers: { "Content-Type" => "application/json" }
+      )
+
+      account_updated(
+        { role_scope: { org: [] } },
+        { previous_role_name: "org_owner", previous_role_scope: { org: %w[1 2 3 4] } }
+      )
+
+      expect(jobs.index({ webhook_id: org_owner_hook }).first.arguments.dig(:body, :payload, :organization_ids))
+        .to eq(%w[1 2])
+      expect(jobs.index({ webhook_id: second_hook }).first.arguments.dig(:body, :payload, :organization_ids))
+        .to eq(%w[2 3])
     end
 
     it "treats a demotion from org owner as removal from all its organizations" do

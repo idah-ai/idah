@@ -7,13 +7,24 @@ module Webhook
   class Access < Verse::Service::Base
     use_system_repo webhooks: Webhook::Repository
 
-    def allowed(subscribed, rule)
+    # Maps eligible webhooks to their authorized organization IDs, when applicable.
+    def recipients(subscribed, rule, retry_on_failure: false)
       owners = current_owners(subscribed)
       subscribed = subscribed.select { |webhook| active_owner?(webhook, owners) }
-      return subscribed if subscribed.empty? || rule.nil?
+      return {} if subscribed.empty?
 
-      allowed_ids = allowed_account_ids(subscribed.map { owners[_1.account_id.to_s] }.uniq, rule)
-      subscribed.select { allowed_ids.include?(_1.account_id) }
+      case rule[:rule]
+      when "role"
+        subscribed.to_h { |webhook| [webhook, nil] }
+      when "org"
+        org_recipients(subscribed, owners, rule.fetch(:organization_ids).map(&:to_s))
+      when "allowed"
+        principals = subscribed.map { owners.fetch(_1.account_id.to_s) }.uniq
+        allowed_ids = check_with_service(principals, rule, retry_on_failure:)
+        subscribed.select { allowed_ids.include?(_1.account_id) }.to_h { |webhook| [webhook, nil] }
+      else
+        {}
+      end
     end
 
     private
@@ -35,25 +46,27 @@ module Webhook
       false
     end
 
-    def allowed_account_ids(owners, rule)
-      return org_members(owners, rule[:organization_ids]) if rule[:rule].to_s == "org"
-
-      check_with_service(owners, rule)
+    def org_recipients(subscribed, owners, organization_ids)
+      subscribed.each_with_object({}) do |webhook, recipients|
+        owner = owners.fetch(webhook.account_id.to_s)
+        ids = owner.role_name == "admin" ? organization_ids : organization_ids & org_scope(owner)
+        recipients[webhook] = ids unless ids.empty? && owner.role_name != "admin"
+      end
     end
 
-    def org_members(owners, organization_ids)
-      ids = organization_ids.map(&:to_s)
-      owners.select { |owner| owner.role_name == "admin" || org_scope(owner).intersect?(ids) }.map { _1.id.to_i }
-    end
-
-    def check_with_service(owners, rule)
+    def check_with_service(owners, rule, retry_on_failure:)
       principals = owners.map do |owner|
         { account_id: owner.id.to_i, role_name: owner.role_name, role_scope: owner.role_scope || {} }
       end
 
-      Api[:idah].public_send(rule[:service]).access.check(**rule.except(:service).compact, principals:)
+      allowed_ids = Api[:idah].public_send(rule[:service]).access.check(**rule.except(:service).compact, principals:)
+      raise "invalid authorization response" unless allowed_ids.is_a?(Array)
+
+      allowed_ids
     rescue StandardError => e
       Verse.logger&.error { "[WEBHOOK] #{rule[:service]} access check failed: #{e.class}: #{e.message}" }
+      raise "webhook authorization service unavailable" if retry_on_failure
+
       []
     end
 

@@ -7,7 +7,7 @@ module Jobs
     field :id, type: String, primary: true
     field :job_class, type: String, visible: false
 
-    field :arguments, type: Hash
+    field :arguments, type: Hash, visible: false
 
     field :priority, type: Integer, visible: false
     field :status, type: String
@@ -116,6 +116,10 @@ module Jobs
 
     def cleanup
       table.where(status: %w[completed errored]).where { updated_at < Time.now - RETENTION }.delete
+    end
+
+    def find_for_webhook!(webhook_id, id, included:)
+      find_by!({ webhook_id:, id: }, included:)
     end
 
     def scoped(action)

@@ -282,7 +282,7 @@ RSpec.describe WebhooksExpo, type: :exposition, database: true do
       expect(
         a_request(:post, public_url).with { |request|
           body = JSON.parse(request.body, symbolize_names: true)
-          body[:event] == "ping" && body[:resource_id] == id.to_s &&
+          body[:event] == "ping" && body[:resource_id] == id.to_s && body[:nonce].is_a?(String) &&
             request.headers["X-Signature"]&.start_with?("sha256=")
         }
       ).to have_been_made.once

@@ -90,16 +90,15 @@ module Jobs
       end
 
       catch :stop do
-        Verse.logger&.info {
-          "Processing job #{klass.name}:#{job.id} with arguments #{job.arguments.inspect[0..100]}"
-        }
+        Verse.logger&.info { "Processing job #{klass.name}:#{job.id}" }
         klass.new(job.id, job.arguments).run do |command, **opts|
           case command
           when :error
             error = opts[:error]
             error_message = error.is_a?(String) ? error : "#{error.class}: #{error.message}"
 
-            if job.retry_count < (klass.max_retries || 0)
+            retryable = opts.fetch(:retryable, true)
+            if retryable && job.retry_count < (klass.max_retries || 0)
               retry_delay = 5 * (2 ** (job.retry_count * 1.5)).to_i
 
               Verse.logger&.warn{
@@ -110,9 +109,9 @@ module Jobs
               jobs.reschedule(job.id, scheduled_at: Time.now + retry_delay, error: error_message)
             else
               jobs.error(job.id, error_message)
+              reason = retryable ? "Max retries (#{klass.max_retries}) reached" : "Permanent failure"
               Verse.logger&.error{
-                "Job #{job.id} failed with error: #{error_message}. " \
-                "Max retries (#{klass.max_retries}) reached, marking as failed."
+                "Job #{job.id} failed with error: #{error_message}. #{reason}, marking as failed."
               }
             end
 

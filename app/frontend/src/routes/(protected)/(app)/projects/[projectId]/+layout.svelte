@@ -11,6 +11,7 @@
   import PageLoading from "@/components/app/page/page-loading.svelte";
   import PageProvider from "@/components/app/page/page-provider.svelte";
   import ProjectDropdownMenu from "@/components/app/projects/dropdowns/project-dropdown-menu.svelte";
+  import ProjectStorageTargetLabel from "@/components/app/projects/storage-target/project-storage-target-label.svelte";
   import InviteMemberButton from "@/components/app/projects/members/buttons/invite-member-button.svelte";
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
   import Text from "@/components/ui/text/Text.svelte";
@@ -20,6 +21,9 @@
   import { ProjectRecord, projectsBackendDataSource } from "@/data/model/dataset/projects/project-record";
   import { authStatus } from "@/security/AuthContext";
   import { refetches } from "@/utils/refetch";
+
+  import type { ProjectStorageTargetSummary } from "@/data/model/setting/storage_target/utils";
+  import type { ProjectMemberScope } from "@/security/types";
 
   // Props
   interface Props {
@@ -40,28 +44,43 @@
   setContext("project", project);
 
   // Functions
-  async function fetchProject(): Promise<{ project: ProjectRecord }> {
+  async function fetchProject(): Promise<{
+    project: ProjectRecord;
+    storageTarget: ProjectStorageTargetSummary | null;
+  }> {
     const requestedProjectId = projectId;
     const projectRes = await projectsBackendDataSource.get(requestedProjectId, {
       fields: {
-        [ProjectRecord.type]: ["name", "description", "organization_id"],
+        [ProjectRecord.type]: ["name", "description", "organization_id", "storage_target_id"],
       },
     });
     if (requestedProjectId === projectId) Object.assign(project, projectRes.data);
-    return { project };
+
+    // Only projects in a dedicated storage target say where their files are.
+    const storageTarget = (projectRes.meta?.storage_target as ProjectStorageTargetSummary | undefined) ?? null;
+    return { project, storageTarget };
   }
 
-  function getProjectPermissions(projectId: string) {
+  async function getProjectTabs(projectId: string): Promise<typeof projectTabs> {
     const currentAccount = $authStatus.authContext;
-
-    return {
-      dashboard: Promise.resolve(currentAccount?.canOnProject("read", "dataset:datasets", projectId, "project_owner"))
-        .then(Boolean)
-        .catch(() => false),
-      exports: Promise.resolve(currentAccount?.canOnProject("read", "sync:exports", projectId, "project_owner"))
-        .then(Boolean)
-        .catch(() => false),
+    const as_project_owner: { as_user: ProjectMemberScope } = {
+      as_user: { projectId, projectMemberRoles: ["project_owner"] },
     };
+
+    let tabs = projectTabs.filter((tab) => tab.value !== "dashboard" && tab.value !== "exports");
+
+    try {
+      const [canReadExport, canReadDashboard] = await Promise.all([
+        currentAccount?.canOnProject("read", "sync:exports", projectId, "project_owner"),
+        currentAccount?.can("read", "dataset:datasets", ["as_org_owner", as_project_owner]),
+      ]);
+      tabs = projectTabs.filter(
+        (tab) => (tab.value !== "exports" || canReadExport) && (tab.value !== "dashboard" || canReadDashboard),
+      );
+    } catch {
+      /* Keep restricted tabs hidden if access cannot be checked. */
+    }
+    return tabs;
   }
 
   function handleTabChange(value: ProjectTab): void {
@@ -72,68 +91,67 @@
 {#key $refetches.projects.get}
   {#await fetchProject()}
     <PageLoading />
-  {:then { project }}
-    {@const permissions = getProjectPermissions(project.id)}
-    <PageProvider
-      name="project-detail"
-      roles={["admin", "org_owner", "user"]}
-      action="read"
-      resource="dataset:projects"
-    >
-      {#if !isDatasetPage}
-        <PageHeader>
-          {#snippet slotTitle()}
-            <div class="flex items-center gap-2">
-              <Text size="h2" weight="semibold">{project.name}</Text>
-              <ProjectDropdownMenu {projectId} align="center" />
+  {:then { project, storageTarget }}
+    {#await getProjectTabs(project.id)}
+      <PageLoading />
+    {:then tabs}
+      <PageProvider
+        name="project-detail"
+        roles={["admin", "org_owner", "user"]}
+        action="read"
+        resource="dataset:projects"
+      >
+        {#if !isDatasetPage}
+          <PageHeader>
+            {#snippet slotTitle()}
+              <div class="flex items-center gap-2">
+                <Text size="h2" weight="semibold">{project.name}</Text>
+                <ProjectDropdownMenu {projectId} align="center" />
+              </div>
+
+              {#if project.description}
+                <Text class="text-muted-foreground" size="sm">{project.description}</Text>
+              {/if}
+
+              {#if storageTarget}
+                <ProjectStorageTargetLabel summary={storageTarget} />
+              {/if}
+            {/snippet}
+          </PageHeader>
+
+          <Tabs bind:value={activeTab}>
+            <div class="flex items-center gap-4">
+              <TabsList>
+                {#each tabs as { label, value } (value)}
+                  <TabsTrigger {value} onclick={() => handleTabChange(value)}>{label}</TabsTrigger>
+                {/each}
+              </TabsList>
+
+              <div class="ml-auto">
+                <TabsContent value="datasets">
+                  <div class="flex items-center gap-2">
+                    {#if $selectedDatasets.length}
+                      <SelectedDatasetsDropdownMenu />
+                    {/if}
+
+                    <AddNewDatasetButton />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="members">
+                  <InviteMemberButton />
+                </TabsContent>
+              </div>
             </div>
+          </Tabs>
+        {/if}
 
-            {#if project.description}
-              <Text class="text-muted-foreground" size="sm">{project.description}</Text>
-            {/if}
-          {/snippet}
-        </PageHeader>
-
-        <Tabs bind:value={activeTab}>
-          <div class="flex items-center gap-4">
-            <TabsList>
-              {#each projectTabs as { label, value } (value)}
-                {#await value === "dashboard" || value === "exports" ? permissions[value] : true then allowed}
-                  {#if allowed}
-                    <TabsTrigger {value} onclick={() => handleTabChange(value)}>{label}</TabsTrigger>
-                  {/if}
-                {/await}
-              {/each}
-            </TabsList>
-
-            <div class="ml-auto">
-              <TabsContent value="datasets">
-                <div class="flex items-center gap-2">
-                  {#if $selectedDatasets.length}
-                    <SelectedDatasetsDropdownMenu />
-                  {/if}
-
-                  <AddNewDatasetButton />
-                </div>
-              </TabsContent>
-
-              <TabsContent value="members">
-                <InviteMemberButton />
-              </TabsContent>
-            </div>
-          </div>
-        </Tabs>
-      {/if}
-
-      {#await activeTab === "dashboard" || activeTab === "exports" ? permissions[activeTab] : true}
-        <PageLoading />
-      {:then allowed}
-        {#if allowed}
+        {#if activeTab !== "dashboard" || tabs.some((tab) => tab.value === "dashboard")}
           {@render children()}
         {:else}
           <Redirect to={resolve(`/projects/${projectId}/datasets`)} />
         {/if}
-      {/await}
-    </PageProvider>
+      </PageProvider>
+    {/await}
   {/await}
 {/key}
