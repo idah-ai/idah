@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   cancelConfirmModal,
@@ -11,20 +11,20 @@ import {
 import ConfirmModal from "@/components/app/overlays/modals/confirm-modal.svelte";
 import { ConfirmModalChoice, confirmModalResult } from "@/components/app/overlays/modals/confirm-modal.types";
 
-afterEach(async () => {
-  cancelConfirmModal();
-  settleConfirmModal(false);
-  cleanup();
-  // bits-ui restores body styles 24 ms after the last dialog unmounts.
-  await new Promise((resolve) => setTimeout(resolve, 30));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 });
 
-// When the last dialog unmounts, bits-ui schedules its body scroll-lock reset
-// on a 24 ms timer. Let it run before vitest tears down jsdom, otherwise it
-// fires with no `document` and fails the run as an unhandled error.
-afterAll(async () => {
-  cleanup();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+afterEach(async () => {
+  try {
+    cancelConfirmModal();
+    settleConfirmModal(false);
+    cleanup();
+    // Bits UI restores body styles on a timer when the dialog unmounts.
+    await vi.runOnlyPendingTimersAsync();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe("ConfirmModal", () => {
