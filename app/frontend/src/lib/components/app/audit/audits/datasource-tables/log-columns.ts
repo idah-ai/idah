@@ -15,7 +15,6 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "datetime",
     clickable: false,
     sortable: true,
-    sortToggle: true,
     filterable: false,
     visible: true,
     hidable: false,

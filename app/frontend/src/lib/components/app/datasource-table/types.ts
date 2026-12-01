@@ -46,7 +46,6 @@ export interface ColumnSettings<T extends Record> {
   dataType: DataTableColumnDataType;
   clickable?: boolean;
   sortable: boolean;
-  sortToggle?: boolean;
   filterable: boolean;
   filterOptions?: {
     filterKey: string;

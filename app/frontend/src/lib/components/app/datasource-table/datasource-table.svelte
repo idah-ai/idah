@@ -391,8 +391,8 @@
           {/if}
 
           {#each visibleColumns as [columnKey, columnSetting] (columnKey)}
-            {@const { label, align, filterable, sortable, sortToggle } = columnSetting}
-            {@const directSort = sortable && sortToggle && !filterable}
+            {@const { label, align, filterable, sortable } = columnSetting}
+            {@const directSort = sortable && !filterable}
             {@const descending =
               tablePreferences.sort.includes(`-${columnKey}`) ||
               (!tablePreferences.sort.includes(columnKey) && listOptions?.sort?.includes(`-${columnKey}`))}
