@@ -1,6 +1,6 @@
 import { writable, type Writable } from "svelte/store";
 
-import { Record } from "@/data/model/Record";
+import type { Record } from "@/data/model/Record";
 
 import type { TableData, TablePreferences, TableState } from "@/components/app/datasource-table/types";
 
@@ -15,7 +15,7 @@ const defaultTablePreferences: TablePreferences = {
   sort: ["-id"],
 };
 
-export function getTablePreferences(dataTableId: string): Writable<TablePreferences> {
+export function getTablePreferences(dataTableId: string, defaultItemsPerPage = 10): Writable<TablePreferences> {
   const sessionStorageKey: string = `${DATA_TABLE_PREFIX}:${dataTableId}`;
   const sessionStorageTablePreferences = sessionStorage.getItem(sessionStorageKey);
 
@@ -29,7 +29,10 @@ export function getTablePreferences(dataTableId: string): Writable<TablePreferen
       throw error;
     }
   } else {
-    tablePreferences = writable<TablePreferences>(defaultTablePreferences);
+    tablePreferences = writable<TablePreferences>({
+      ...defaultTablePreferences,
+      pagination: { ...defaultTablePreferences.pagination, itemsPerPage: defaultItemsPerPage },
+    });
   }
 
   tablePreferences.subscribe((value) => {
@@ -39,17 +42,13 @@ export function getTablePreferences(dataTableId: string): Writable<TablePreferen
   return tablePreferences;
 }
 
-export function getTableState<T extends Record>(dataTableId: string): TableState<T> {
+export function getTableState<T extends Record>(dataTableId: string, defaultItemsPerPage?: number): TableState<T> {
   const tableData = writable<TableData<T>>({
     status: "loading",
     response: { data: [], meta: {} },
   });
 
-  const tablePreferences = getTablePreferences(dataTableId);
-
-  tablePreferences.subscribe((value) => {
-    sessionStorage.setItem(`${DATA_TABLE_PREFIX}:${dataTableId}`, JSON.stringify(value));
-  });
+  const tablePreferences = getTablePreferences(dataTableId, defaultItemsPerPage);
 
   return {
     tableData,

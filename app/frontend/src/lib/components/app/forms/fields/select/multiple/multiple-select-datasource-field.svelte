@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends Record">
   import { cn } from "@/utils";
   import { CheckIcon, ChevronsUpDownIcon, CircleXIcon } from "@lucide/svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
 
   import InputField from "@/components/app/forms/fields/input/input-field.svelte";
   import Button from "@/components/ui/button/button.svelte";
@@ -20,13 +20,15 @@
   import type { ListOptions } from "@/data/DataSource";
   import type { Record } from "@/data/model/Record";
   import type { LabelValue } from "@/utils/types";
-  import type { FormEventHandler, WheelEventHandler } from "svelte/elements";
+  import type { FormEventHandler, UIEventHandler } from "svelte/elements";
 
   // Props
   interface Props extends MultipleSelectDataSourceFieldBaseProps<T> {
     values: Array<string | number>;
     maxSelections?: number;
     emptyChoicePlaceholder?: string;
+    searchValidator?: (value: string) => boolean;
+    slotFooter?: Snippet<[{ hasMore: boolean; loading: boolean; loadMore: () => Promise<void> }]>;
   }
   let {
     displayKey,
@@ -45,6 +47,7 @@
     searchable = false,
     searchPlaceholder = "Search an option",
     searchValue = $bindable(""),
+    searchValidator,
     hiddenChoices = [],
     disabledChoices = [],
     emptyChoicePlaceholder = "No option found.",
@@ -62,13 +65,11 @@
     slotChoice,
     slotInfo,
     slotErrors,
+    slotFooter,
   }: Props = $props();
 
   // Type
   type Choice = LabelValue<string | number, T>;
-
-  // Elements
-  let commandListElement: HTMLDivElement | null = $state(null);
 
   // Variables
   let open: boolean = $state(false);
@@ -76,7 +77,7 @@
   let page = $state(1);
   let itemsPerPage = $state(10);
   let hasMore = $state(true);
-  let loadingChoices = false;
+  let loadingChoices = $state(false);
   let choicesGeneration = 0;
   let knownChoices: Choice[] = $state([]);
   let selectedChoices = $derived(knownChoices.filter((choice) => values.includes(choice.value)));
@@ -122,6 +123,14 @@
 
   async function fetchChoices(append = false): Promise<boolean> {
     const generation = ++choicesGeneration;
+    if (searchable && searchValue && searchValidator && !searchValidator(searchValue)) {
+      choices = [];
+      page = 1;
+      hasMore = false;
+      loadingChoices = false;
+      return true;
+    }
+
     const nextPage = append ? page + 1 : 1;
     loadingChoices = true;
     try {
@@ -210,32 +219,22 @@
     await onSelected?.(selectedChoices);
   }
 
-  const scrollToPaginate: WheelEventHandler<HTMLDivElement> = async (event: WheelEvent): Promise<void> => {
-    if (!event.currentTarget) return;
+  async function loadMore(): Promise<void> {
+    if (!hasMore || loadingChoices || !(await fetchChoices(true))) return;
 
-    if (!commandListElement) return;
-
-    // Cast event.currentTarget to HTMLElement to access scroll properties
-    const target = event.currentTarget as HTMLElement;
-
-    // Fetch more choices if user scroll to 60% of the list
-    if (event.deltaY > 0 && commandListElement.clientHeight) {
-      const scrollPosition = target.scrollTop;
-      const scrollHeight = target.scrollHeight;
-      const clientHeight = target.clientHeight;
-      const scrollPercentage = (scrollPosition / (scrollHeight - clientHeight)) * 100;
-
-      if (scrollPercentage >= 60 && hasMore && !loadingChoices) {
-        if (!(await fetchChoices(true))) return;
-
-        if (allChoicesSelected) {
-          const nextValues = choices.map((choice) => choice.value).slice(0, maxSelections);
-          if (nextValues.length !== values.length || nextValues.some((value, index) => value !== values[index])) {
-            values = nextValues;
-            await onSelected?.(selectedChoices);
-          }
-        }
+    if (allChoicesSelected) {
+      const nextValues = choices.map((choice) => choice.value).slice(0, maxSelections);
+      if (nextValues.length !== values.length || nextValues.some((value, index) => value !== values[index])) {
+        values = nextValues;
+        await onSelected?.(selectedChoices);
       }
+    }
+  }
+
+  const scrollToPaginate: UIEventHandler<HTMLDivElement> = ({ currentTarget }) => {
+    const overflow = currentTarget.scrollHeight - currentTarget.clientHeight;
+    if (overflow > 0 && currentTarget.scrollTop >= overflow * 0.6) {
+      void loadMore();
     }
   };
 </script>
@@ -304,7 +303,7 @@
           <CommandSeparator />
         {/if}
 
-        <CommandList bind:ref={commandListElement} onwheel={scrollToPaginate}>
+        <CommandList onscroll={scrollToPaginate}>
           <CommandGroup>
             <CommandEmpty>{emptyChoicePlaceholder}</CommandEmpty>
 
@@ -333,6 +332,7 @@
           </CommandGroup>
         </CommandList>
       </Command>
+      {@render slotFooter?.({ hasMore, loading: loadingChoices, loadMore })}
     </PopoverContent>
   </Popover>
 

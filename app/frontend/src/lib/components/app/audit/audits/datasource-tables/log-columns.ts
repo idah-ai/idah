@@ -1,8 +1,7 @@
-import LogActionCell from "@/components/app/audit/audits/datasource-tables/log-action-cell.svelte";
-import LogActorAccountCell from "@/components/app/audit/audits/datasource-tables/log-actor-account-cell.svelte";
-import LogResourceIdCell from "@/components/app/audit/audits/datasource-tables/log-resource-id-cell.svelte";
-import LogTimestampCell from "@/components/app/audit/audits/datasource-tables/log-timestamp-cell.svelte";
-import FilterByAccount from "@/components/app/datasource-table/filters/filter-by-account.svelte";
+import LogActionCell from "@/components/app/audit/audits/datasource-tables/logActionCell.svelte";
+import LogActorAccountCell from "@/components/app/audit/audits/datasource-tables/logActorAccountCell.svelte";
+import LogResourceIdCell from "@/components/app/audit/audits/datasource-tables/logResourceIdCell.svelte";
+import LogTimestampCell from "@/components/app/audit/audits/datasource-tables/logTimestampCell.svelte";
 
 import { LogRecord } from "@/data/model/audit/logs/record";
 
@@ -16,12 +15,8 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "datetime",
     clickable: false,
     sortable: true,
-    filterable: true,
-    filterOptions: {
-      filterKey: "event_timestamp",
-      filterBy: "date-range",
-      filterOperation: "eq",
-    },
+    sortToggle: true,
+    filterable: false,
     visible: true,
     hidable: false,
     cellComponent: LogTimestampCell,
@@ -31,15 +26,9 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "number",
     clickable: false,
     sortable: false,
-    filterable: true,
-    filterOptions: {
-      filterKey: "actor_account_id",
-      filterBy: "datasource",
-      filterOperation: "eq",
-    },
+    filterable: false,
     visible: true,
     hidable: false,
-    filterComponent: FilterByAccount,
     cellComponent: LogActorAccountCell,
   },
   action: {

@@ -1,8 +1,6 @@
 <script lang="ts">
   import DatasourceTable from "@/components/app/datasource-table/datasource-table.svelte";
-  import PageHeader from "@/components/app/page/page-header.svelte";
   import PageProvider from "@/components/app/page/page-provider.svelte";
-
   import { logColumns } from "@/components/app/audit/audits/datasource-tables/log-columns";
   import { pageBreadcrumbsStore } from "@/components/app/page/breadcrumbs/stores";
   import { LogRecord, logsBackendDataSource } from "@/data/model/audit/logs/record";
@@ -17,36 +15,30 @@
   import { StorageTargetRecord, storageTargetsBackendDataSource } from "@/data/model/setting/storage_target/record";
   import { ExportRecord, ExportsBackendDataSource } from "@/data/model/sync/exports/record";
   import { refetches } from "@/utils/refetch";
-
   import type { CollectionResponse } from "@/data/model/types";
   import type { Hash } from "@/utils/types";
+  import AuditLogsToolbar from "./AuditLogsToolbar.svelte";
 
   // Variables
   const logDatasourceTableId = "audit-logs";
 
   pageBreadcrumbsStore.set([{ label: "Audit Logs" }]);
 
-  // Functions
-  // async function downloadAudits() {
-  //   const auditDataSourceTable = getTablePreferences(logDatasourceTableId);
-  //   auditDataSourceTable.subscribe((preferences) => {
-  //     console.log(preferences.filters);
-  //   });
-  // }
-
   async function onLoadSetContexts<T extends Record = LogRecord>(response: CollectionResponse<T>) {
     /** Fetch related accounts from actorAccountId */
     const actorAccountIds = Array.from(new Set(response.data.map((log) => log.actor_account_id)));
     const accounts: AccountRecord[] = [];
-    const accountsRes = await accountsBackendDataSource.list({
-      fields: {
-        [AccountRecord.type]: ["name", "email", "pciture_url"],
-      },
-      filters: {
-        id__in: actorAccountIds,
-      },
-    });
-    accounts.push(...accountsRes.data);
+    if (actorAccountIds.length) {
+      const accountsRes = await accountsBackendDataSource.list({
+        fields: {
+          [AccountRecord.type]: ["name", "email", "picture_url"],
+        },
+        filters: {
+          id__in: actorAccountIds,
+        },
+      });
+      accounts.push(...accountsRes.data);
+    }
 
     /** Dynamically fetch name, email or resource name based on the logRecord.resource_type */
     const ids: Hash = {
@@ -63,6 +55,10 @@
       storage_targets: [],
     };
     response.data.forEach((log) => {
+      if (log.project_id) ids["projects"].push(log.project_id);
+      if (log.dataset_id) ids["datasets"].push(log.dataset_id);
+      if (log.entry_id) ids["entries"].push(log.entry_id);
+
       switch (log.resource_type) {
         case "accounts": {
           if (["logged_in", "logged_out"].includes(log.action)) break;
@@ -280,32 +276,12 @@
 </script>
 
 <PageProvider name="audit-logs" roles={["admin"]} action="read" resource="audit:logs">
-  <PageHeader title="Audit Logs">
-    <!-- {#snippet actions()}
-      <Button onclick={downloadAudits}>
-        <DownloadIcon />
-
-        Download
-
-        {#if Object.keys(tablePreferences?.filters || {}).includes("event_timestamp__gte")}
-          <span class="text-muted-foreground text-xs">
-            (
-            {format(tablePreferences?.filters["event_timestamp__gte"], "MMM dd, yyyy")} -
-            {format(tablePreferences?.filters["event_timestamp__lte"], "MMM dd, yyyy")}
-            )
-          </span>
-        {:else}
-          All
-        {/if}
-      </Button>
-    {/snippet} -->
-  </PageHeader>
-
   {#key $refetches.logs.list}
     <DatasourceTable
       id={logDatasourceTableId}
       name="log"
       refetchKey="logs"
+      showResultRange
       columns={logColumns}
       dataSource={logsBackendDataSource}
       listOptions={{
@@ -328,9 +304,14 @@
           actor_account_role_name__nin: ["system"],
         },
         sort: ["-event_timestamp"],
+        pagination: { page: 1, itemsPerPage: 25 },
         noCache: true,
       }}
       {onLoadSetContexts}
-    ></DatasourceTable>
+    >
+      {#snippet actions({ tablePreferences, onFilter, resultCount, resultCountIsMinimum })}
+        <AuditLogsToolbar {tablePreferences} {onFilter} {resultCount} {resultCountIsMinimum} />
+      {/snippet}
+    </DatasourceTable>
   {/key}
 </PageProvider>

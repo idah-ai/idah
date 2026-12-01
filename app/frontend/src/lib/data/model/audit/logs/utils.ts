@@ -147,15 +147,8 @@ export function getLogResourceDetails(
       resource.url = `/projects/${project_id}/datasets/${dataset_id}/entries`;
       resource.name = foundEntry?.name;
 
-      switch (action) {
-        case "deleted": {
-          // Do not add filter for deleted entries
-          break;
-        }
-        default: {
-          resource.url += `?filters[resource__match]=${foundEntry?.resource}`;
-          break;
-        }
+      if (action !== "deleted" && foundEntry?.resource) {
+        resource.url += `?filters[resource__match]=${encodeURIComponent(foundEntry.resource)}`;
       }
       break;
     }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ExternalLinkIcon } from "@lucide/svelte";
+
   import Link from "@/components/ui/text/Link.svelte";
   import Text from "@/components/ui/text/Text.svelte";
 
@@ -55,7 +57,7 @@
     },
   );
 
-  let { resource_type, resource_id } = $derived(logRecord);
+  let { resource_type, resource_id, project_id, dataset_id, entry_id } = $derived(logRecord);
   let resourceDetails = $derived(
     getLogResourceDetails(logRecord, {
       accounts,
@@ -70,12 +72,37 @@
     }),
   );
   let resourceDetail = $derived(resourceDetails[resource_type]);
+  let parents = $derived(
+    [
+      project_id && resource_type !== "projects"
+        ? (projects.find(({ id }) => id === project_id)?.name ?? project_id)
+        : null,
+      dataset_id && resource_type !== "datasets"
+        ? (datasets.find(({ id }) => id === dataset_id)?.name ?? dataset_id)
+        : null,
+      entry_id && resource_type !== "entries" ? (entries.find(({ id }) => id === entry_id)?.name ?? entry_id) : null,
+    ].filter(Boolean),
+  );
+  let resourceName = $derived(resourceDetail?.name || resource_id);
 </script>
 
-<div class="flex flex-col gap-1">
-  <Text size="sm">{resourceDetail?.name || resource_id}</Text>
+<div class="flex items-center justify-between gap-2">
+  <Text size="sm" class="max-w-96 truncate" title={[...parents, resourceName].join(" › ")}>
+    {#if parents.length}
+      <span class="text-muted-foreground">{parents.join(" › ")} › </span>
+    {/if}
+    {resourceName}
+  </Text>
 
   {#if resourceDetail?.url}
-    <Link href={resourceDetail.url} target="_blank" showIcon>View resource</Link>
+    <Link
+      href={resourceDetail.url}
+      target="_blank"
+      class="shrink-0 p-1"
+      aria-label={`View resource: ${resourceName}`}
+      title="View resource"
+    >
+      <ExternalLinkIcon class="size-3.5" />
+    </Link>
   {/if}
 </div>

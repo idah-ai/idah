@@ -56,6 +56,22 @@ describe("getLogResourceDetails", () => {
 
     expect(details.future_things).toEqual({ ids: [], url: "", name: undefined });
   });
+
+  it("links to the dataset entries when the logged entry is unavailable", () => {
+    const entryLog = new LogRecord({
+      type: LogRecord.type,
+      id: "1",
+      attributes: {
+        action: "updated",
+        resource_type: "entries",
+        resource_id: "entry",
+        project_id: "project",
+        dataset_id: "dataset",
+      },
+    });
+
+    expect(getLogResourceDetails(entryLog, empty).entries.url).toBe("/projects/project/datasets/dataset/entries");
+  });
 });
 
 describe("getLogResourceDetails organizations", () => {
