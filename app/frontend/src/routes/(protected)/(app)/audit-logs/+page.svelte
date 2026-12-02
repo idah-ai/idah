@@ -305,7 +305,6 @@
           actor_account_role_name__nin: ["system"],
         },
         sort: ["-event_timestamp"],
-        pagination: { page: 1, itemsPerPage: 25 },
         noCache: true,
       }}
       {onLoadSetContexts}

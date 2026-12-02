@@ -66,7 +66,7 @@
   });
 
   // Variables
-  const tableState = untrack(() => getTableState<T>(id, listOptions?.pagination?.itemsPerPage));
+  const tableState = untrack(() => getTableState<T>(id));
   let tableData: TableData<T> = $state({
     status: "loading",
     error: null,

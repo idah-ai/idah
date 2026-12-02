@@ -15,7 +15,7 @@ const defaultTablePreferences: TablePreferences = {
   sort: ["-id"],
 };
 
-export function getTablePreferences(dataTableId: string, defaultItemsPerPage = 10): Writable<TablePreferences> {
+export function getTablePreferences(dataTableId: string): Writable<TablePreferences> {
   const sessionStorageKey: string = `${DATA_TABLE_PREFIX}:${dataTableId}`;
   const sessionStorageTablePreferences = sessionStorage.getItem(sessionStorageKey);
 
@@ -29,10 +29,7 @@ export function getTablePreferences(dataTableId: string, defaultItemsPerPage = 1
       throw error;
     }
   } else {
-    tablePreferences = writable<TablePreferences>({
-      ...defaultTablePreferences,
-      pagination: { ...defaultTablePreferences.pagination, itemsPerPage: defaultItemsPerPage },
-    });
+    tablePreferences = writable<TablePreferences>(defaultTablePreferences);
   }
 
   tablePreferences.subscribe((value) => {
@@ -42,13 +39,13 @@ export function getTablePreferences(dataTableId: string, defaultItemsPerPage = 1
   return tablePreferences;
 }
 
-export function getTableState<T extends Record>(dataTableId: string, defaultItemsPerPage?: number): TableState<T> {
+export function getTableState<T extends Record>(dataTableId: string): TableState<T> {
   const tableData = writable<TableData<T>>({
     status: "loading",
     response: { data: [], meta: {} },
   });
 
-  const tablePreferences = getTablePreferences(dataTableId, defaultItemsPerPage);
+  const tablePreferences = getTablePreferences(dataTableId);
 
   return {
     tableData,
