@@ -1,33 +1,15 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { parseDate } from "@internationalized/date";
   import { CheckIcon, ChevronDownIcon } from "@lucide/svelte";
-  import type { DateRange } from "bits-ui";
-  import {
-    endOfDay,
-    endOfMonth,
-    endOfWeek,
-    format,
-    isValid,
-    parseISO,
-    startOfDay,
-    startOfMonth,
-    startOfWeek,
-    subDays,
-    subHours,
-    subMonths,
-    subWeeks,
-  } from "date-fns";
+  import { isValid, parseISO } from "date-fns";
   import { onDestroy } from "svelte";
 
   import AccountAvatar from "@/components/app/iam/accounts/avatars/account-avatar.svelte";
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
   import { Button, buttonVariants } from "@/components/ui/button";
   import { CommandItem } from "@/components/ui/command";
-  import { Input } from "@/components/ui/input";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
-  import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-  import RangeCalendar from "@/components/ui/range-calendar/range-calendar.svelte";
+  import DateTimeRangePicker from "@/components/app/forms/fields/picker/DateTimeRangePicker.svelte";
   import { convertSearchParamsToHash } from "@/utils/uri";
   import PageHeader from "@/components/app/page/page-header.svelte";
 
@@ -37,12 +19,13 @@
   import { AnnotationRecord, annotationsBackendDataSource } from "@/data/model/dataset/annotations/record";
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
   import { ProjectRecord, projectsBackendDataSource } from "@/data/model/dataset/projects/project-record";
-  import { AccountRecord, accountsBackendDataSource } from "@/data/model/iam/accounts/record";
-  import type { Record } from "@/data/model/Record";
+  import { accountsBackendDataSource } from "@/data/model/iam/accounts/record";
 
+  import type { Record } from "@/data/model/Record";
   import type { DataListSource } from "@/data/DataSource";
   import type { FilterDataSourceParams, TablePreferences } from "@/components/app/datasource-table/types";
 
+  // Props
   let {
     tablePreferences,
     onFilter,
@@ -55,27 +38,10 @@
     resultCountIsMinimum?: boolean;
   } = $props();
 
-  const timePresets: { [label: string]: (now: Date) => [Date, Date] } = {
-    "Last hour": (now) => [subHours(now, 1), now],
-    "Last 24 hours": (now) => [subHours(now, 24), now],
-    Today: (now) => [startOfDay(now), endOfDay(now)],
-    Yesterday: (now) => [startOfDay(subDays(now, 1)), endOfDay(subDays(now, 1))],
-    "This week": (now) => [startOfWeek(now, { weekStartsOn: 1 }), endOfWeek(now, { weekStartsOn: 1 })],
-    "Last week": (now) => [
-      startOfWeek(subWeeks(now, 1), { weekStartsOn: 1 }),
-      endOfWeek(subWeeks(now, 1), { weekStartsOn: 1 }),
-    ],
-    "This month": (now) => [startOfMonth(now), endOfMonth(now)],
-    "Last month": (now) => [startOfMonth(subMonths(now, 1)), endOfMonth(subMonths(now, 1))],
-  };
-
+  // Variables
   const urlFilters = $derived(convertSearchParamsToHash(page.url.searchParams));
   const annotationIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-  let timeOpen = $state(false);
-  let draftRange = $state<DateRange>();
-  let fromTime = $state("");
-  let toTime = $state("");
   // These selections are UI previews until the audit endpoint supports their semantics.
   let noProject = $state(false);
   let annotationIds = $state<string[]>([]);
@@ -83,6 +49,29 @@
   let hierarchyBusy = $state(false);
   let hierarchyError = $state("");
   let destroyed = false;
+
+  const filters = $derived({ ...tablePreferences?.filters, ...urlFilters });
+  const parsedStart = $derived(parseISO(String(filters.event_timestamp__gte ?? "")));
+  const parsedEnd = $derived(parseISO(String(filters.event_timestamp__lte ?? "")));
+  const start = $derived(isValid(parsedStart) ? parsedStart : undefined);
+  const end = $derived(isValid(parsedEnd) ? parsedEnd : undefined);
+  const rawAccounts = $derived(filters.actor_account_id__in ?? filters.actor_account_id__eq);
+  const accountIds = $derived(
+    (Array.isArray(rawAccounts) ? rawAccounts : rawAccounts ? [rawAccounts] : [])
+      .map(Number)
+      .filter(Number.isSafeInteger),
+  );
+  const projectIds = $derived(filterIds(filters.project_id));
+  const datasetIds = $derived(filterIds(filters.dataset_id));
+  const entryIds = $derived(filterIds(filters.entry_id));
+  const datasetScope = $derived(hierarchyFilters(projectIds));
+  const entryScope = $derived(hierarchyFilters(projectIds, datasetIds));
+  const annotationScope = $derived(hierarchyFilters(projectIds, datasetIds, entryIds));
+  const depth = $derived(
+    annotationIds.length ? 4 : entryIds.length ? 3 : datasetIds.length ? 2 : projectIds.length && !noProject ? 1 : 0,
+  );
+  const hasPreviewSelection = $derived(noProject || annotationIds.length > 0 || previewEvents.length > 0);
+  const clearKeys = $derived(Object.keys(filters).filter((key) => key !== "actor_account_role_name__nin"));
 
   onDestroy(() => {
     destroyed = true;
@@ -195,49 +184,6 @@
       actor_account_id__eq: undefined,
     };
   }
-
-  function openTimeFilter(open: boolean, start: Date | undefined, end: Date | undefined) {
-    timeOpen = open;
-    if (!open) return;
-
-    draftRange = {
-      start: start && parseDate(format(start, "yyyy-MM-dd")),
-      end: end && parseDate(format(end, "yyyy-MM-dd")),
-    };
-    fromTime = start && +start !== +startOfDay(start) ? format(start, "HH:mm") : "";
-    toTime = end && format(end, "HH:mm:ss") !== "23:59:59" ? format(end, "HH:mm") : "";
-  }
-
-  function draftTimeFilters() {
-    if (!draftRange?.start || !draftRange.end) return;
-
-    const start = parseISO(`${draftRange.start}T${fromTime || "00:00"}`);
-    const end = toTime ? parseISO(`${draftRange.end}T${toTime}`) : endOfDay(parseISO(draftRange.end.toString()));
-    if (start <= end) return timeFilters(start, end);
-  }
-
-  const filters = $derived({ ...tablePreferences?.filters, ...urlFilters });
-  const parsedStart = $derived(parseISO(String(filters.event_timestamp__gte ?? "")));
-  const parsedEnd = $derived(parseISO(String(filters.event_timestamp__lte ?? "")));
-  const start = $derived(isValid(parsedStart) ? parsedStart : undefined);
-  const end = $derived(isValid(parsedEnd) ? parsedEnd : undefined);
-  const rawAccounts = $derived(filters.actor_account_id__in ?? filters.actor_account_id__eq);
-  const accountIds = $derived(
-    (Array.isArray(rawAccounts) ? rawAccounts : rawAccounts ? [rawAccounts] : [])
-      .map(Number)
-      .filter(Number.isSafeInteger),
-  );
-  const projectIds = $derived(filterIds(filters.project_id));
-  const datasetIds = $derived(filterIds(filters.dataset_id));
-  const entryIds = $derived(filterIds(filters.entry_id));
-  const datasetScope = $derived(hierarchyFilters(projectIds));
-  const entryScope = $derived(hierarchyFilters(projectIds, datasetIds));
-  const annotationScope = $derived(hierarchyFilters(projectIds, datasetIds, entryIds));
-  const depth = $derived(
-    annotationIds.length ? 4 : entryIds.length ? 3 : datasetIds.length ? 2 : projectIds.length && !noProject ? 1 : 0,
-  );
-  const hasPreviewSelection = $derived(noProject || annotationIds.length > 0 || previewEvents.length > 0);
-  const clearKeys = $derived(Object.keys(filters).filter((key) => key !== "actor_account_role_name__nin"));
 </script>
 
 <div class="audit-log-controls flex min-w-0 flex-col gap-2">
@@ -256,86 +202,16 @@
   </PageHeader>
 
   <div role="toolbar" aria-label="Audit log filters" class="flex flex-wrap items-center gap-1.5">
-    <Popover open={timeOpen} onOpenChange={(open) => openTimeFilter(open, start, end)}>
-      <PopoverTrigger
-        class={buttonVariants({
-          variant: "outline",
-          size: "sm",
-          class: start || end ? "border-primary bg-primary/5" : undefined,
-        })}
-      >
-        <span class="text-muted-foreground">Time range:</span>
-        {#if start || end}
-          <span class="max-w-48 truncate"
-            >{start ? format(start, "d MMM yyyy HH:mm") : "Any start"} – {end
-              ? format(end, "d MMM yyyy HH:mm")
-              : "Any end"}</span
-          >
-        {:else}
-          <span>All time</span>
-        {/if}
-        <ChevronDownIcon class="text-muted-foreground size-3" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        class="max-h-[var(--bits-popover-content-available-height)] w-max max-w-[calc(100vw-2rem)] overflow-y-auto"
-      >
-        <form
-          onsubmit={async (event) => {
-            event.preventDefault();
-            const bounds = draftTimeFilters();
-            if (!bounds) return;
-            timeOpen = false;
-            await onFilter({ filters: bounds });
-          }}
-        >
-          <div class="flex flex-wrap gap-3">
-            <div class="flex flex-col items-start gap-1">
-              {#each Object.entries(timePresets) as [label, range] (label)}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onclick={async () => {
-                    timeOpen = false;
-                    await onFilter({ filters: timeFilters(...range(new Date())) });
-                  }}>{label}</Button
-                >
-              {/each}
-            </div>
-            <div>
-              <RangeCalendar bind:value={draftRange} weekStartsOn={1} />
-              <div class="flex gap-2 border-t pt-2">
-                <label class="grid gap-1 text-sm">
-                  From
-                  <Input type="time" step={300} bind:value={fromTime} />
-                </label>
-                <label class="grid gap-1 text-sm">
-                  To
-                  <Input type="time" step={300} bind:value={toTime} />
-                </label>
-              </div>
-              <p class="text-muted-foreground mt-1 text-xs">Optional times in 5-minute steps, local time</p>
-            </div>
-          </div>
-          <div class="mt-3 flex justify-between border-t pt-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onclick={async () => {
-                draftRange = undefined;
-                fromTime = "";
-                toTime = "";
-                if (filters.event_timestamp__gte !== undefined || filters.event_timestamp__lte !== undefined) {
-                  await onFilter({ filters: timeFilters() });
-                }
-              }}>Clear filter</Button
-            >
-            <Button type="submit" disabled={!draftTimeFilters()}>Apply</Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+    <DateTimeRangePicker
+      {start}
+      {end}
+      onApply={(from, to) => onFilter({ filters: timeFilters(from, to) })}
+      onClear={() => {
+        if (filters.event_timestamp__gte !== undefined || filters.event_timestamp__lte !== undefined) {
+          return onFilter({ filters: timeFilters() });
+        }
+      }}
+    />
 
     <AuditHierarchyFilter
       label="Project"
@@ -352,16 +228,17 @@
       }}
     >
       {#snippet extra()}
-        <div class="flex items-center gap-2 px-2 py-1">
+        <div class="flex items-center gap-2 px-3 py-1.5">
           <Checkbox
             id="audit-no-project"
+            class="rounded-sm shadow-none"
             checked={noProject}
             disabled={hierarchyBusy}
             onCheckedChange={(checked) => (noProject = checked)}
           />
           <label for="audit-no-project" class="text-sm">No project</label>
         </div>
-        <p class="text-muted-foreground px-2 pb-1 text-xs">
+        <p class="text-muted-foreground px-3 pb-1 text-xs">
           No project is a preview. Project IDs still filter results.
         </p>
       {/snippet}
@@ -386,6 +263,7 @@
     {#key JSON.stringify(entryScope)}
       <AuditHierarchyFilter
         label="Entry"
+        searchPlaceholder="Search entries"
         dataSource={entriesBackendDataSource}
         displayKey="name"
         listOptions={{ filters: entryScope, sort: ["name", "id"], fields: { [EntryRecord.type]: ["name"] } }}

@@ -85,12 +85,12 @@
       <span aria-hidden="true" class="border-input flex size-4 shrink-0 items-center justify-center rounded-sm border">
         {#if selected}<span class="bg-primary size-2.5 rounded-xs"></span>{/if}
       </span>
-      <span class="truncate" title={String(choice.label)}>{choice.label}</span>
+      <span class="min-w-0 truncate" title={String(choice.label)}>{choice.label}</span>
       <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
     </CommandItem>
   {/snippet}
   {#snippet slotFooter({ hasMore, loading, loadMore })}
-    <div class="border-t py-1">
+    <div class="border-t py-1" class:entry-filter-footer={label === "Entry"}>
       {#if hasMore}
         <Button variant="ghost" size="sm" disabled={loading} onclick={loadMore}>Load more</Button>
       {/if}
@@ -109,3 +109,10 @@
     </div>
   {/snippet}
 </MultipleSelectDatasourceField>
+
+<style>
+  :global([data-slot="popover-content"]):has(> .entry-filter-footer) {
+    width: min(22rem, calc(100vw - 2rem));
+    min-width: 0;
+  }
+</style>
