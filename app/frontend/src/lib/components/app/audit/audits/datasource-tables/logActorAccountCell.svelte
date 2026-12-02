@@ -16,7 +16,7 @@
 </script>
 
 {#if account}
-  <AccountAvatar name={account.name} email={account.email} pictureUrl={account.picture_url} showName />
+  <AccountAvatar name={account.name} email={account.email} pictureUrl={account.picture_url} size="sm" showName />
 {:else}
   <Text size="sm" class="text-muted-foreground">
     Unknown Account (ID: {logRecord.actor_account_id})
