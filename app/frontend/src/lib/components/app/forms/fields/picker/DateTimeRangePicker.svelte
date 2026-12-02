@@ -141,14 +141,14 @@
           <div class="flex gap-2 border-t pt-2">
             <label class="grid gap-1 text-sm">
               From
-              <Input type="time" step={300} bind:value={fromTime} />
+              <Input type="time" step={60} bind:value={fromTime} />
             </label>
             <label class="grid gap-1 text-sm">
               To
-              <Input type="time" step={300} bind:value={toTime} />
+              <Input type="time" step={60} bind:value={toTime} />
             </label>
           </div>
-          <p class="text-muted-foreground mt-1 text-xs">Optional times in 5-minute steps, local time</p>
+          <p class="text-muted-foreground mt-1 text-xs">Optional times in your local timezone</p>
         {/snippet}
 
         {#snippet footer()}

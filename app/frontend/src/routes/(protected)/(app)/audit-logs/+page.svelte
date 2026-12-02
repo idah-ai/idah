@@ -172,15 +172,17 @@
             break;
           }
           case "projects": {
-            const projectsRes = await projectsBackendDataSource.list({
-              fields: {
-                [ProjectRecord.type]: ["id", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            projects.push(...projectsRes.data);
+            const projectsRes = await projectsBackendDataSource
+              .list({
+                fields: {
+                  [ProjectRecord.type]: ["id", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (projectsRes) projects.push(...projectsRes.data);
             break;
           }
           case "project_members": {
@@ -196,27 +198,31 @@
             break;
           }
           case "datasets": {
-            const datasetsRes = await datasetsBackendDataSource.list({
-              fields: {
-                [DatasetRecord.type]: ["id", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            datasets.push(...datasetsRes.data);
+            const datasetsRes = await datasetsBackendDataSource
+              .list({
+                fields: {
+                  [DatasetRecord.type]: ["id", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (datasetsRes) datasets.push(...datasetsRes.data);
             break;
           }
           case "entries": {
-            const entriesRes = await entriesBackendDataSource.list({
-              fields: {
-                [EntryRecord.type]: ["id", "resource", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            entries.push(...entriesRes.data);
+            const entriesRes = await entriesBackendDataSource
+              .list({
+                fields: {
+                  [EntryRecord.type]: ["id", "resource", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (entriesRes) entries.push(...entriesRes.data);
             break;
           }
           case "medias": {

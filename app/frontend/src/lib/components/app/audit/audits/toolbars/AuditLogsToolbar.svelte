@@ -71,6 +71,7 @@
     annotationIds.length ? 4 : entryIds.length ? 3 : datasetIds.length ? 2 : projectIds.length && !noProject ? 1 : 0,
   );
   const clearKeys = $derived(Object.keys(filters).filter((key) => key !== "actor_account_role_name__nin"));
+  const hasLocalFilters = $derived(noProject || annotationIds.length > 0 || previewEvents.length > 0);
 
   onDestroy(() => {
     destroyed = true;
@@ -353,7 +354,7 @@
     <Button
       variant="link"
       size="sm"
-      disabled={hierarchyBusy || !clearKeys.length}
+      disabled={hierarchyBusy || (!clearKeys.length && !hasLocalFilters)}
       onclick={async () => {
         noProject = false;
         annotationIds = [];
