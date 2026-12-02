@@ -22,7 +22,10 @@ class LogsExpo < BaseExpo
                       :event_timestamp__lte,
                       :resource_type__in,
                       :resource_id__match,
-                      :actor_account_role_name__nin
+                      :actor_account_role_name__nin,
+                      :project_id__in,
+                      :dataset_id__in,
+                      :entry_id__in
       meta nodoc: true
     end
   end

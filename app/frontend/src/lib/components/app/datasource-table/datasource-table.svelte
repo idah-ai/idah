@@ -1,7 +1,6 @@
 <script lang="ts" generics="T extends Record">
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
-  import { ArrowDownIcon, ArrowUpIcon } from "@lucide/svelte";
   import { onDestroy, onMount, setContext, untrack } from "svelte";
 
   import DataTableBody from "@/components/app/datasource-table/datasource-table-body.svelte";
@@ -15,7 +14,6 @@
   import DataTableToggleColumns from "@/components/app/datasource-table/datasource-table-toggle-columns.svelte";
   import DataTableToolbarActions from "@/components/app/datasource-table/datasource-table-toolbar-actions.svelte";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
-  import Button from "@/components/ui/button/button.svelte";
   import TableHead from "@/components/ui/table/table-head.svelte";
   import TableHeader from "@/components/ui/table/table-header.svelte";
   import TableRow from "@/components/ui/table/table-row.svelte";
@@ -392,28 +390,14 @@
 
           {#each visibleColumns as [columnKey, columnSetting] (columnKey)}
             {@const { label, align, filterable, sortable } = columnSetting}
-            {@const directSort = sortable && !filterable}
-            {@const descending =
-              tablePreferences.sort.includes(`-${columnKey}`) ||
-              (!tablePreferences.sort.includes(columnKey) && listOptions?.sort?.includes(`-${columnKey}`))}
             <TableHead
-              aria-sort={directSort ? (descending ? "descending" : "ascending") : undefined}
               class={cn(
                 "bg-primary/10  last:rounded-tr-md",
                 align ? `text-${align}` : "text-left",
                 selectable ? "" : "first:rounded-tl-md",
               )}
             >
-              {#if directSort}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onclick={() => sortDataSource({ columnKey, sortDirection: descending ? "asc" : "desc" })}
-                >
-                  {label}
-                  {#if descending}<ArrowDownIcon />{:else}<ArrowUpIcon />{/if}
-                </Button>
-              {:else if !filterable && !sortable}
+              {#if !filterable && !sortable}
                 <DataTableHeadLabel class="px-4">{label}</DataTableHeadLabel>
               {:else}
                 <DataTableHeadOptions
