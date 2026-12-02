@@ -15,9 +15,10 @@
   import { StorageTargetRecord, storageTargetsBackendDataSource } from "@/data/model/setting/storage_target/record";
   import { ExportRecord, ExportsBackendDataSource } from "@/data/model/sync/exports/record";
   import { refetches } from "@/utils/refetch";
+  import AuditLogsToolbar from "@/components/app/audit/audits/toolbars/AuditLogsToolbar.svelte";
+
   import type { CollectionResponse } from "@/data/model/types";
   import type { Hash } from "@/utils/types";
-  import AuditLogsToolbar from "./AuditLogsToolbar.svelte";
 
   // Variables
   const logDatasourceTableId = "audit-logs";
