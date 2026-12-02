@@ -28,7 +28,7 @@
     maxSelections?: number;
     emptyChoicePlaceholder?: string;
     searchValidator?: (value: string) => boolean;
-    slotFooter?: Snippet<[{ hasMore: boolean; loading: boolean; loadMore: () => Promise<void> }]>;
+    slotFooter?: Snippet;
   }
   let {
     displayKey,
@@ -77,7 +77,7 @@
   let page = $state(1);
   let itemsPerPage = $state(10);
   let hasMore = $state(true);
-  let loadingChoices = $state(false);
+  let loadingChoices = false;
   let choicesGeneration = 0;
   let knownChoices: Choice[] = $state([]);
   let selectedChoices = $derived(knownChoices.filter((choice) => values.includes(choice.value)));
@@ -332,7 +332,7 @@
           </CommandGroup>
         </CommandList>
       </Command>
-      {@render slotFooter?.({ hasMore, loading: loadingChoices, loadMore })}
+      {@render slotFooter?.()}
     </PopoverContent>
   </Popover>
 

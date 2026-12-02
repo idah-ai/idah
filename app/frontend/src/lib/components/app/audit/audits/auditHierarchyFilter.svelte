@@ -23,7 +23,6 @@
     searchValidator,
     extraSelection,
     extra,
-    preview = false,
   }: {
     label: string;
     dataSource: DataSource<T>;
@@ -38,7 +37,6 @@
     searchValidator?: (value: string) => boolean;
     extraSelection?: string;
     extra?: Snippet;
-    preview?: boolean;
   } = $props();
 
   const selectedCount = $derived(values.length + Number(!!extraSelection));
@@ -89,16 +87,10 @@
       <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
     </CommandItem>
   {/snippet}
-  {#snippet slotFooter({ hasMore, loading, loadMore })}
+  {#snippet slotFooter()}
     <div class="border-t py-1" class:entry-filter-footer={label === "Entry"}>
-      {#if hasMore}
-        <Button variant="ghost" size="sm" disabled={loading} onclick={loadMore}>Load more</Button>
-      {/if}
       {#if extra}
         {@render extra()}
-      {/if}
-      {#if preview}
-        <p class="text-muted-foreground px-2 py-1 text-xs">Preview only. Selections do not filter audit results.</p>
       {/if}
       <div class="flex items-center justify-between gap-2 px-2">
         <Button variant="ghost" size="sm" disabled={busy || !selectedCount} onclick={onClear}>Clear filter</Button>

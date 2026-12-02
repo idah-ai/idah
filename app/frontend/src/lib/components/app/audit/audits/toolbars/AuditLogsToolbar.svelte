@@ -70,7 +70,6 @@
   const depth = $derived(
     annotationIds.length ? 4 : entryIds.length ? 3 : datasetIds.length ? 2 : projectIds.length && !noProject ? 1 : 0,
   );
-  const hasPreviewSelection = $derived(noProject || annotationIds.length > 0 || previewEvents.length > 0);
   const clearKeys = $derived(Object.keys(filters).filter((key) => key !== "actor_account_role_name__nin"));
 
   onDestroy(() => {
@@ -238,9 +237,6 @@
           />
           <label for="audit-no-project" class="text-sm">No project</label>
         </div>
-        <p class="text-muted-foreground px-3 pb-1 text-xs">
-          No project is a preview. Project IDs still filter results.
-        </p>
       {/snippet}
     </AuditHierarchyFilter>
 
@@ -287,7 +283,6 @@
         onChange={(ids) => {
           annotationIds = ids;
         }}
-        preview
       />
     {/key}
 
@@ -321,22 +316,17 @@
           <ChevronDownIcon class="text-muted-foreground size-3" />
         </span>
       {/snippet}
-      {#snippet slotFooter({ hasMore, loading, loadMore })}
-        <div class="border-t px-2 py-1">
-          {#if hasMore}
-            <Button variant="ghost" size="sm" disabled={loading} onclick={loadMore}>Load more</Button>
+      {#snippet slotFooter()}
+        <div class="flex items-center justify-between gap-2 border-t px-2 py-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!accountIds.length}
+            onclick={() => onFilter({ filters: accountFilters([]) })}>Clear filter</Button
+          >
+          {#if accountIds.length}
+            <span class="text-muted-foreground text-xs">{accountIds.length} selected</span>
           {/if}
-          <div class="flex items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!accountIds.length}
-              onclick={() => onFilter({ filters: accountFilters([]) })}>Clear filter</Button
-            >
-            {#if accountIds.length}
-              <span class="text-muted-foreground text-xs">{accountIds.length} selected</span>
-            {/if}
-          </div>
         </div>
       {/snippet}
       {#snippet slotChoice({ choice })}
@@ -363,7 +353,7 @@
     <Button
       variant="link"
       size="sm"
-      disabled={hierarchyBusy || (!clearKeys.length && !hasPreviewSelection)}
+      disabled={hierarchyBusy || !clearKeys.length}
       onclick={async () => {
         noProject = false;
         annotationIds = [];
@@ -376,11 +366,6 @@
       }}>Clear all</Button
     >
   </div>
-  {#if hasPreviewSelection}
-    <p class="text-muted-foreground text-xs" role="status">
-      No project, Annotation ID, and Event previews do not affect the current results.
-    </p>
-  {/if}
   {#if hierarchyError}
     <p class="text-destructive text-xs" role="alert">{hierarchyError}</p>
   {/if}
