@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends Record">
   import { cn } from "@/utils";
   import { CheckIcon, ChevronsUpDownIcon, CircleXIcon } from "@lucide/svelte";
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, tick, type Snippet } from "svelte";
 
   import InputField from "@/components/app/forms/fields/input/input-field.svelte";
   import Button from "@/components/ui/button/button.svelte";
@@ -73,6 +73,7 @@
 
   // Variables
   let open: boolean = $state(false);
+  let listElement = $state<HTMLDivElement | null>(null);
   let choices: Choice[] = $state([]);
   let page = $state(1);
   let itemsPerPage = $state(10);
@@ -86,25 +87,21 @@
 
   // Lifecycle
   onMount(async () => {
-    await fetchChoices();
+    if (await fetchChoices()) void loadMoreIfListFits();
 
-    /** Get selected choice if value is defined */
-    if (values.length > 0) {
-      const fetchedChoices = await Promise.all(
-        values.map(async (val) => {
-          const choiceRes = await dataSource.get(String(val));
-          return {
-            label: choiceRes.data[displayKey],
-            value: choiceRes.data[valueKey],
-            data: choiceRes.data,
-          };
-        }),
-      );
-      knownChoices = [
-        ...knownChoices.filter((known) => !fetchedChoices.some((choice) => choice.value === known.value)),
-        ...fetchedChoices,
-      ];
-    }
+    const knownIds = new Set(knownChoices.map(({ value }) => String(value)));
+    const missingIds = [...new Set(values.map(String))].filter((id) => !knownIds.has(id));
+    if (!missingIds.length) return;
+
+    const results = await Promise.allSettled(missingIds.map((id) => dataSource.get(id)));
+    const fetchedChoices = results.flatMap((result) => {
+      if (result.status !== "fulfilled") return [];
+      const { data } = result.value;
+      const value = data[valueKey];
+      if (knownChoices.some((choice) => choice.value === value)) return [];
+      return [{ label: data[displayKey], value, data }];
+    });
+    knownChoices = [...knownChoices, ...fetchedChoices];
   });
 
   onDestroy(() => {
@@ -182,7 +179,7 @@
   const filterChoices: FormEventHandler<HTMLInputElement> = async (event): Promise<void> => {
     searchValue = event.currentTarget.value;
     allChoicesSelected = false;
-    await fetchChoices();
+    if (await fetchChoices()) void loadMoreIfListFits();
   };
 
   async function select(choice: LabelValue<string | number>): Promise<void> {
@@ -229,6 +226,19 @@
         await onSelected?.(selectedChoices);
       }
     }
+
+    void loadMoreIfListFits();
+  }
+
+  async function loadMoreIfListFits(): Promise<void> {
+    if (!hasMore) return;
+    await tick();
+
+    if (!open || !listElement) return;
+    const { clientHeight, scrollHeight } = listElement;
+    if (clientHeight > 0 && scrollHeight <= clientHeight) {
+      await loadMore();
+    }
   }
 
   const scrollToPaginate: UIEventHandler<HTMLDivElement> = ({ currentTarget }) => {
@@ -246,7 +256,12 @@
     <FieldLabel for={name} {required}>{label}</FieldLabel>
   {/if}
 
-  <Popover bind:open>
+  <Popover
+    bind:open
+    onOpenChange={(isOpen) => {
+      if (isOpen) void loadMoreIfListFits();
+    }}
+  >
     <PopoverTrigger
       class={cn("w-full justify-between", {
         "border-destructive border-1": errors,
@@ -303,7 +318,7 @@
           <CommandSeparator />
         {/if}
 
-        <CommandList onscroll={scrollToPaginate}>
+        <CommandList bind:ref={listElement} onscroll={scrollToPaginate}>
           <CommandGroup>
             <CommandEmpty>{emptyChoicePlaceholder}</CommandEmpty>
 
