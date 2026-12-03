@@ -8,8 +8,10 @@
 
   import { logEventGroups } from "@/data/model/audit/logs/constants";
 
+  // Props
   let { selected = $bindable(), depth }: { selected: string[]; depth: number } = $props();
 
+  // Variables
   let search = $state("");
   let expanded = $state(["accounts"]);
   const query = $derived(search.trim().toLowerCase());
@@ -19,7 +21,8 @@
   const firstGroup = $derived(selectedGroups[0]);
   const firstActions = $derived(firstGroup?.choices.filter(({ id }) => selected.includes(id)) ?? []);
 
-  function setChoices(ids: string[], checked: boolean) {
+  // Functions
+  function setChoices(ids: string[], checked: boolean): void {
     selected = checked ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id));
   }
 </script>

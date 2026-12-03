@@ -9,6 +9,7 @@
   import type { DataSource, ListOptions } from "@/data/DataSource";
   import type { Record } from "@/data/model/Record";
 
+  // Props
   let {
     label,
     dataSource,
@@ -39,6 +40,7 @@
     extra?: Snippet;
   } = $props();
 
+  // Variables
   const selectedCount = $derived(values.length + Number(!!extraSelection));
 </script>
 
@@ -56,6 +58,7 @@
   emptyChoicePlaceholder="Nothing in scope matches."
 >
   {#snippet slotLabel()}{/snippet}
+
   {#snippet slotTrigger({ selectedChoices })}
     {@const first = selectedChoices?.find((choice) => choice.value === values[0])}
     <span
@@ -72,6 +75,7 @@
       <ChevronDownIcon class="text-muted-foreground size-3" />
     </span>
   {/snippet}
+
   {#snippet slotChoice({ choice })}
     {@const id = String(choice.value)}
     {@const selected = values.includes(id)}
@@ -87,6 +91,7 @@
       <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
     </CommandItem>
   {/snippet}
+
   {#snippet slotFooter()}
     <div class="hierarchy-filter-footer border-t py-1">
       {#if extra}
