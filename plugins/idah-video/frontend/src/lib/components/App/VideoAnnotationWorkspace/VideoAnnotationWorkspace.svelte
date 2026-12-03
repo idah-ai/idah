@@ -7,6 +7,7 @@
   import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/Resizable";
 
   import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
+  import { withPropertyDefaults } from "$lib/utils/property-defaults";
   import { resolveEntryRoot, resolveFrame, isTaggingValueComplete } from "$lib/utils/tagging-annotations";
   import {
     findClosestAnnotationInGroup,
@@ -35,7 +36,7 @@
   import ContextMenu from "$lib/components/App/ContextMenu/ContextMenu.svelte";
   import DebugConsole from "$lib/components/App/DebugConsole.svelte";
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
-  import ShapesContainer, { type OnAddNewNoteParams } from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
+  import ShapesContainer from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
   import Video from "$lib/components/App/Viewport/Video.svelte";
   import VideoCanvas from "$lib/components/App/Viewport/VideoCanvas.svelte";
   import ConfirmDialog from "$lib/components/App/ConfirmDialog/ConfirmDialog.svelte";
@@ -73,7 +74,6 @@
   // Variables
   const editableWorkflowSteps = ["annotate", "review"];
 
-  let entryId = $derived(getDriver().id);
   let mediaUrl = $derived(media.url);
   let workflowStep = $derived(getDriver().workflowStep);
   let mediaInfo: { meta: Record<string, unknown> } | undefined = $state(undefined);
@@ -91,7 +91,8 @@
   /** Mutable category used during annotation creation/edit (popover category selection). */
   let pendingCategory: string | undefined = $state(undefined);
   /** Mutable open-ended properties used during annotation creation/edit. */
-  let pendingValue: AnnotationAttributes = $state({}); // this IS attributes now, nothing else
+  let pendingValue: AnnotationAttributes = $state({});
+  let pendingInput: AnnotationAttributes = {};
 
   let annotationValue = $derived.by(() => ({
     category: selAnnotation?.category ?? pendingCategory,
@@ -101,6 +102,7 @@
   function resetPending() {
     pendingCategory = undefined;
     pendingValue = {};
+    pendingInput = {};
   }
 
   /** Whether the user can confirm the current annotation creation (has category + all required properties filled). */
@@ -124,7 +126,7 @@
   /** Pending annotation (shape + value) waiting for category confirmation. */
   let pendingAnnotation = $derived.by<IVideoAnnotationRecord | undefined>(() => {
     if (!shapeSelectionArgs) return undefined;
-    const [type, frame, points, angle, selectedId] = shapeSelectionArgs;
+    const [type, frame, points, angle] = shapeSelectionArgs;
     let shape: AnnotationShape = { type };
     switch (type) {
       case IDAH_VIDEO_BOUNDING_BOX:
@@ -289,17 +291,28 @@
     | [type: string, frame: number, _points: Point[], angle: number, selectedId?: string]
     | undefined = $state();
 
-  function onEditValue(category: string | undefined, valueMode: string, properties?: AnnotationAttributes) {
+  function onEditValue(
+    category: string | undefined,
+    valueMode: string,
+    properties?: AnnotationAttributes,
+    propertyId?: string,
+  ) {
     if (!editable) return;
 
-    const effectiveProperties = properties ?? annotationValue.properties;
-    let requirementFullfilled = requiredFullfilled(
+    if (valueMode === ENTRY_ROOT && !selAnnotation && entryRoot.value?.metadata?.id)
+      selection.selectAnnotation(entryRoot.value as any);
+
+    const isDraft = !selAnnotation && !selGroup;
+    if (isDraft && properties && propertyId !== undefined) {
+      pendingInput = { ...pendingInput, [propertyId]: properties[propertyId] };
+    }
+    const effectiveProperties = isDraft
+      ? withPropertyDefaults(getDriver(), valueMode, category, pendingInput)
+      : (properties ?? annotationValue.properties);
+    const requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
     );
-
-    if (valueMode == ENTRY_ROOT && !selAnnotation && entryRoot.value?.metadata?.id)
-      selection.selectAnnotation(entryRoot.value as any);
 
     // wait for confirmation
     if (showPopOver) {
@@ -307,7 +320,7 @@
       // the SelectionPanel can display it and the Confirm button can read it.
       if (!selAnnotation) {
         pendingCategory = category;
-        if (properties) pendingValue = properties;
+        pendingValue = effectiveProperties;
       } else {
         selection.selectAnnotation({ ...selAnnotation, category, properties: effectiveProperties } as any);
       }
@@ -332,12 +345,12 @@
       // shaped annotations (builds the shape, opens the popover when required
       // properties are missing, creates otherwise).
       pendingCategory = category;
-      if (properties) pendingValue = properties;
+      pendingValue = effectiveProperties;
       onShapeSelection(VIDEO_FRAME, viewport.video.currentFrame.value);
     } else if (valueMode !== ENTRY_ROOT) {
       // Sidebar category click: store category and enter drawing mode
       pendingCategory = category;
-      if (properties) pendingValue = properties;
+      pendingValue = effectiveProperties;
       viewport.mode = valueMode;
     } else if (shapeSelectionArgs && requirementFullfilled) {
       showPopOver = false;
@@ -693,7 +706,7 @@
         const args = shapeSelectionArgs;
         shapeSelectionArgs = undefined;
         if (args) {
-          const [type, frame, points, angle] = args;
+          const [type, , points] = args;
           if (type === IDAH_VIDEO_POLYGON) {
             polygonDraft.points = points;
             viewport.mode = POLYGON_MODE;
@@ -728,12 +741,16 @@
             shapeTypeOverride={shapeSelectionArgs?.[0]}
             onSelectCategory={(selectedCategory) => {
               if (!selectedCategory) selectAnnotation();
-              pendingCategory = selectedCategory;
-              onEditValue(pendingCategory, mode);
+              onEditValue(selectedCategory, shapeSelectionArgs?.[0] ?? mode);
             }}
-            onEditValue={(value) =>
+            onEditValue={(value, propertyId) =>
               value &&
-              onEditValue(value.category as string | undefined, mode, value.properties as Record<string, unknown>)}
+              onEditValue(
+                value.category as string | undefined,
+                shapeSelectionArgs?.[0] ?? mode,
+                value.properties,
+                propertyId,
+              )}
             disabled={false}
           />
         {:else}
@@ -761,7 +778,7 @@
             const args = shapeSelectionArgs;
             shapeSelectionArgs = undefined;
             if (args) {
-              const [type, frame, points, angle] = args;
+              const [type, , points] = args;
               if (type === IDAH_VIDEO_POLYGON) {
                 polygonDraft.points = points;
                 viewport.mode = POLYGON_MODE;
