@@ -88,7 +88,7 @@
     </CommandItem>
   {/snippet}
   {#snippet slotFooter()}
-    <div class="border-t py-1" class:entry-filter-footer={label === "Entry"}>
+    <div class="hierarchy-filter-footer border-t py-1">
       {#if extra}
         {@render extra()}
       {/if}
@@ -103,7 +103,7 @@
 </MultipleSelectDatasourceField>
 
 <style>
-  :global([data-slot="popover-content"]):has(> .entry-filter-footer) {
+  :global([data-slot="popover-content"]):has(> .hierarchy-filter-footer) {
     width: min(22rem, calc(100vw - 2rem));
     min-width: 0;
   }
