@@ -217,7 +217,14 @@
   }
 
   async function loadMore(): Promise<void> {
-    if (!hasMore || loadingChoices || !(await fetchChoices(true))) return;
+    if (!hasMore || loadingChoices) return;
+
+    try {
+      if (!(await fetchChoices(true))) return;
+    } catch (error) {
+      console.error("Unable to load more options", error);
+      return;
+    }
 
     if (allChoicesSelected) {
       const nextValues = choices.map((choice) => choice.value).slice(0, maxSelections);
