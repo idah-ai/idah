@@ -23,7 +23,10 @@ class LogsExpo < BaseExpo
                       :event_timestamp__lte,
                       :resource_type__in,
                       :resource_id__match,
-                      :actor_account_role_name__nin
+                      :actor_account_role_name__nin,
+                      :project_id__in,
+                      :dataset_id__in,
+                      :entry_id__in
       meta nodoc: true
     end
   end
@@ -168,7 +171,6 @@ class LogsExpo < BaseExpo
   %w[created deleted restored].each do |event|
     expose on_resource_event(Resource::Dataset::Annotations, event)
     def on_annotation_created_or_deleted
-      # binding.pry
       return unless message.content[:metadata][:actor_account_id]
 
       log!(
@@ -182,11 +184,10 @@ class LogsExpo < BaseExpo
 
   expose on_resource_event(Resource::Dataset::Annotations, "updated")
   def on_annotation_updated
-          # binding.pry
-
     return unless message.content[:metadata][:actor_account_id]
 
-    attrs = log_attributes(message:,
+    attrs = log_attributes(
+      message:,
       organization_id: message.content[:metadata][:organization_id],
       project_id: message.content[:metadata][:project_id],
       dataset_id: message.content[:metadata][:dataset_id],

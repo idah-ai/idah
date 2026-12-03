@@ -46,7 +46,6 @@ module Log
     # Finds an existing row for the same actor + annotation + 5-minute window
     # and increments update_count. If none exists, inserts a new row.
     def upsert_annotation_update(attributes)
-      # binding.pry
       window_start = round_to_5_minutes(attributes[:event_timestamp])
 
       transaction do
