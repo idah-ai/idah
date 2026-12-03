@@ -1,0 +1,9 @@
+api/auditlog_ro_all:
+  title: "API - Audit Log Read Only"
+  mask: "2.0.9"
+  description: |
+    Allow access to read audit log resources.
+  assignable: false
+  rights:
+    # Audit Logs
+    - "audit:logs.read.*"

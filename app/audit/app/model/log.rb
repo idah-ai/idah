@@ -23,6 +23,8 @@ module Log
 
     field :event_timestamp, type: Time, readonly: true
 
+    field :update_count, type: [Integer, NilClass], readonly: true
+
     field :created_at, type: Time, readonly: true
   end
 
@@ -32,6 +34,45 @@ module Log
 
     custom_filter :actor_account_role_name__nin do |collection, value|
       collection.where(Sequel.lit("actor_account_role_name NOT IN ?  OR actor_account_role_name IS NULL", value))
+    end
+
+    # Filter by annotation ID: the existing `resource_id` stores the annotation
+    # UUID, so this is just `resource_id` + `resource_type = "annotations"`.
+    custom_filter :annotation_id__eq do |collection, value|
+      collection.where(resource_id: value, resource_type: "annotations")
+    end
+
+    # Upsert for annotation update aggregation.
+    # Finds an existing row for the same actor + annotation + 5-minute window
+    # and increments update_count. If none exists, inserts a new row.
+    def upsert_annotation_update(attributes)
+      window_start = round_to_5_minutes(attributes[:event_timestamp])
+
+      transaction do
+        existing = table.where(
+          actor_account_id: attributes[:actor_account_id],
+          resource_id: attributes[:resource_id],
+          event_timestamp: window_start,
+          action: "updated",
+          resource_type: "annotations"
+        ).for_update.first
+
+        if existing
+          table.where(id: existing[:id])
+               .update(update_count: Sequel[:update_count] + 1)
+          find!(existing[:id])
+        else
+          id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+          find!(id)
+        end
+      end
+    end
+
+    private
+
+    def round_to_5_minutes(time)
+      t = time.utc
+      Time.utc(t.year, t.month, t.day, t.hour, (t.min / 5) * 5, 0)
     end
   end
 end

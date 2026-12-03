@@ -25,5 +25,9 @@ module Log
         logs.find!(id)
       end
     end
+
+    def create_or_increment_annotation_update(attributes)
+      logs.upsert_annotation_update(attributes)
+    end
   end
 end
