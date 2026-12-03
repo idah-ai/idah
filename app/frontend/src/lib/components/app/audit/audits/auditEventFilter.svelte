@@ -6,42 +6,16 @@
   import { Input } from "@/components/ui/input";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-  import { logActions, logResourceTypes } from "@/data/model/audit/logs/constants";
+  import { logEventGroups } from "@/data/model/audit/logs/constants";
 
   let { selected = $bindable(), depth }: { selected: string[]; depth: number } = $props();
-
-  const lifecycle = ["created", "updated", "deleted"];
-  // Preview catalog. Scope levels reflect the proposed design, including annotation events.
-  const groups = [
-    { type: "accounts", scope: 0, actions: ["logged_in", "failed_log_in_attempt", ...lifecycle] },
-    { type: "account_sessions", scope: 0, actions: ["logged_out"] },
-    { type: "annotations", scope: 4, actions: lifecycle },
-    { type: "datasets", scope: 2, actions: [...lifecycle, "exported"] },
-    {
-      type: "entries",
-      scope: 3,
-      actions: [...lifecycle, "assigned", "unassigned", "reopened", "start", "annotate", "submitted", "review"],
-    },
-    { type: "projects", scope: 1, actions: lifecycle },
-    { type: "project_members", scope: 1, actions: lifecycle },
-    { type: "medias", scope: 2, actions: lifecycle },
-    { type: "exports", scope: 2, actions: ["exported"] },
-    { type: "organizations", scope: 0, actions: lifecycle },
-    { type: "storage_targets", scope: 0, actions: lifecycle },
-  ].map(({ type, scope, actions }) => ({
-    type,
-    scope,
-    label: logResourceTypes.find(({ value }) => value === type)?.label ?? "Annotations",
-    choices: actions.map((action) => ({
-      id: `${type}:${action}`,
-      label: logActions.find(({ value }) => value === action)?.label ?? "Reopened",
-    })),
-  }));
 
   let search = $state("");
   let expanded = $state(["accounts"]);
   const query = $derived(search.trim().toLowerCase());
-  const selectedGroups = $derived(groups.filter((group) => group.choices.some(({ id }) => selected.includes(id))));
+  const selectedGroups = $derived(
+    logEventGroups.filter((group) => group.choices.some(({ id }) => selected.includes(id))),
+  );
   const firstGroup = $derived(selectedGroups[0]);
   const firstActions = $derived(firstGroup?.choices.filter(({ id }) => selected.includes(id)) ?? []);
 
@@ -79,7 +53,7 @@
     <p class="text-muted-foreground text-xs">Resource type › action</p>
     <Input bind:value={search} placeholder="Search actions or types" aria-label="Search actions or resource types" />
     <div class="max-h-72 overflow-y-auto">
-      {#each groups.filter((group) => group.label
+      {#each logEventGroups.filter((group) => group.label
             .toLowerCase()
             .includes(query) || group.choices.some(({ label }) => label
               .toLowerCase()

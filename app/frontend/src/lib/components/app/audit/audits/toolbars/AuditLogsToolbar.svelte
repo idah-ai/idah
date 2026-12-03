@@ -15,6 +15,7 @@
 
   import AuditHierarchyFilter from "@/components/app/audit/audits/auditHierarchyFilter.svelte";
   import AuditEventFilter from "@/components/app/audit/audits/auditEventFilter.svelte";
+  import { annotationIdPattern } from "@/data/model/audit/logs/constants";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import { AnnotationRecord, annotationsBackendDataSource } from "@/data/model/dataset/annotations/record";
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
@@ -40,7 +41,6 @@
 
   // Variables
   const urlFilters = $derived(convertSearchParamsToHash(page.url.searchParams));
-  const annotationIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
   // These selections are UI previews until the audit endpoint supports their semantics.
   let noProject = $state(false);

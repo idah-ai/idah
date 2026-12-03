@@ -57,3 +57,34 @@ export const logActions: LabelValue<LogAction>[] = [
 
   { label: "Exported", value: "exported" },
 ];
+
+export const annotationIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const lifecycle = ["created", "updated", "deleted"];
+
+// Preview catalog. Scope levels reflect the proposed design, including annotation events.
+export const logEventGroups = [
+  { type: "accounts", scope: 0, actions: ["logged_in", "failed_log_in_attempt", ...lifecycle] },
+  { type: "account_sessions", scope: 0, actions: ["logged_out"] },
+  { type: "annotations", scope: 4, actions: lifecycle },
+  { type: "datasets", scope: 2, actions: [...lifecycle, "exported"] },
+  {
+    type: "entries",
+    scope: 3,
+    actions: [...lifecycle, "assigned", "unassigned", "reopened", "start", "annotate", "submitted", "review"],
+  },
+  { type: "projects", scope: 1, actions: lifecycle },
+  { type: "project_members", scope: 1, actions: lifecycle },
+  { type: "medias", scope: 2, actions: lifecycle },
+  { type: "exports", scope: 2, actions: ["exported"] },
+  { type: "organizations", scope: 0, actions: lifecycle },
+  { type: "storage_targets", scope: 0, actions: lifecycle },
+].map(({ type, scope, actions }) => ({
+  type,
+  scope,
+  label: logResourceTypes.find(({ value }) => value === type)?.label ?? "Annotations",
+  choices: actions.map((action) => ({
+    id: `${type}:${action}`,
+    label: logActions.find(({ value }) => value === action)?.label ?? "Reopened",
+  })),
+}));
