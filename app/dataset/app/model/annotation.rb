@@ -187,7 +187,12 @@ module Annotation
         next false if row[:deleted_at] # already deleted: no write, no history row, no event
 
         # Context for the `deleted` event (entry-stats listener).
-        add_metadata(entry_id: row[:entry_id], dataset_id: row[:dataset_id], project_id: row[:project_id], shape_type: row[:shape_type])
+        add_metadata(
+          entry_id: row[:entry_id],
+          dataset_id: row[:dataset_id],
+          project_id: row[:project_id],
+          shape_type: row[:shape_type]
+        )
         update(id, { deleted_at: Time.now.utc, deleted_by_email: }, scope: scoped(:delete), op: :deleted) or
           raise Verse::Error::RecordNotFound, id
       end
@@ -234,8 +239,7 @@ module Annotation
     # Write (upsert) or delete several annotation_shape rows as one write.
     # Locks the annotation row, so a concurrent soft-delete cannot slip between
     # the service's guard and this write. Publishes a `dataset:annotations:updated`
-    # event so the audit service captures shape-only updates.
-    event(name: "updated")
+    # event manually so the audit service captures shape-only updates.
     def write_shapes(annotation_id, entries)
       with_db_mode(:rw) do
         transaction do
@@ -276,7 +280,7 @@ module Annotation
             { shape_args: new_shapes }
           )
 
-          return false if changes.empty?
+          return true if changes.empty?
 
           now = Time.now.utc
 
@@ -323,6 +327,18 @@ module Annotation
             version:,
             entry_id: row[:entry_id],
             project_id: row[:project_id]
+          )
+
+          # Publish a resource event for the audit service.
+          Verse.publish_resource_event(
+            resource_type: Resource::Dataset::Annotations,
+            resource_id: annotation_id,
+            event: "updated",
+            payload: {
+              resource_id: annotation_id,
+              metadata: @metadata.merge(at: now),
+              args: [{}]
+            }
           )
 
           true
