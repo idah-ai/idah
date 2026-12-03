@@ -18,6 +18,7 @@ class LogsExpo < BaseExpo
       allowed_filters :action__in,
                       :actor_account_id__eq,
                       :actor_account_id__in,
+                      :annotation_id__eq,
                       :event_timestamp__gte,
                       :event_timestamp__lte,
                       :resource_type__in,
@@ -158,6 +159,40 @@ class LogsExpo < BaseExpo
       action: "exported",
       project_id: message.content[:metadata][:project_id]
     )
+  end
+
+  # Annotation events — created / deleted / restored produce one row at the
+  # exact timestamp; updated aggregates into 5-minute windows.
+  # resource_id already stores the annotation UUID (from message.content[:resource_id]);
+  # resource_type is auto-set to "annotations" by log_attributes.
+  %w[created deleted restored].each do |event|
+    expose on_resource_event(Resource::Dataset::Annotations, event)
+    def on_annotation_created_or_deleted
+      # binding.pry
+      return unless message.content[:metadata][:actor_account_id]
+
+      log!(
+        organization_id: message.content[:metadata][:organization_id],
+        project_id: message.content[:metadata][:project_id],
+        dataset_id: message.content[:metadata][:dataset_id],
+        entry_id: message.content[:metadata][:entry_id]
+      )
+    end
+  end
+
+  expose on_resource_event(Resource::Dataset::Annotations, "updated")
+  def on_annotation_updated
+          # binding.pry
+
+    return unless message.content[:metadata][:actor_account_id]
+
+    attrs = log_attributes(message:,
+      organization_id: message.content[:metadata][:organization_id],
+      project_id: message.content[:metadata][:project_id],
+      dataset_id: message.content[:metadata][:dataset_id],
+      entry_id: message.content[:metadata][:entry_id]
+    )
+    service.create_or_increment_annotation_update(attrs)
   end
 
   # rubocop:enable Style/CombinableLoops
