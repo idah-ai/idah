@@ -45,6 +45,9 @@ module Log
     # Upsert for annotation update aggregation.
     # Finds an existing row for the same actor + annotation + 5-minute window
     # and increments update_count. If none exists, inserts a new row.
+    # If a `deleted` or `restored` event occurred for this annotation after
+    # the existing row was created, starts a fresh row instead — updates
+    # after a delete+restore cycle should not aggregate with pre-delete ones.
     def upsert_annotation_update(attributes)
       window_start = round_to_5_minutes(attributes[:event_timestamp])
 
@@ -58,9 +61,20 @@ module Log
         ).for_update.first
 
         if existing
-          table.where(id: existing[:id])
-               .update(update_count: Sequel[:update_count] + 1)
-          find!(existing[:id])
+          # Check if there was a delete/restore since this row was created.
+          disrupted = table.where(
+            resource_id: attributes[:resource_id],
+            action: %w[deleted restored]
+          ) { event_timestamp > existing[:created_at] }.any?
+
+          if disrupted
+            id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+            find!(id)
+          else
+            table.where(id: existing[:id])
+                 .update(update_count: Sequel[:update_count] + 1)
+            find!(existing[:id])
+          end
         else
           id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
           find!(id)
