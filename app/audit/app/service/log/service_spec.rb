@@ -281,5 +281,60 @@ RSpec.describe Log::Service, database: true do
       expect(log.update_count).to eq(1)
       expect(subject.index({ resource_type__in: ["annotations"] }).size).to eq(2)
     end
+
+    it "starts a fresh row after a delete+restore cycle in the same window" do
+      # First session: 2 updates
+      subject.create_or_increment_annotation_update(base_attrs)
+      log2 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log2.update_count).to eq(2)
+
+      # Simulate a delete event
+      delete_attrs = base_attrs.merge(
+        action: "deleted",
+        event_timestamp: base_attrs[:event_timestamp] + 120
+      )
+      subject.create(delete_attrs)
+
+      # Simulate a restore event
+      restore_attrs = base_attrs.merge(
+        action: "restored",
+        event_timestamp: base_attrs[:event_timestamp] + 150
+      )
+      subject.create(restore_attrs)
+
+      # New update after restore — should start fresh, not increment the old row
+      log3 = subject.create_or_increment_annotation_update(base_attrs)
+
+      expect(log3.update_count).to eq(1)
+      expect(log3.id).not_to eq(log2.id)
+
+      # Should have 2 "updated" rows (pre-delete + post-restore)
+      rows = subject.index({ resource_type__in: ["annotations"], action__in: ["updated"] })
+      expect(rows.size).to eq(2)
+    end
+
+    it "does not start fresh row when delete happened before the existing row" do
+      # Delete happened first (older than the window)
+      old_delete = base_attrs.merge(
+        action: "deleted",
+        event_timestamp: base_attrs[:event_timestamp] - 360
+      )
+      subject.create(old_delete)
+
+      # Then restore
+      old_restore = base_attrs.merge(
+        action: "restored",
+        event_timestamp: base_attrs[:event_timestamp] - 300
+      )
+      subject.create(old_restore)
+
+      # Updates after restore
+      log1 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log1.update_count).to eq(1)
+
+      # Second update should increment (no disruption since row creation)
+      log2 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log2.update_count).to eq(2)
+    end
   end
 end
