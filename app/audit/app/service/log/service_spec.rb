@@ -207,4 +207,212 @@ RSpec.describe Log::Service, database: true do
       expect(logs.size).to eq 2
     end
   end
+
+  describe "#create_or_increment_annotation_update" do
+    let(:annotation_id) { UUIDv7.generate }
+    let(:project_id) { UUIDv7.generate }
+    let(:dataset_id) { UUIDv7.generate }
+    let(:entry_id) { UUIDv7.generate }
+    let(:now) { Time.now }
+    let(:base_attrs) do
+      {
+        action: "updated",
+        resource_service: "dataset",
+        resource_type: "annotations",
+        resource_id: annotation_id,
+        actor_account_id: 1,
+        actor_account_email: "test@example.com",
+        actor_account_role_name: "annotator",
+        project_id: project_id,
+        dataset_id: dataset_id,
+        entry_id: entry_id,
+        event_timestamp: now
+      }
+    end
+
+    it "creates first row with update_count: 1" do
+      log = nil
+      expect {
+        log = subject.create_or_increment_annotation_update(base_attrs)
+      }.to change { subject.index({ resource_type__in: ["annotations"] }).size }.by(1)
+
+      expect(log.update_count).to eq(1)
+      expect(log.resource_id).to eq(annotation_id)
+      expect(log.action).to eq("updated")
+      expect(log.resource_type).to eq("annotations")
+    end
+
+    it "increments update_count on second call in same window" do
+      subject.create_or_increment_annotation_update(base_attrs)
+      log = subject.create_or_increment_annotation_update(base_attrs)
+
+      expect(log.update_count).to eq(2)
+    end
+
+    it "creates separate row for different 5-minute window" do
+      subject.create_or_increment_annotation_update(base_attrs)
+
+      later_attrs = base_attrs.merge(
+        event_timestamp: base_attrs[:event_timestamp] + 301
+      )
+      log = subject.create_or_increment_annotation_update(later_attrs)
+
+      # Previous row still has count 1
+      expect(log.update_count).to eq(1)
+      expect(subject.index({ resource_type__in: ["annotations"] }).size).to eq(2)
+    end
+
+    it "creates separate row for different actor" do
+      subject.create_or_increment_annotation_update(base_attrs)
+
+      other_attrs = base_attrs.merge(actor_account_id: 2)
+      log = subject.create_or_increment_annotation_update(other_attrs)
+
+      expect(log.update_count).to eq(1)
+      expect(subject.index({ resource_type__in: ["annotations"] }).size).to eq(2)
+    end
+
+    it "creates separate row for different annotation" do
+      subject.create_or_increment_annotation_update(base_attrs)
+
+      other_attrs = base_attrs.merge(resource_id: UUIDv7.generate)
+      log = subject.create_or_increment_annotation_update(other_attrs)
+
+      expect(log.update_count).to eq(1)
+      expect(subject.index({ resource_type__in: ["annotations"] }).size).to eq(2)
+    end
+
+    it "starts a fresh row after a delete+restore cycle in the same window" do
+      # First session: 2 updates
+      subject.create_or_increment_annotation_update(base_attrs)
+      log2 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log2.update_count).to eq(2)
+
+      # Simulate a delete event
+      delete_attrs = base_attrs.merge(
+        action: "deleted",
+        event_timestamp: base_attrs[:event_timestamp] + 120
+      )
+      subject.create(delete_attrs)
+
+      # Simulate a restore event
+      restore_attrs = base_attrs.merge(
+        action: "restored",
+        event_timestamp: base_attrs[:event_timestamp] + 150
+      )
+      subject.create(restore_attrs)
+
+      # New update after restore — should start fresh, not increment the old row
+      log3 = subject.create_or_increment_annotation_update(base_attrs)
+
+      expect(log3.update_count).to eq(1)
+      expect(log3.id).not_to eq(log2.id)
+
+      # Should have 2 "updated" rows (pre-delete + post-restore)
+      rows = subject.index({ resource_type__in: ["annotations"], action__in: ["updated"] })
+      expect(rows.size).to eq(2)
+    end
+
+    it "does not start fresh row when delete happened before the existing row" do
+      # Delete happened first (older than the window)
+      old_delete = base_attrs.merge(
+        action: "deleted",
+        event_timestamp: base_attrs[:event_timestamp] - 360
+      )
+      subject.create(old_delete)
+
+      # Then restore
+      old_restore = base_attrs.merge(
+        action: "restored",
+        event_timestamp: base_attrs[:event_timestamp] - 300
+      )
+      subject.create(old_restore)
+
+      # Updates after restore
+      log1 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log1.update_count).to eq(1)
+
+      # Second update should increment (no disruption since row creation)
+      log2 = subject.create_or_increment_annotation_update(base_attrs)
+      expect(log2.update_count).to eq(2)
+    end
+
+    describe "event_timestamp filter" do
+      # The repository rounds event_timestamp down to the nearest 5 minutes
+      # for aggregated rows. Use a generous window that covers the rounding.
+      let(:window_gte) { base_attrs[:event_timestamp] - 300 }
+      let(:window_lte) { base_attrs[:event_timestamp] + 299 }
+
+      it "returns both pre-delete and post-restore rows when filtering by the window" do
+        # Pre-delete session: 2 updates
+        subject.create_or_increment_annotation_update(base_attrs)
+        subject.create_or_increment_annotation_update(base_attrs)
+
+        # Delete + restore
+        subject.create(
+          base_attrs.merge(
+            action: "deleted",
+            event_timestamp: base_attrs[:event_timestamp] + 60
+          )
+        )
+        subject.create(
+          base_attrs.merge(
+            action: "restored",
+            event_timestamp: base_attrs[:event_timestamp] + 120
+          )
+        )
+
+        # Post-restore session: 1 update (fresh row)
+        subject.create_or_increment_annotation_update(base_attrs)
+
+        # Filter by the 5-minute window (generous range to cover rounding)
+        rows = subject.index(
+          {
+            resource_type__in: ["annotations"],
+            action__in: ["updated"],
+            event_timestamp__gte: window_gte,
+            event_timestamp__lte: window_lte
+          }
+        )
+
+        # Both pre-delete and post-restore rows should be returned
+        expect(rows.size).to eq(2)
+        counts = rows.map(&:update_count).sort
+        expect(counts).to eq([1, 2])
+      end
+
+      it "excludes rows when filtering outside the window" do
+        subject.create_or_increment_annotation_update(base_attrs)
+
+        rows = subject.index(
+          {
+            event_timestamp__gte: base_attrs[:event_timestamp] + 300,
+            event_timestamp__lte: base_attrs[:event_timestamp] + 600
+          }
+        )
+
+        expect(rows).to be_empty
+      end
+
+      it "returns rows for individual events (delete/restore) at their exact timestamp" do
+        subject.create(
+          base_attrs.merge(
+            action: "deleted",
+            event_timestamp: base_attrs[:event_timestamp] + 60
+          )
+        )
+
+        rows = subject.index(
+          {
+            action__in: ["deleted"],
+            event_timestamp__gte: base_attrs[:event_timestamp] + 60,
+            event_timestamp__lte: base_attrs[:event_timestamp] + 60
+          }
+        )
+
+        expect(rows.size).to eq(1)
+        expect(rows.first.action).to eq("deleted")
+      end
+    end
+  end
 end

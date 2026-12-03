@@ -33,6 +33,8 @@ module Annotation
   end
 
   class Repository < Verse::Sequel::Repository
+    include ActorEventMetadata
+
     self.table = "annotations"
     self.resource = Resource::Dataset::Annotations
 
@@ -78,7 +80,15 @@ module Annotation
       with_db_mode(:rw) do
         transaction do
           attributes = attributes.dup.merge(version: 1)
-          id = super(attributes)
+          id = nil
+          with_metadata do
+            add_metadata(
+              project_id: attributes[:project_id],
+              dataset_id: attributes[:dataset_id],
+              entry_id: attributes[:entry_id]
+            )
+            id = super(attributes)
+          end
           record_create_change!(id, attributes)
           id
         end
@@ -177,7 +187,12 @@ module Annotation
         next false if row[:deleted_at] # already deleted: no write, no history row, no event
 
         # Context for the `deleted` event (entry-stats listener).
-        add_metadata(entry_id: row[:entry_id], dataset_id: row[:dataset_id], shape_type: row[:shape_type])
+        add_metadata(
+          entry_id: row[:entry_id],
+          dataset_id: row[:dataset_id],
+          project_id: row[:project_id],
+          shape_type: row[:shape_type]
+        )
         update(id, { deleted_at: Time.now.utc, deleted_by_email: }, scope: scoped(:delete), op: :deleted) or
           raise Verse::Error::RecordNotFound, id
       end
@@ -198,6 +213,7 @@ module Annotation
         add_metadata(
           entry_id: row[:entry_id],
           dataset_id: row[:dataset_id],
+          project_id: row[:project_id],
           category: row[:category],
           shape_type: row[:shape_type]
         )
@@ -222,7 +238,8 @@ module Annotation
 
     # Write (upsert) or delete several annotation_shape rows as one write.
     # Locks the annotation row, so a concurrent soft-delete cannot slip between
-    # the service's guard and this write. Publishes no event.
+    # the service's guard and this write. Publishes a `dataset:annotations:updated`
+    # event manually so the audit service captures shape-only updates.
     def write_shapes(annotation_id, entries)
       with_db_mode(:rw) do
         transaction do
@@ -287,9 +304,16 @@ module Annotation
 
           # Touch the parent annotation's updated_at (the IDB sync mechanism
           # uses updated_at__gt) and bump version once for the whole call.
-          # update_impl writes the two columns directly, skipping the `update`
-          # override, and publishes nothing.
+          # Context for the `updated` event (audit service).
           version = row[:version] + 1
+
+          add_metadata(
+            project_id: row[:project_id],
+            dataset_id: row[:dataset_id],
+            entry_id: row[:entry_id],
+            shape_type: row[:shape_type]
+          )
+
           update_impl(
             annotation_id,
             { updated_at: now, version: },
@@ -303,6 +327,18 @@ module Annotation
             version:,
             entry_id: row[:entry_id],
             project_id: row[:project_id]
+          )
+
+          # Publish a resource event for the audit service.
+          Verse.publish_resource_event(
+            resource_type: Resource::Dataset::Annotations,
+            resource_id: annotation_id,
+            event: "updated",
+            payload: {
+              resource_id: annotation_id,
+              metadata: @metadata.merge(at: now),
+              args: [{}]
+            }
           )
 
           true
