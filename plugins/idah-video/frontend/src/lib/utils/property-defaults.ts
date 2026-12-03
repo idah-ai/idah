@@ -11,12 +11,27 @@ export function withPropertyDefaults(
 
   const properties = { ...values };
   const seeded = new Set<string>();
-  const visibleProperties = () => driver.getFilteredConfig(shapeType, { category, properties })?.properties ?? [];
+  const seen = new Set<string>();
 
-  // A default can make another property visible.
   while (true) {
+    const state = JSON.stringify([...seeded].sort());
+    // Conflicting visibility rules can make defaults repeatedly hide and reveal each other.
+    if (seen.has(state)) return values;
+    seen.add(state);
+
+    const visible = driver.getFilteredConfig(shapeType, { category, properties })?.properties ?? [];
+    const visibleIds = new Set(visible.map((property) => property.id));
+    const hidden = [...seeded].filter((id) => !visibleIds.has(id));
+    if (hidden.length > 0) {
+      for (const id of hidden) {
+        seeded.delete(id);
+        delete properties[id];
+      }
+      continue;
+    }
+
     const before = seeded.size;
-    for (const property of visibleProperties()) {
+    for (const property of visible) {
       const optionId = property.format.default_option_id;
       if (
         property.type === "single-select" &&
@@ -29,18 +44,6 @@ export function withPropertyDefaults(
         seeded.add(property.id);
       }
     }
-    if (seeded.size === before) break;
+    if (seeded.size === before) return seeded.size > 0 ? properties : values;
   }
-
-  // Defaults can also hide another property. Remove only values seeded here.
-  while (seeded.size > 0) {
-    const visible = new Set(visibleProperties().map((property) => property.id));
-    const hidden = [...seeded].filter((id) => !visible.has(id));
-    if (hidden.length === 0) break;
-    for (const id of hidden) {
-      seeded.delete(id);
-      delete properties[id];
-    }
-  }
-  return seeded.size > 0 ? properties : values;
 }

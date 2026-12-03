@@ -43,6 +43,7 @@
 
   function editOptionId(index: number, optionId: string | undefined) {
     const options = format.options ?? [];
+    const defaultIndex = options.findIndex((option) => option.id === format.default_option_id);
     onSetValue({
       format: {
         ...format,
@@ -50,7 +51,7 @@
           optionId === undefined
             ? options.filter((_, i) => i !== index)
             : options.map((option, i) => (i === index ? { ...option, id: optionId } : option)),
-        default_option_id: options[index]?.id === format.default_option_id ? optionId : format.default_option_id,
+        default_option_id: index === defaultIndex ? optionId : format.default_option_id,
       },
     });
   }

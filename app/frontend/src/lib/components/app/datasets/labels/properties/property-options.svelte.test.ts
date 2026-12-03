@@ -25,8 +25,8 @@ const property: IConfigProperty = {
   },
 };
 
-function renderProperty(type: IConfigProperty["type"] = "single-select") {
-  let current = { ...property, type };
+function renderProperty(overrides: Partial<IConfigProperty> = {}) {
+  let current = { ...property, ...overrides };
   const onSetValue = vi.fn();
   const view = render(PropertyOptions, { property: current, properties: [current], categories: [], onSetValue });
   return {
@@ -84,7 +84,24 @@ describe("Single Select default configuration", () => {
   });
 
   it("only exposes the default selector for Single Select", () => {
-    renderProperty("multi-select");
+    renderProperty({ type: "multi-select" });
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("keeps the default when another row with the same ID is removed", async () => {
+    const editor = renderProperty({
+      format: {
+        options: [
+          { id: "none", label: "None" },
+          { id: "none", label: "Duplicate" },
+        ],
+        default_option_id: "none",
+      },
+    });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Remove option 2" }));
+    await editor.applyEdit();
+    expect(editor.defaultOptionId).toBe("none");
+    expect(screen.getByRole("combobox")).toHaveTextContent("None");
   });
 });

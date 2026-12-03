@@ -48,7 +48,9 @@
   // annotation exists. Synced from the existing annotations so edits to an
   // existing record are reflected here.
   let rootDraft = $state<IVideoAnnotationValue>({});
+  let rootDraftInput: Record<string, unknown> = {};
   let frameCreateDraft = $state<IVideoAnnotationValue>({});
+  let frameDraftInput: Record<string, unknown> = {};
   let frameEditDraft = $state<IVideoAnnotationValue>({});
 
   // Visible feedback when a change can't be saved because a required field is
@@ -62,6 +64,7 @@
     if (currentFrame !== prevFrame) {
       prevFrame = currentFrame;
       frameCreateDraft = {};
+      frameDraftInput = {};
     }
   });
 
@@ -76,6 +79,7 @@
   });
 
   $effect(() => {
+    rootDraftInput = {};
     rootDraft = entryRootAnnotation
       ? { category: entryRootAnnotation.category, properties: entryRootAnnotation.properties }
       : {};
@@ -116,9 +120,12 @@
 
   // The workspace owns the required-field gate (single place per shape type); here
   // we only surface feedback when a change was dropped because it was incomplete.
-  function onRootChange(next: IVideoAnnotationValue) {
+  function onRootChange(next: IVideoAnnotationValue, propertyId?: string) {
     if (!entryRootAnnotation) {
-      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, next.properties) };
+      if (next.properties && propertyId !== undefined) {
+        rootDraftInput = { ...rootDraftInput, [propertyId]: next.properties[propertyId] };
+      }
+      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, rootDraftInput) };
     }
     rootDraft = next;
     saveError = null;
@@ -127,9 +134,12 @@
     }
   }
 
-  function handleFrameCreate(next: IVideoAnnotationValue) {
+  function handleFrameCreate(next: IVideoAnnotationValue, propertyId?: string) {
     if (next.category && !usedFrameCategories.has(next.category)) {
-      next = { ...next, properties: withPropertyDefaults(getDriver(), VIDEO_FRAME, next.category, next.properties) };
+      if (next.properties && propertyId !== undefined) {
+        frameDraftInput = { ...frameDraftInput, [propertyId]: next.properties[propertyId] };
+      }
+      next = { ...next, properties: withPropertyDefaults(getDriver(), VIDEO_FRAME, next.category, frameDraftInput) };
     }
     frameCreateDraft = next;
     saveError = null;
@@ -139,6 +149,7 @@
     } else {
       // Successful create (or no handler): return to the frame list view.
       frameCreateDraft = {};
+      frameDraftInput = {};
     }
   }
 
@@ -201,10 +212,13 @@
           properties={rootProperties}
           annotationValue={rootDraft}
           onValueChange={(property, v) =>
-            onRootChange({
-              ...rootDraft,
-              properties: { ...(rootDraft.properties ?? {}), [property.id]: v },
-            })}
+            onRootChange(
+              {
+                ...rootDraft,
+                properties: { ...(rootDraft.properties ?? {}), [property.id]: v },
+              },
+              property.id,
+            )}
           {disabled}
         />
       {/if}
@@ -304,10 +318,13 @@
               properties={frameProperties}
               annotationValue={frameCreateDraft}
               onValueChange={(property, v) =>
-                handleFrameCreate({
-                  ...frameCreateDraft,
-                  properties: { ...(frameCreateDraft.properties ?? {}), [property.id]: v },
-                })}
+                handleFrameCreate(
+                  {
+                    ...frameCreateDraft,
+                    properties: { ...(frameCreateDraft.properties ?? {}), [property.id]: v },
+                  },
+                  property.id,
+                )}
               {disabled}
             />
           {/if}

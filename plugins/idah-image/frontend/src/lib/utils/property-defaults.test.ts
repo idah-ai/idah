@@ -78,4 +78,35 @@ describe("new annotation property defaults", () => {
       detail: "partial",
     });
   });
+
+  it("seeds a field revealed by the removal of a hidden default", () => {
+    const hidden = { ...occlusion, id: "hidden" };
+    const revealed = { ...occlusion, id: "revealed" };
+    const driver = {
+      getFilteredConfig: (_shape: string, draft: Record<string, unknown>) => {
+        const properties = draft.properties as Record<string, unknown>;
+        return {
+          values: [],
+          properties: [
+            occlusion,
+            ...(!properties.occlusion ? [hidden] : []),
+            ...(properties.occlusion && !properties.hidden ? [revealed] : []),
+          ],
+        };
+      },
+    };
+
+    expect(withPropertyDefaults(driver, "box", "car")).toEqual({ occlusion: "none", revealed: "none" });
+  });
+
+  it("uses only explicit input when visibility causes a default to oscillate", () => {
+    const driver = {
+      getFilteredConfig: (_shape: string, draft: Record<string, unknown>) => ({
+        values: [],
+        properties: (draft.properties as Record<string, unknown>).occlusion ? [] : [occlusion],
+      }),
+    };
+    const input = { detail: "explicit" };
+    expect(withPropertyDefaults(driver, "box", "car", input)).toEqual(input);
+  });
 });

@@ -88,7 +88,8 @@
   /** Mutable category used during annotation creation/edit (popover category selection). */
   let pendingCategory: string | undefined = $state(undefined);
   /** Mutable open-ended properties used during annotation creation/edit. */
-  let pendingValue: AnnotationAttributes = $state({}); // this IS attributes now, nothing else
+  let pendingValue: AnnotationAttributes = $state({});
+  let pendingInput: AnnotationAttributes = {};
 
   let annotationValue = $derived.by(() => ({
     category: selAnnotation?.category ?? pendingCategory,
@@ -98,6 +99,7 @@
   function resetPending() {
     pendingCategory = undefined;
     pendingValue = {};
+    pendingInput = {};
   }
 
   /** Whether the user can confirm the current annotation creation (has category + all required properties filled). */
@@ -258,16 +260,24 @@
     | [type: string, _points: Point[], extraProps: Record<string, unknown> | undefined]
     | undefined = $state();
 
-  function onEditValue(category: string | undefined, valueMode: string, properties?: AnnotationAttributes) {
+  function onEditValue(
+    category: string | undefined,
+    valueMode: string,
+    properties?: AnnotationAttributes,
+    propertyId?: string,
+  ) {
     if (!editable) return;
 
     if (valueMode === ENTRY_ROOT && !selAnnotation && entryRoot.value?.metadata?.id)
       selection.selectAnnotation(entryRoot.value as any);
 
-    const draftProperties = properties ?? annotationValue.properties;
-    const effectiveProperties = !selAnnotation
-      ? withPropertyDefaults(getDriver(), valueMode, category, draftProperties)
-      : draftProperties;
+    const isDraft = !selAnnotation;
+    if (isDraft && properties && propertyId !== undefined) {
+      pendingInput = { ...pendingInput, [propertyId]: properties[propertyId] };
+    }
+    const effectiveProperties = isDraft
+      ? withPropertyDefaults(getDriver(), valueMode, category, pendingInput)
+      : (properties ?? annotationValue.properties);
     const requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
@@ -534,6 +544,7 @@
         handlePopoverCancel(shapeSelectionArgs, {
           setPendingValue: (v) => {
             pendingValue = v;
+            pendingInput = {};
           },
           setPendingCategory: (v) => {
             pendingCategory = v;
@@ -576,12 +587,13 @@
               if (!selectedCategory) selectAnnotation();
               onEditValue(selectedCategory, shapeSelectionArgs?.[0] ?? mode);
             }}
-            onEditValue={(value) =>
+            onEditValue={(value, propertyId) =>
               value &&
               onEditValue(
                 value.category as string | undefined,
                 shapeSelectionArgs?.[0] ?? mode,
-                value.properties as Record<string, unknown>,
+                value.properties,
+                propertyId,
               )}
             disabled={false}
           />
@@ -608,6 +620,7 @@
             handlePopoverCancel(shapeSelectionArgs, {
               setPendingValue: (v) => {
                 pendingValue = v;
+                pendingInput = {};
               },
               setPendingCategory: (v) => {
                 pendingCategory = v;

@@ -29,10 +29,12 @@
   // exists. Synced from the existing annotation so edits to an existing
   // entry:root record are reflected here.
   let draftValue = $state<IImageAnnotationValue>({});
+  let draftInput: Record<string, unknown> = {};
   // Visible feedback when a change can't be saved because a required field is
   // missing. The draft still shows the user's edit, but the record is unchanged.
   let saveError = $state<string | null>(null);
   $effect(() => {
+    draftInput = {};
     draftValue = entryRootAnnotation
       ? { category: entryRootAnnotation.category, properties: entryRootAnnotation.properties }
       : {};
@@ -43,9 +45,12 @@
   const category = $derived(configValues.find((c) => c.id === draftValue.category));
   const properties = $derived(config?.properties ?? []);
 
-  function onChange(next: IImageAnnotationValue) {
+  function onChange(next: IImageAnnotationValue, propertyId?: string) {
     if (!entryRootAnnotation) {
-      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, next.properties) };
+      if (next.properties && propertyId !== undefined) {
+        draftInput = { ...draftInput, [propertyId]: next.properties[propertyId] };
+      }
+      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, draftInput) };
     }
     draftValue = next;
     saveError = null;
@@ -95,10 +100,13 @@
         {properties}
         annotationValue={draftValue}
         onValueChange={(property, v) =>
-          onChange({
-            ...draftValue,
-            properties: { ...(draftValue.properties ?? {}), [property.id]: v },
-          })}
+          onChange(
+            {
+              ...draftValue,
+              properties: { ...(draftValue.properties ?? {}), [property.id]: v },
+            },
+            property.id,
+          )}
         {disabled}
       />
     {/if}

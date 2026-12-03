@@ -36,7 +36,12 @@
     sidebarWidthRem?: number;
     annotationId?: string;
     annotationValue: IVideoAnnotationValue;
-    onEditValue: (category: string | undefined, mode: string, properties?: Record<string, unknown>) => void;
+    onEditValue: (
+      category: string | undefined,
+      mode: string,
+      properties?: Record<string, unknown>,
+      propertyId?: string,
+    ) => void;
     onReSelectCategory?: (reselectedCategoryId: string) => void;
     entryRootAnnotation?: IVideoAnnotationRecord;
     currentFrameAnnotations?: IVideoAnnotationRecord[];
@@ -238,11 +243,14 @@
                   annotationValue={annotationValue || {}}
                   onSelectCategory={(selectedCategoryId) => categorySelection(selectedShapeType ?? "", selectedCategoryId)}
                   onReSelectCategory={(reselectedCategoryId) => onReSelectCategory?.(reselectedCategoryId)}
-                  onEditValue={(value) => value && onEditValue(
-                    value.category as string | undefined,
-                    selectedShapeType ?? "",
-                    value.properties as Record<string, unknown> | undefined,
-                  )}
+                  onEditValue={(value, propertyId) =>
+                    value &&
+                    onEditValue(
+                      value.category as string | undefined,
+                      selectedShapeType ?? "",
+                      value.properties,
+                      propertyId,
+                    )}
                   {disabled}
                 />
               {/key}
@@ -340,11 +348,14 @@
               annotationValue={annotationValue || {}}
               onSelectCategory={(selectedCategoryId) => categorySelection(selectedShapeType ?? "", selectedCategoryId)}
               onReSelectCategory={(reselectedCategoryId) => onReSelectCategory?.(reselectedCategoryId)}
-              onEditValue={(value) => value && onEditValue(
-                value.category as string | undefined,
-                selectedShapeType ?? "",
-                value.properties as Record<string, unknown> | undefined,
-              )}
+              onEditValue={(value, propertyId) =>
+                value &&
+                onEditValue(
+                  value.category as string | undefined,
+                  selectedShapeType ?? "",
+                  value.properties,
+                  propertyId,
+                )}
               {disabled}
             />
       {/key}
