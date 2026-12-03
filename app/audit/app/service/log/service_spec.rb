@@ -349,21 +349,31 @@ RSpec.describe Log::Service, database: true do
         subject.create_or_increment_annotation_update(base_attrs)
 
         # Delete + restore
-        subject.create(base_attrs.merge(action: "deleted",
-          event_timestamp: base_attrs[:event_timestamp] + 60))
-        subject.create(base_attrs.merge(action: "restored",
-          event_timestamp: base_attrs[:event_timestamp] + 120))
+        subject.create(
+          base_attrs.merge(
+            action: "deleted",
+            event_timestamp: base_attrs[:event_timestamp] + 60
+          )
+        )
+        subject.create(
+          base_attrs.merge(
+            action: "restored",
+            event_timestamp: base_attrs[:event_timestamp] + 120
+          )
+        )
 
         # Post-restore session: 1 update (fresh row)
         subject.create_or_increment_annotation_update(base_attrs)
 
         # Filter by the 5-minute window (generous range to cover rounding)
-        rows = subject.index({
-          resource_type__in: ["annotations"],
-          action__in: ["updated"],
-          event_timestamp__gte: window_gte,
-          event_timestamp__lte: window_lte
-        })
+        rows = subject.index(
+          {
+            resource_type__in: ["annotations"],
+            action__in: ["updated"],
+            event_timestamp__gte: window_gte,
+            event_timestamp__lte: window_lte
+          }
+        )
 
         # Both pre-delete and post-restore rows should be returned
         expect(rows.size).to eq(2)
@@ -374,23 +384,31 @@ RSpec.describe Log::Service, database: true do
       it "excludes rows when filtering outside the window" do
         subject.create_or_increment_annotation_update(base_attrs)
 
-        rows = subject.index({
-          event_timestamp__gte: base_attrs[:event_timestamp] + 300,
-          event_timestamp__lte: base_attrs[:event_timestamp] + 600
-        })
+        rows = subject.index(
+          {
+            event_timestamp__gte: base_attrs[:event_timestamp] + 300,
+            event_timestamp__lte: base_attrs[:event_timestamp] + 600
+          }
+        )
 
         expect(rows).to be_empty
       end
 
       it "returns rows for individual events (delete/restore) at their exact timestamp" do
-        subject.create(base_attrs.merge(action: "deleted",
-          event_timestamp: base_attrs[:event_timestamp] + 60))
+        subject.create(
+          base_attrs.merge(
+            action: "deleted",
+            event_timestamp: base_attrs[:event_timestamp] + 60
+          )
+        )
 
-        rows = subject.index({
-          action__in: ["deleted"],
-          event_timestamp__gte: base_attrs[:event_timestamp] + 60,
-          event_timestamp__lte: base_attrs[:event_timestamp] + 60
-        })
+        rows = subject.index(
+          {
+            action__in: ["deleted"],
+            event_timestamp__gte: base_attrs[:event_timestamp] + 60,
+            event_timestamp__lte: base_attrs[:event_timestamp] + 60
+          }
+        )
 
         expect(rows.size).to eq(1)
         expect(rows.first.action).to eq("deleted")
