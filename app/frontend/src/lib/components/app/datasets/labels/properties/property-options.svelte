@@ -29,6 +29,31 @@
 
   // Variables
   let { id, description, type, format, required, visibility } = $derived(property);
+  let defaultChoices = $derived(
+    (format.options ?? [])
+      .filter(
+        (option, index, options) =>
+          option.id.trim() && options.findIndex((candidate) => candidate.id === option.id) === index,
+      )
+      .map((option) => ({ value: option.id, label: option.label || option.id })),
+  );
+  let defaultOptionId = $derived(
+    defaultChoices.find((choice) => choice.value === format.default_option_id)?.value ?? null,
+  );
+
+  function editOptionId(index: number, optionId: string | undefined) {
+    const options = format.options ?? [];
+    onSetValue({
+      format: {
+        ...format,
+        options:
+          optionId === undefined
+            ? options.filter((_, i) => i !== index)
+            : options.map((option, i) => (i === index ? { ...option, id: optionId } : option)),
+        default_option_id: options[index]?.id === format.default_option_id ? optionId : format.default_option_id,
+      },
+    });
+  }
 </script>
 
 {#snippet SectionHeading(heading: string)}
@@ -110,6 +135,24 @@
 
     <!-- PROPERTY OPTIONS::TYPE::[SINGLE SELECT, MULTIPLE SELECT] -->
     {#if type.includes("select")}
+      {#if type === "single-select"}
+        <SingleSelectField
+          name="{id}/default-option"
+          label="Default value"
+          placeholder="No default"
+          value={defaultOptionId}
+          choices={defaultChoices}
+          clearable
+          disabled={defaultChoices.length === 0}
+          onSelected={(value) =>
+            onSetValue({
+              format: {
+                ...format,
+                default_option_id: typeof value === "string" ? value : undefined,
+              },
+            })}
+        />
+      {/if}
       {#each format.options ?? [] as option, index (index)}
         <Card class="gap-1">
           <CardHeader>
@@ -118,8 +161,8 @@
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onclick={() =>
-                  onSetValue({ format: { ...format, options: format.options?.filter((_, i) => i !== index) } })}
+                aria-label="Remove option {index + 1}"
+                onclick={() => editOptionId(index, undefined)}
               >
                 <Trash2Icon />
               </Button>
@@ -134,15 +177,7 @@
                 label="ID"
                 placeholder="ID"
                 value={option.id}
-                oninput={(e) =>
-                  onSetValue({
-                    format: {
-                      ...format,
-                      options: format.options?.map((opt, i) =>
-                        i === index ? { ...opt, id: e.currentTarget.value } : opt,
-                      ),
-                    },
-                  })}
+                oninput={(e) => editOptionId(index, e.currentTarget.value)}
               />
               <InputField
                 class="flex-1"

@@ -7,6 +7,7 @@
   import { ResizablePane, ResizablePaneGroup } from "$lib/components/ui/Resizable";
 
   import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
+  import { withPropertyDefaults } from "$lib/utils/property-defaults";
   import { resolveEntryRoot, isTaggingValueComplete } from "$lib/utils/tagging-annotations";
   import { annotation } from "$lib/state/annotation.svelte";
   import { categoryPicker } from "$lib/state/category-picker";
@@ -16,7 +17,6 @@
   import { entryRoot } from "$lib/state/entry-root.svelte";
   import { media } from "$lib/state/media.svelte";
   import {
-    DEFAULT_MODE,
     IMAGE_BOUNDING_BOX,
     IMAGE_CIRCLE,
     IMAGE_ELLIPSE,
@@ -24,7 +24,6 @@
     IMAGE_POLYGON,
     IMAGE_MASK,
     NOTE_MODE,
-    REVIEW_MODE,
     ENTRY_ROOT,
     NON_DRAWABLE_SHAPE_TYPES,
   } from "$lib/types";
@@ -38,9 +37,6 @@
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
   import Image from "$lib/components/App/Viewport/Image.svelte";
   import ShapesContainer, { type OnAddNewNoteParams } from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
-  import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
-  import { lineDraft } from "$lib/commands/annotation/line.add_point.svelte";
-  import { maskPolygonDraft } from "$lib/commands/mode/mask_polygon";
 
   import type { IImageAnnotationRecord, IImageAnnotationShape, IImageAnnotationValue } from "$lib/types";
   import type { Point } from "$lib/utils/math/point";
@@ -75,7 +71,6 @@
   // Variables
   const editableWorkflowSteps = ["annotate", "review"];
 
-  let entryId = $derived(getDriver().id);
   let mediaUrl = $derived(media.url);
   let workflowStep = $derived(getDriver().workflowStep);
   let mediaInfo: { meta: Record<string, unknown> } | undefined = $state(undefined);
@@ -117,8 +112,6 @@
 
     return requiredFullfilled(pendingValue, properties);
   });
-
-  let length = $state(0);
 
   let overlay: ShapesContainer | undefined = $state();
   let showPopOver = $state(false);
@@ -216,9 +209,6 @@
     const meta = driver.media.meta;
     mediaInfo = { meta };
 
-    const totalFrames = Math.round((meta.duration as number) * (meta.fps as number));
-    length = totalFrames;
-
     viewport.image.currentFrame.value = 0;
 
     // annotations are now derived from the global data store
@@ -271,14 +261,17 @@
   function onEditValue(category: string | undefined, valueMode: string, properties?: AnnotationAttributes) {
     if (!editable) return;
 
-    const effectiveProperties = properties ?? annotationValue.properties;
-    let requirementFullfilled = requiredFullfilled(
+    if (valueMode === ENTRY_ROOT && !selAnnotation && entryRoot.value?.metadata?.id)
+      selection.selectAnnotation(entryRoot.value as any);
+
+    const draftProperties = properties ?? annotationValue.properties;
+    const effectiveProperties = !selAnnotation
+      ? withPropertyDefaults(getDriver(), valueMode, category, draftProperties)
+      : draftProperties;
+    const requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
     );
-
-    if (valueMode == ENTRY_ROOT && !selAnnotation && entryRoot.value?.metadata?.id)
-      selection.selectAnnotation(entryRoot.value as any);
 
     // wait for confirmation
     if (showPopOver) {
@@ -286,7 +279,7 @@
       // the SelectionPanel can display it and the Confirm button can read it.
       if (!selAnnotation) {
         pendingCategory = category;
-        if (properties) pendingValue = properties;
+        pendingValue = effectiveProperties;
       } else {
         selection.selectAnnotation({ ...selAnnotation, category, properties: effectiveProperties } as any);
       }
@@ -340,7 +333,7 @@
         maskSession.reset();
       }
       pendingCategory = category;
-      if (properties) pendingValue = properties;
+      pendingValue = effectiveProperties;
       viewport.mode = valueMode;
       // When entering mask mode from sidebar, preserve the current sub-tool
       // (brush or polygon) if already valid. Only default to brush if the
@@ -401,7 +394,6 @@
       const ann = data.annotations?.items.find((a) => a.id === selectedId);
       if (!ann || annotation.isLocked(ann)) return;
 
-      const shapeData = ann.shape_args as IImageAnnotationShape;
       const shapeType = ann.shape_type ?? type;
       const updatedShape: IImageAnnotationShape = { points, ...extraProps };
       getDriver().command.call("idah-image:annotation.update", {
@@ -568,7 +560,7 @@
         e.stopPropagation();
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
-          if (shapeSelectionArgs) {
+          if (canConfirm && shapeSelectionArgs) {
             showPopOver = false;
             confirmCreateAnnotation(...shapeSelectionArgs);
           }
@@ -582,12 +574,15 @@
             {annotationValue}
             onSelectCategory={(selectedCategory) => {
               if (!selectedCategory) selectAnnotation();
-              pendingCategory = selectedCategory;
-              onEditValue(pendingCategory, mode);
+              onEditValue(selectedCategory, shapeSelectionArgs?.[0] ?? mode);
             }}
             onEditValue={(value) =>
               value &&
-              onEditValue(value.category as string | undefined, mode, value.properties as Record<string, unknown>)}
+              onEditValue(
+                value.category as string | undefined,
+                shapeSelectionArgs?.[0] ?? mode,
+                value.properties as Record<string, unknown>,
+              )}
             disabled={false}
           />
         {:else}

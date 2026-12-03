@@ -155,6 +155,7 @@ export interface IConfigPropertyFormat {
   step?: number;
   info?: string;
   options?: IConfigPropertyOption[];
+  default_option_id?: string;
 }
 
 /** A property definition for a shape type. */

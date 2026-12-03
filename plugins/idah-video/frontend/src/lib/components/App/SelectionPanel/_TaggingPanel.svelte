@@ -9,6 +9,7 @@
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
 
   import { getDriver } from "$lib/state/driver.svelte";
+  import { withPropertyDefaults } from "$lib/utils/property-defaults";
   import { annotation } from "$lib/state/annotation.svelte";
   import { selection } from "$lib/state/selection.svelte";
 
@@ -116,6 +117,9 @@
   // The workspace owns the required-field gate (single place per shape type); here
   // we only surface feedback when a change was dropped because it was incomplete.
   function onRootChange(next: IVideoAnnotationValue) {
+    if (!entryRootAnnotation) {
+      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, next.properties) };
+    }
     rootDraft = next;
     saveError = null;
     if (onEntryRootChange?.(next) === false) {
@@ -124,6 +128,9 @@
   }
 
   function handleFrameCreate(next: IVideoAnnotationValue) {
+    if (next.category && !usedFrameCategories.has(next.category)) {
+      next = { ...next, properties: withPropertyDefaults(getDriver(), VIDEO_FRAME, next.category, next.properties) };
+    }
     frameCreateDraft = next;
     saveError = null;
     const ok = onFrameCreate?.(next);
@@ -169,7 +176,12 @@
               icon={annotation.isLocked(entryRootAnnotation) ? LockIcon : LockOpenIcon}
               onclick={() => annotation.toggleLocked(entryRootAnnotation.id, !annotation.isLocked(entryRootAnnotation))}
             />
-            <CategoryAction label="Delete video tag" icon={Trash2Icon} {disabled} onclick={() => onEntryRootDelete?.()} />
+            <CategoryAction
+              label="Delete video tag"
+              icon={Trash2Icon}
+              {disabled}
+              onclick={() => onEntryRootDelete?.()}
+            />
           </div>
         {/if}
       </div>
@@ -214,7 +226,7 @@
         >
           <Badge variant="secondary">{currentFrameAnnotations.length}</Badge>
         </button>
-        <Text class="ml-auto text-muted-foreground">on Frame: {currentFrame + 1}</Text>
+        <Text class="text-muted-foreground ml-auto">on Frame: {currentFrame + 1}</Text>
       </div>
 
       {#if selectedFrameAnnotation}

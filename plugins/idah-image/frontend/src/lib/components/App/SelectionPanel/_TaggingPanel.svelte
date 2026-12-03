@@ -8,6 +8,7 @@
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
 
   import { getDriver } from "$lib/state/driver.svelte";
+  import { withPropertyDefaults } from "$lib/utils/property-defaults";
   import { annotation } from "$lib/state/annotation.svelte";
 
   import { ENTRY_ROOT, type IImageAnnotationRecord, type IImageAnnotationValue } from "$lib/types";
@@ -43,6 +44,9 @@
   const properties = $derived(config?.properties ?? []);
 
   function onChange(next: IImageAnnotationValue) {
+    if (!entryRootAnnotation) {
+      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, next.properties) };
+    }
     draftValue = next;
     saveError = null;
     if (onCreateOrUpdate?.(next) === false) {
@@ -71,12 +75,7 @@
             icon={annotation.isLocked(entryRootAnnotation) ? LockIcon : LockOpenIcon}
             onclick={() => annotation.toggleLocked(entryRootAnnotation.id, !annotation.isLocked(entryRootAnnotation))}
           />
-          <CategoryAction
-            label="Delete image tag"
-            icon={Trash2Icon}
-            disabled={disabled}
-            onclick={() => onDelete?.()}
-          />
+          <CategoryAction label="Delete image tag" icon={Trash2Icon} {disabled} onclick={() => onDelete?.()} />
         </div>
       {/if}
     </div>
