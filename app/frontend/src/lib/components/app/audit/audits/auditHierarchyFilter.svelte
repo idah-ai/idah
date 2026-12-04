@@ -70,10 +70,7 @@
 {#snippet footer()}
   {#if extra}{@render extra()}{/if}
   <div class="flex items-center justify-between gap-2">
-    <ClearFilterAction disabled={busy || !selectedCount} onclick={onClear} />
-    {#if selectedCount}
-      <span class="text-muted-foreground shrink-0 px-2 text-xs">{selectedCount} selected</span>
-    {/if}
+    <ClearFilterAction disabled={busy} onclick={onClear} />
   </div>
 {/snippet}
 
@@ -83,9 +80,13 @@
       <span>{label}</span>
       <ChevronDownIcon />
     </PopoverTrigger>
+
     <PopoverContent align="start" class="w-72 max-w-[calc(100vw-2rem)] p-0">
       <FilterSection>
-        <div class="px-2 pb-2">{@render field()}</div>
+        <div class="px-2 pb-2">
+          {@render field()}
+        </div>
+
         {@render footer()}
       </FilterSection>
     </PopoverContent>

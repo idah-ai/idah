@@ -45,7 +45,6 @@
 
   const oldestFirst = $derived(tablePreferences?.sort.includes("event_timestamp") ?? false);
 
-  const noProjectMarker = "__none__";
   let hierarchyBusy = $state(false);
   let hierarchyError = $state("");
   let destroyed = false;
@@ -61,16 +60,8 @@
       .map(Number)
       .filter(Number.isSafeInteger),
   );
-  const rawProjectFilter = $derived(filters.project_id);
-  const noProject = $derived(
-    typeof rawProjectFilter === "string" &&
-      (rawProjectFilter === noProjectMarker || rawProjectFilter.startsWith(`${noProjectMarker},`)),
-  );
-  const projectIds = $derived(
-    (noProject ? String(rawProjectFilter).split(",").slice(1) : filterIds(rawProjectFilter)).filter(
-      (id) => id && !id.includes(noProjectMarker),
-    ),
-  );
+  const noProject = $derived(filters.project_id__null === true || filters.project_id__null === "true");
+  const projectIds = $derived(filterIds(filters.project_id__in));
   const datasetIds = $derived(filterIds(filters.dataset_id));
   const entryIds = $derived(filterIds(filters.entry_id));
   const annotationIds = $derived(filterIds(filters.annotation_id__eq));
@@ -90,11 +81,6 @@
   // Functions
   function filterIds(value: unknown): string[] {
     return (Array.isArray(value) ? value : value ? [value] : []).map(String);
-  }
-
-  function projectFilter(ids: string[], includeNoProject: boolean) {
-    if (includeNoProject) return [noProjectMarker, ...ids].join(",");
-    return ids.length ? ids : undefined;
   }
 
   function hierarchyFilters(projects: string[], datasets: string[] = [], entries: string[] = []) {
@@ -170,8 +156,8 @@
       if (
         page.url.search !== beforeUrl ||
         (hadFilters && !clearKeys.length) ||
-        JSON.stringify(current.project_id) !== JSON.stringify(before.project_id) ||
-        ["dataset_id", "entry_id", "annotation_id__eq"].some(
+        current.project_id__null !== before.project_id__null ||
+        ["project_id__in", "dataset_id", "entry_id", "annotation_id__eq"].some(
           (key) => JSON.stringify(filterIds(current[key])) !== JSON.stringify(filterIds(before[key])),
         )
       )
@@ -179,7 +165,9 @@
 
       await onFilter({
         filters: {
-          project_id: projectFilter(projects, includeNoProject),
+          project_id: undefined,
+          project_id__in: projects.length ? projects : undefined,
+          project_id__null: includeNoProject ? true : undefined,
           dataset_id: datasets.length ? datasets : undefined,
           entry_id: entries.length ? entries : undefined,
           annotation_id__eq: annotations.length ? annotations : undefined,
@@ -257,8 +245,7 @@
       busy={hierarchyBusy}
       extraSelection={noProject ? "No project" : undefined}
       onChange={(ids) => changeHierarchy("project_id", ids)}
-      onClear={() =>
-        projectIds.length ? changeHierarchy("project_id", [], false) : onFilter({ filters: { project_id: undefined } })}
+      onClear={() => changeHierarchy("project_id", [], false)}
     >
       {#snippet extra()}
         <div class="flex items-center gap-2 px-2 py-1.5">
@@ -267,7 +254,8 @@
             class="mr-2 rounded-sm shadow-none"
             checked={noProject}
             disabled={hierarchyBusy}
-            onCheckedChange={(checked) => onFilter({ filters: { project_id: projectFilter(projectIds, checked) } })}
+            onCheckedChange={(checked) =>
+              onFilter({ filters: { project_id__null: checked === true ? true : undefined } })}
           />
           <label for="audit-no-project" class="text-sm">No project</label>
         </div>
