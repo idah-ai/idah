@@ -6,9 +6,6 @@
   import Button from "@/components/ui/button/button.svelte";
   import { TableCell, TableRow } from "@/components/ui/table";
 
-  import { getTableState } from "@/components/app/datasource-table/datasource-table.stores.svelte";
-  import { refetches, type RefetchesKey } from "@/utils/refetch";
-
   // Props
   interface Props {
     columnSpan: number;
@@ -17,23 +14,11 @@
   let { columnSpan, isFiltering }: Props = $props();
 
   // Contexts
-  const datasourceTableId: string = getContext("id");
   const dataTableName: string = getContext("dataTableName");
-  const refetchKey: RefetchesKey = getContext("refetchKey");
+  const clearFilters = getContext<() => Promise<void>>("clearFilters");
   const addNewRecordButton: Snippet | undefined = getContext("addNewRecordButton");
   const emptyState: Snippet | undefined = getContext("emptyState");
   const filteredState: Snippet | undefined = getContext("filteredState");
-
-  // Functions
-  function clearFilters() {
-    const tableState = getTableState(datasourceTableId);
-    tableState.tablePreferences.update((prefs) => ({
-      ...prefs,
-      filters: {},
-    }));
-
-    $refetches[refetchKey].list = new Date();
-  }
 </script>
 
 <TableRow class="h-[50vh] min-h-[50vh]">

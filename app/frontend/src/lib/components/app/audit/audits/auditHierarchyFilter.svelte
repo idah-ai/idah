@@ -1,0 +1,168 @@
+<script lang="ts" generics="T extends Record">
+  import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
+
+  import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
+  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
+  import { buttonVariants } from "@/components/ui/button";
+  import { CommandItem } from "@/components/ui/command";
+  import { Input } from "@/components/ui/input";
+  import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+  import type { DataSource, ListOptions } from "@/data/DataSource";
+  import type { FormEventHandler } from "svelte/elements";
+  import type { LabelValue } from "@/utils/types";
+  import type { Record } from "@/data/model/Record";
+
+  // Props
+  let {
+    label,
+    dataSource,
+    displayKey,
+    listOptions,
+    values,
+    onChange,
+    onClear = () => onChange([]),
+    busy = false,
+    searchKey = "name__match",
+    searchPlaceholder = `Search ${label.toLowerCase()}s`,
+    searchValidator,
+    extraSelection,
+    extra,
+    option,
+  }: {
+    label: string;
+    dataSource: DataSource<T>;
+    displayKey: keyof T;
+    listOptions: ListOptions;
+    values: string[];
+    onChange: (values: string[]) => void | Promise<void>;
+    onClear?: () => void | Promise<void>;
+    busy?: boolean;
+    searchKey?: string;
+    searchPlaceholder?: string;
+    searchValidator?: (value: string) => boolean;
+    extraSelection?: string;
+    extra?: Snippet;
+    option?: Snippet<[LabelValue<string | number>]>;
+  } = $props();
+
+  // Variables
+  const selectedCount = $derived(values.length + Number(!!extraSelection));
+  const name = $derived(`audit-filter-${label.toLowerCase().replaceAll(" ", "-")}`);
+  const triggerClass = $derived(
+    buttonVariants({
+      variant: selectedCount ? "default" : "outline",
+      class: selectedCount ? "font-normal" : "text-muted-foreground font-normal",
+    }),
+  );
+</script>
+
+{#snippet summary(choices: LabelValue<string | number>[] = [])}
+  {@const first = choices.find((choice) => String(choice.value) === values[0])}
+  {@const text = first?.label ?? values[0] ?? extraSelection ?? "All"}
+  <span class="max-w-36 truncate" title={String(text)}>
+    {text}{selectedCount > 1 ? ` +${selectedCount - 1}` : ""}
+  </span>
+{/snippet}
+
+{#snippet footer()}
+  {#if extra}{@render extra()}{/if}
+  <div class="flex items-center justify-between gap-2">
+    <ClearFilterAction disabled={busy} onclick={onClear} />
+  </div>
+{/snippet}
+
+{#snippet filterPopover(field: Snippet)}
+  <Popover>
+    <PopoverTrigger data-audit-filter-trigger class={triggerClass}>
+      <span>{label}</span>
+      <ChevronDownIcon />
+    </PopoverTrigger>
+
+    <PopoverContent align="start" class="w-72 max-w-[calc(100vw-2rem)] p-0">
+      <FilterSection>
+        <div class="px-2 pb-2">
+          {@render field()}
+        </div>
+
+        {@render footer()}
+      </FilterSection>
+    </PopoverContent>
+  </Popover>
+{/snippet}
+
+{#snippet exactSearch({ value, oninput }: { value: string; oninput: FormEventHandler<HTMLInputElement> })}
+  <FilterSection>
+    <div class="px-2 pb-2">
+      <Input {value} {oninput} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+    </div>
+  </FilterSection>
+{/snippet}
+
+<MultipleSelectDatasourceField
+  {name}
+  class={searchValidator ? "w-auto" : "w-full"}
+  {dataSource}
+  {displayKey}
+  {listOptions}
+  {values}
+  searchable
+  searchKeyWithOperation={searchKey}
+  {searchPlaceholder}
+  {searchValidator}
+  slotField={searchValidator ? undefined : filterPopover}
+  slotSearch={searchValidator ? exactSearch : undefined}
+  emptyChoicePlaceholder="Nothing in scope matches."
+>
+  {#snippet slotLabel()}{/snippet}
+
+  {#snippet slotTrigger({ selectedChoices })}
+    {#if searchValidator}
+      <span data-audit-filter-trigger class={triggerClass}>
+        <span>{label}</span>
+        <ChevronDownIcon />
+      </span>
+    {:else}
+      <span class={buttonVariants({ variant: "outline", class: "w-full justify-between font-normal" })}>
+        <span class="sr-only">{label} options</span>
+        {@render summary(selectedChoices)}
+        <ChevronsUpDownIcon class="text-muted-foreground" />
+      </span>
+    {/if}
+  {/snippet}
+
+  {#snippet slotChoice({ choice })}
+    {@const id = String(choice.value)}
+    {@const selected = values.includes(id)}
+    <CommandItem
+      value={id}
+      disabled={busy}
+      onSelect={() => onChange(selected ? values.filter((value) => value !== id) : [...values, id])}
+    >
+      <CheckIcon class={selected ? "mr-2 size-4" : "mr-2 size-4 opacity-0"} />
+      {#if option}
+        {@render option(choice)}
+      {:else}
+        <span class="min-w-0 truncate" title={String(choice.label)}>{choice.label}</span>
+      {/if}
+      <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
+    </CommandItem>
+  {/snippet}
+
+  {#snippet slotFooter()}
+    <div class="audit-options-footer" class:border-t={!!searchValidator}>
+      {#if searchValidator}
+        {@render footer()}
+      {/if}
+    </div>
+  {/snippet}
+</MultipleSelectDatasourceField>
+
+<style>
+  :global([data-slot="popover-content"]):has(> .audit-options-footer) {
+    width: min(22rem, calc(100vw - 2rem));
+    min-width: 0;
+  }
+</style>

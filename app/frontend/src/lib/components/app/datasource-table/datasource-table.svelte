@@ -31,7 +31,6 @@
     SortDataSourceParams,
     TableData,
     TablePreferences,
-    TableState,
   } from "@/components/app/datasource-table/types";
 
   import type { ListOptions } from "@/data/DataSource";
@@ -41,12 +40,12 @@
     id,
     name: dataTableName,
     title,
-    refetchKey,
     dataSource,
     listOptions,
     columns: _columns,
     selectable = false,
     hidePagination,
+    showResultRange,
     disabledActiveStateFilterSortKeys,
     onRowsSelected,
     onLoadSetContexts = async () => ({}),
@@ -58,9 +57,8 @@
 
   // Contexts: table configuration, fixed for the lifetime of this table instance.
   untrack(() => {
-    setContext("id", id);
     setContext("dataTableName", dataTableName);
-    setContext("refetchKey", refetchKey);
+    setContext("clearFilters", clearFilters);
     setContext("addNewRecordButton", addNewRecordButton);
     setContext("emptyState", emptyState);
     setContext("filteredState", filteredState);
@@ -68,7 +66,7 @@
   });
 
   // Variables
-  const tableState: TableState<T> = getTableState(untrack(() => id));
+  const tableState = untrack(() => getTableState<T>(id));
   let tableData: TableData<T> = $state({
     status: "loading",
     error: null,
@@ -96,10 +94,15 @@
 
   let currentPage: number = $state(1);
   let itemsPerPage: number = $state(10);
+  let fetchGeneration = 0;
 
   // Lifecycle
   onMount(() => {
     fetchData();
+  });
+
+  onDestroy(() => {
+    fetchGeneration++;
   });
 
   onDestroy(
@@ -116,6 +119,7 @@
 
   // Functions
   async function fetchData() {
+    const generation = ++fetchGeneration;
     /** Set TableData status to 'loading' */
     tableState.tableData.update((state) => ({ ...state, status: "loading" }));
 
@@ -126,8 +130,12 @@
 
       const mergedFilters = { ...listOptions?.filters, ...tablePreferences.filters, ...urlSearchParamsFilters };
 
-      /** Merged sort from tablePreferences and listOptions */
-      const mergedSort = Array.from(new Set([...(listOptions?.sort || []), ...(tablePreferences.sort || [])]));
+      /** Keep configured sort priority while allowing a selected direction to override the default. */
+      const mergedSort = [
+        ...new Map(
+          [...(listOptions?.sort ?? []), ...tablePreferences.sort].map((key) => [key.replace(/^-/, ""), key]),
+        ).values(),
+      ];
 
       /** Merged pagination from tablePreferences and listOptions */
       const mergedPagination = { ...listOptions?.pagination, ...tablePreferences.pagination };
@@ -139,7 +147,9 @@
       listOpts.count = true;
 
       const response = await dataSource.list(listOpts);
+      if (generation !== fetchGeneration) return;
       const contexts = await onLoadSetContexts(response);
+      if (generation !== fetchGeneration) return;
 
       /** Update TableData */
       tableState.tableData.update((state) => ({
@@ -167,6 +177,7 @@
         sort: mergedSort,
       }));
     } catch (error) {
+      if (generation !== fetchGeneration) return;
       /** Set TableData status to 'error'*/
       tableState.tableData.update((state) => ({ ...state, status: "error", error: error }));
       throw error;
@@ -177,11 +188,21 @@
     currentPage = 1;
   }
 
+  function clearFilters(): Promise<void> {
+    const urlFilters = convertSearchParamsToHash(page.url.searchParams);
+    const filterKeys = Object.keys({ ...tablePreferences.filters, ...urlFilters });
+
+    if (selectedRecords.length) toggleSelectAll(false);
+
+    return filterDataSource({ filters: Object.fromEntries(filterKeys.map((key) => [key, undefined])) });
+  }
+
   async function filterDataSource(params: FilterDataSourceParams): Promise<void> {
     const { filters } = params;
     const url = new URL(page.url);
     const urlSearchParamsFilters = convertSearchParamsToHash(url.searchParams);
 
+    resetToFirstPage();
     tableState.tablePreferences.update((prefs) => {
       const updatedFilters = { ...prefs.filters };
 
@@ -238,9 +259,6 @@
       };
     });
 
-    /** Reset to first page when filters are applied */
-    resetToFirstPage();
-
     /**
      * Update URL
      * NOTE: The goto function will trigger a page reload,
@@ -260,30 +278,17 @@
     const sortPrefix: string = sortDirection === "desc" ? "-" : "";
     const sortKey: string = `${sortPrefix}${columnKey}`;
 
-    /** Update TablePreferences */
+    resetToFirstPage();
     tableState.tablePreferences.update((prefs) => {
-      if (sortDirection === "none") {
-        /** Remove all sortKey from TablePreferences */
-        return {
-          ...prefs,
-          sort: prefs.sort.filter((currentSorting) => !currentSorting.endsWith(columnKey)),
-        };
-      } else {
-        /** Add or update sortKey to TablePreferences */
-        if (prefs.sort.some((currentSorting) => currentSorting.endsWith(columnKey))) {
-          // If the column is already sorted, replace it with the new sortKey
-          return {
-            ...prefs,
-            sort: prefs.sort.map((currentSorting) => (currentSorting.endsWith(columnKey) ? sortKey : currentSorting)),
-          };
-        } else {
-          // If the column is not sorted yet, add the new sortKey
-          return {
-            ...prefs,
-            sort: [...prefs.sort, sortKey],
-          };
-        }
-      }
+      const matchesColumn = (key: string) => key.replace(/^-/, "") === columnKey;
+      const sort =
+        sortDirection === "none"
+          ? prefs.sort.filter((key) => !matchesColumn(key))
+          : prefs.sort.some(matchesColumn)
+            ? prefs.sort.map((key) => (matchesColumn(key) ? sortKey : key))
+            : [...prefs.sort, sortKey];
+
+      return { ...prefs, sort, pagination: { ...prefs.pagination, page: currentPage } };
     });
 
     await fetchData();
@@ -347,7 +352,13 @@
         <DataTableToggleColumns {columns} />
       {/if}
 
-      {@render actions?.({ tablePreferences })}
+      {@render actions?.({
+        tablePreferences,
+        onFilter: filterDataSource,
+        onSort: sortDataSource,
+        resultCount: tableData.status === "loaded" ? tableData.response.meta?.count : undefined,
+        resultCountIsMinimum: tableData.response.meta?.more === true,
+      })}
     </DataTableToolbarActions>
   </DataTableHeader>
 
@@ -415,6 +426,7 @@
       itemsPerPage={tablePreferences.pagination.itemsPerPage || itemsPerPage}
       count={tableData.response.meta?.count ?? 0}
       hasMore={tableData.response.meta?.more || false}
+      visibleRowCount={showResultRange && tableData.status === "loaded" ? tableData.response.data.length : undefined}
       onPageChange={changePage}
       onItemsPerPageSelect={setItemsPerPage}
     />

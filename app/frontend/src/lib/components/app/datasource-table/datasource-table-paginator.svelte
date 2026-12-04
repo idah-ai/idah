@@ -28,10 +28,11 @@
     itemsPerPage: number;
     count: number;
     hasMore: boolean;
+    visibleRowCount?: number;
     onPageChange(changeToPage: number): Promise<void>;
     onItemsPerPageSelect(selectedItemsPerPage: number): Promise<void>;
   }
-  let { page, onPageChange, count, hasMore, itemsPerPage, onItemsPerPageSelect }: Props = $props();
+  let { page, onPageChange, count, hasMore, itemsPerPage, visibleRowCount, onItemsPerPageSelect }: Props = $props();
 
   // Variables
   const itemsPerPages: LabelValue<number>[] = [
@@ -43,6 +44,7 @@
 
   let openDropdown: boolean = $state(false);
   let lastPage: number = $derived(count / itemsPerPage);
+  const firstRow = $derived((page - 1) * itemsPerPage + 1);
   let selectedItemsPerPage = $derived(
     itemsPerPages.find((item) => item.value === itemsPerPage)?.label ?? itemsPerPages[0].label,
   );
@@ -80,6 +82,13 @@
     </DropdownMenu>
 
     <Text size="sm">Rows per page</Text>
+    {#if visibleRowCount !== undefined}
+      <Text size="sm" class="text-muted-foreground">
+        · {visibleRowCount ? `${firstRow}–${firstRow + visibleRowCount - 1}` : "0"} of {count.toLocaleString()}{hasMore
+          ? "+"
+          : ""}
+      </Text>
+    {/if}
   </div>
 
   <!-- DATA TABLE::PAGINATION CONTROLS -->

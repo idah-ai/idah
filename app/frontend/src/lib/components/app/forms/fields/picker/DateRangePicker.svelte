@@ -8,7 +8,7 @@
 
   import { Button } from "@/components/ui/button";
   import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-  import RangeCalendar from "@/components/ui/range-calendar/range-calendar.svelte";
+  import DateRangePanel from "@/components/app/forms/fields/picker/_DateRangePanel.svelte";
   import {
     COMPLETION_DATE_PRESETS,
     getPresetValue,
@@ -52,7 +52,11 @@
   const presetRanges = $derived.by(() => {
     // Relative preset availability must update when the browser-local day changes.
     void $today;
-    return presets.map((preset) => ({ preset, range: resolvePreset(preset) }));
+    return presets.map((preset) => ({
+      label: preset.label,
+      disabled: !resolvePreset(preset),
+      onSelect: () => selectPreset(preset),
+    }));
   });
   const valid = $derived(
     !!draft?.start && !!draft.end && validRange({ start: draft.start.toString(), end: draft.end.toString() }),
@@ -126,42 +130,28 @@
       {/if}
     </div>
 
-    <div class="flex flex-col md:flex-row">
-      {#if presets.length}
-        <div class="flex max-w-lg flex-wrap gap-1 border-b p-2 md:w-36 md:flex-col md:border-r md:border-b-0">
-          {#each presetRanges as { preset, range } (preset.label)}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="justify-start font-normal"
-              disabled={!range}
-              onclick={() => selectPreset(preset)}
-            >
-              {preset.label}
-            </Button>
-          {/each}
+    <DateRangePanel
+      bind:draft
+      presets={presetRanges}
+      calendar={{
+        minValue: minimum,
+        maxValue: maximum,
+        disabled: invalidBounds,
+        numberOfMonths: desktop.current ? 2 : 1,
+        locale: "en-GB",
+      }}
+    >
+      {#snippet footer()}
+        <span class="text-muted-foreground text-xs"
+          >{draft?.start ? dateLabel(draft.start.toString()) : "Start date"} – {draft?.end
+            ? dateLabel(draft.end.toString())
+            : "End date"}</span
+        >
+        <div class="flex gap-2">
+          <Button variant="outline" size="sm" onclick={() => changeOpen(false)}>Cancel</Button>
+          <Button size="sm" disabled={!valid} onclick={apply}>Apply</Button>
         </div>
-      {/if}
-      <RangeCalendar
-        bind:value={draft}
-        minValue={minimum}
-        disabled={invalidBounds}
-        maxValue={maximum}
-        numberOfMonths={desktop.current ? 2 : 1}
-        locale="en-GB"
-        weekStartsOn={1}
-      />
-    </div>
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t p-3">
-      <span class="text-muted-foreground text-xs"
-        >{draft?.start ? dateLabel(draft.start.toString()) : "Start date"} – {draft?.end
-          ? dateLabel(draft.end.toString())
-          : "End date"}</span
-      >
-      <div class="flex gap-2">
-        <Button variant="outline" size="sm" onclick={() => changeOpen(false)}>Cancel</Button>
-        <Button size="sm" disabled={!valid} onclick={apply}>Apply</Button>
-      </div>
-    </div>
+      {/snippet}
+    </DateRangePanel>
   </PopoverContent>
 </Popover>
