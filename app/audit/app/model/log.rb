@@ -42,6 +42,10 @@ module Log
       collection.where(resource_id: value, resource_type: "annotations")
     end
 
+    custom_filter :project_id__null do |collection, _value|
+      collection.where(project_id: nil)
+    end
+
     # Upsert for annotation update aggregation.
     # Finds an existing row for the same actor + annotation + 5-minute window
     # and increments update_count. If none exists, inserts a new row.
