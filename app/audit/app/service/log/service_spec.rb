@@ -199,12 +199,31 @@ RSpec.describe Log::Service, database: true do
 
       subject.create(attributes)
       subject.create(attributes)
+
+      # A log without project_id (e.g. login event)
+      subject.create(
+        attributes.merge(
+          resource_service: "iam",
+          resource_type: "accounts",
+          resource_id: "1",
+          action: "logged_in",
+          project_id: nil,
+          dataset_id: nil
+        )
+      )
     end
 
     it "list audit logs" do
       logs = subject.index({})
 
-      expect(logs.size).to eq 2
+      expect(logs.size).to eq 3
+    end
+
+    it "filters by project_id__null" do
+      rows = subject.index({ project_id__null: true })
+
+      expect(rows.size).to eq(1)
+      expect(rows.first.action).to eq("logged_in")
     end
   end
 
