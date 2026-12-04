@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
 
+  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
   import { Button, buttonVariants } from "@/components/ui/button";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
   import { Input } from "@/components/ui/input";
@@ -9,117 +11,119 @@
   import { logEventGroups } from "@/data/model/audit/logs/constants";
 
   // Props
-  let { selected = $bindable(), depth }: { selected: string[]; depth: number } = $props();
+  let {
+    selected,
+    depth,
+    onChange,
+  }: {
+    selected: string[];
+    depth: number;
+    onChange: (actions: string[]) => void | Promise<void>;
+  } = $props();
 
   // Variables
   let search = $state("");
   let expanded = $state(["accounts"]);
   const query = $derived(search.trim().toLowerCase());
-  const selectedGroups = $derived(
-    logEventGroups.filter((group) => group.choices.some(({ id }) => selected.includes(id))),
-  );
-  const firstGroup = $derived(selectedGroups[0]);
-  const firstActions = $derived(firstGroup?.choices.filter(({ id }) => selected.includes(id)) ?? []);
 
   // Functions
-  function setChoices(ids: string[], checked: boolean): void {
-    selected = checked ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id));
+  function setChoices(actions: string[], checked: boolean): void | Promise<void> {
+    return onChange(
+      checked ? [...new Set([...selected, ...actions])] : selected.filter((action) => !actions.includes(action)),
+    );
   }
 </script>
 
 <Popover>
   <PopoverTrigger
+    data-audit-filter-trigger
     class={buttonVariants({
-      variant: "outline",
-      size: "sm",
-      class: selected.length ? "border-primary bg-primary/5" : undefined,
+      variant: selected.length ? "default" : "outline",
+      class: selected.length ? "font-normal" : "text-muted-foreground font-normal",
     })}
   >
-    <span class="text-muted-foreground">Event:</span>
-    <span class="max-w-48 truncate">
-      {#if firstGroup}
-        {firstGroup.label} › {firstActions.length === firstGroup.choices.length && firstActions.length > 1
-          ? "all"
-          : firstActions.map(({ label }) => label).join(", ")}{selectedGroups.length > 1
-          ? ` +${selectedGroups.length - 1}`
-          : ""}
-      {:else}
-        All
-      {/if}
-    </span>
-    <ChevronDownIcon class="text-muted-foreground size-3" />
+    <span>Event</span>
+    <ChevronDownIcon />
   </PopoverTrigger>
   <PopoverContent
     align="start"
-    class="max-h-[var(--bits-popover-content-available-height)] w-85 max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto p-3"
+    class="max-h-[var(--bits-popover-content-available-height)] w-85 max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
   >
-    <p class="text-muted-foreground text-xs">Resource type › action</p>
-    <Input bind:value={search} placeholder="Search actions or types" aria-label="Search actions or resource types" />
-    <div class="max-h-72 overflow-y-auto">
-      {#each logEventGroups.filter((group) => group.label
-            .toLowerCase()
-            .includes(query) || group.choices.some(({ label }) => label
+    <FilterSection>
+      <div class="px-2 pb-2">
+        <Input
+          bind:value={search}
+          placeholder="Search actions or types"
+          aria-label="Search actions or resource types"
+        />
+      </div>
+      <div class="max-h-72 overflow-y-auto">
+        {#each logEventGroups.filter((group) => group.label
               .toLowerCase()
-              .includes(query))) as group (group.type)}
-        {@const choices = group.label.toLowerCase().includes(query)
-          ? group.choices
-          : group.choices.filter(({ label }) => label.toLowerCase().includes(query))}
-        {@const open = expanded.includes(group.type) || !!query}
-        {@const ids = group.choices.map(({ id }) => id)}
-        {@const count = ids.filter((id) => selected.includes(id)).length}
-        {@const unavailable = group.scope < depth}
-        <div class={unavailable ? "opacity-50" : ""}>
-          <div class="flex items-center gap-2 py-1">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`${open ? "Collapse" : "Expand"} ${group.label}`}
-              aria-expanded={open}
-              disabled={!!query}
-              onclick={() =>
-                (expanded = open ? expanded.filter((type) => type !== group.type) : [...expanded, group.type])}
-            >
-              {#if open}<ChevronDownIcon />{:else}<ChevronRightIcon />{/if}
-            </Button>
-            <Checkbox
-              aria-label={group.label}
-              checked={count === ids.length}
-              indeterminate={count > 0 && count < ids.length}
-              disabled={unavailable && count === 0}
-              onCheckedChange={(checked) => setChoices(ids, checked && !unavailable)}
-            />
-            <span class="text-sm font-medium">{group.label}</span>
-            <span class="text-muted-foreground ml-auto text-xs">{count ? `${count} of ` : ""}{ids.length}</span>
+              .includes(query) || group.choices.some(({ label }) => label
+                .toLowerCase()
+                .includes(query))) as group (group.type)}
+          {@const choices = group.label.toLowerCase().includes(query)
+            ? group.choices
+            : group.choices.filter(({ label }) => label.toLowerCase().includes(query))}
+          {@const open = expanded.includes(group.type) || !!query}
+          {@const actions = group.choices.map(({ value }) => value)}
+          {@const count = actions.filter((action) => selected.includes(action)).length}
+          {@const unavailable = group.scope < depth}
+          <div class={unavailable ? "opacity-50" : ""}>
+            <div class={["flex items-center gap-2 rounded-sm px-2 py-1.5", count > 0 && "bg-primary/10"]}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`${open ? "Collapse" : "Expand"} ${group.label}`}
+                aria-expanded={open}
+                disabled={!!query}
+                onclick={() =>
+                  (expanded = open ? expanded.filter((type) => type !== group.type) : [...expanded, group.type])}
+              >
+                {#if open}<ChevronDownIcon />{:else}<ChevronRightIcon />{/if}
+              </Button>
+              <Checkbox
+                class="border-muted-foreground data-[state=checked]:border-muted-foreground data-[state=checked]:text-muted-foreground rounded-sm shadow-none data-[state=checked]:bg-transparent"
+                aria-label={group.label}
+                checked={count === actions.length}
+                indeterminate={count > 0 && count < actions.length}
+                disabled={unavailable && count === 0}
+                onCheckedChange={(checked) => setChoices(actions, checked && !unavailable)}
+              />
+              <span class="text-sm font-medium">{group.label}</span>
+              <span class="text-muted-foreground ml-auto text-xs">{count ? `${count} of ` : ""}{actions.length}</span>
+            </div>
+
+            {#if open}
+              {#each choices as choice (choice.value)}
+                {@const checked = selected.includes(choice.value)}
+                <div class={["flex items-center gap-2 rounded-sm px-2 py-1.5", checked && "bg-primary/10"]}>
+                  <span class="w-8 shrink-0" aria-hidden="true"></span>
+                  <Checkbox
+                    class="border-muted-foreground data-[state=checked]:border-muted-foreground data-[state=checked]:text-muted-foreground rounded-sm shadow-none data-[state=checked]:bg-transparent"
+                    id={`audit-event-${group.type}-${choice.value}`}
+                    {checked}
+                    disabled={unavailable && !checked}
+                    onCheckedChange={(next) => setChoices([choice.value], next)}
+                  />
+                  <label for={`audit-event-${group.type}-${choice.value}`} class="text-sm">{choice.label}</label>
+                </div>
+              {/each}
+            {/if}
           </div>
-          {#if open}
-            {#each choices as choice (choice.id)}
-              {@const checked = selected.includes(choice.id)}
-              <div class="flex items-center gap-2 py-1 pl-9">
-                <Checkbox
-                  id={`audit-event-${choice.id}`}
-                  {checked}
-                  disabled={unavailable && !checked}
-                  onCheckedChange={(next) => setChoices([choice.id], next)}
-                />
-                <label for={`audit-event-${choice.id}`} class="text-sm">{choice.label}</label>
-              </div>
-            {/each}
-          {/if}
-        </div>
-      {:else}
-        <p class="text-muted-foreground px-2 py-3 text-sm">No matching events.</p>
-      {/each}
-    </div>
-    {#if depth}
-      <p class="text-muted-foreground text-xs">
-        Greyed events are outside the selected hierarchy in the design preview.
-      </p>
-    {/if}
-    <p class="text-muted-foreground text-xs">Preview only. Event selections do not filter audit results.</p>
-    <div class="flex items-center justify-between gap-2 border-t pt-2">
-      <Button variant="ghost" size="sm" disabled={!selected.length} onclick={() => (selected = [])}>Clear filter</Button
-      >
-      {#if selected.length}<span class="text-muted-foreground text-xs">{selected.length} selected</span>{/if}
-    </div>
+        {:else}
+          <p class="text-muted-foreground px-2 py-3 text-sm">No matching events.</p>
+        {/each}
+      </div>
+      {#if depth}
+        <p class="text-muted-foreground px-2 py-1 text-xs">Greyed events are outside the selected hierarchy.</p>
+      {/if}
+      <div class="flex items-center justify-between gap-2">
+        <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
+        {#if selected.length}<span class="text-muted-foreground shrink-0 px-2 text-xs">{selected.length} selected</span
+          >{/if}
+      </div>
+    </FilterSection>
   </PopoverContent>
 </Popover>

@@ -28,6 +28,12 @@ const empty = {
 };
 
 describe("getLogResourceDetails", () => {
+  it("does not generate a page link for annotation events", () => {
+    const details = getLogResourceDetails(log("annotations", "annotation-id"), empty);
+
+    expect(details.annotations.url).toBe("");
+  });
+
   it("names a storage target and links to it", () => {
     const target = new StorageTargetRecord({
       type: StorageTargetRecord.type,

@@ -14,7 +14,7 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     label: "Timestamp",
     dataType: "datetime",
     clickable: false,
-    sortable: true,
+    sortable: false,
     filterable: false,
     visible: true,
     hidable: false,

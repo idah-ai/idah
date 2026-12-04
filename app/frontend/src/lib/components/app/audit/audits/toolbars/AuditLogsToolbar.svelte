@@ -1,13 +1,12 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { CheckIcon, ChevronDownIcon } from "@lucide/svelte";
+  import { ArrowDownAZIcon, ArrowDownZAIcon } from "@lucide/svelte";
+  import SortSection from "@/components/app/dropdown-menus/sort-section.svelte";
   import { isValid, parseISO } from "date-fns";
   import { onDestroy } from "svelte";
 
   import AccountAvatar from "@/components/app/iam/accounts/avatars/account-avatar.svelte";
-  import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
-  import { Button, buttonVariants } from "@/components/ui/button";
-  import { CommandItem } from "@/components/ui/command";
+  import { Button } from "@/components/ui/button";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
   import DateTimeRangePicker from "@/components/app/forms/fields/picker/DateTimeRangePicker.svelte";
   import { convertSearchParamsToHash } from "@/utils/uri";
@@ -20,32 +19,33 @@
   import { AnnotationRecord, annotationsBackendDataSource } from "@/data/model/dataset/annotations/record";
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
   import { ProjectRecord, projectsBackendDataSource } from "@/data/model/dataset/projects/project-record";
-  import { accountsBackendDataSource } from "@/data/model/iam/accounts/record";
+  import { AccountRecord, accountsBackendDataSource } from "@/data/model/iam/accounts/record";
 
   import type { Record } from "@/data/model/Record";
   import type { DataListSource } from "@/data/DataSource";
-  import type { FilterDataSourceParams, TablePreferences } from "@/components/app/datasource-table/types";
+  import type {
+    FilterDataSourceParams,
+    SortDataSourceParams,
+    TablePreferences,
+  } from "@/components/app/datasource-table/types";
 
   // Props
   let {
     tablePreferences,
     onFilter,
-    resultCount,
-    resultCountIsMinimum,
+    onSort,
   }: {
     tablePreferences?: TablePreferences;
     onFilter: (params: FilterDataSourceParams) => Promise<void>;
-    resultCount?: number;
-    resultCountIsMinimum?: boolean;
+    onSort: (params: SortDataSourceParams) => Promise<void>;
   } = $props();
 
   // Variables
   const urlFilters = $derived(convertSearchParamsToHash(page.url.searchParams));
 
-  // These selections are UI previews until the audit endpoint supports their semantics.
-  let noProject = $state(false);
-  let annotationIds = $state<string[]>([]);
-  let previewEvents = $state<string[]>([]);
+  const oldestFirst = $derived(tablePreferences?.sort.includes("event_timestamp") ?? false);
+
+  const noProjectMarker = "__none__";
   let hierarchyBusy = $state(false);
   let hierarchyError = $state("");
   let destroyed = false;
@@ -61,9 +61,20 @@
       .map(Number)
       .filter(Number.isSafeInteger),
   );
-  const projectIds = $derived(filterIds(filters.project_id));
+  const rawProjectFilter = $derived(filters.project_id);
+  const noProject = $derived(
+    typeof rawProjectFilter === "string" &&
+      (rawProjectFilter === noProjectMarker || rawProjectFilter.startsWith(`${noProjectMarker},`)),
+  );
+  const projectIds = $derived(
+    (noProject ? String(rawProjectFilter).split(",").slice(1) : filterIds(rawProjectFilter)).filter(
+      (id) => id && !id.includes(noProjectMarker),
+    ),
+  );
   const datasetIds = $derived(filterIds(filters.dataset_id));
   const entryIds = $derived(filterIds(filters.entry_id));
+  const annotationIds = $derived(filterIds(filters.annotation_id__eq));
+  const eventActions = $derived([...new Set(filterIds(filters.action__in))]);
   const datasetScope = $derived(hierarchyFilters(projectIds));
   const entryScope = $derived(hierarchyFilters(projectIds, datasetIds));
   const annotationScope = $derived(hierarchyFilters(projectIds, datasetIds, entryIds));
@@ -71,7 +82,6 @@
     annotationIds.length ? 4 : entryIds.length ? 3 : datasetIds.length ? 2 : projectIds.length && !noProject ? 1 : 0,
   );
   const clearKeys = $derived(Object.keys(filters).filter((key) => key !== "actor_account_role_name__nin"));
-  const hasLocalFilters = $derived(noProject || annotationIds.length > 0 || previewEvents.length > 0);
 
   onDestroy(() => {
     destroyed = true;
@@ -80,6 +90,11 @@
   // Functions
   function filterIds(value: unknown): string[] {
     return (Array.isArray(value) ? value : value ? [value] : []).map(String);
+  }
+
+  function projectFilter(ids: string[], includeNoProject: boolean) {
+    if (includeNoProject) return [noProjectMarker, ...ids].join(",");
+    return ids.length ? ids : undefined;
   }
 
   function hierarchyFilters(projects: string[], datasets: string[] = [], entries: string[] = []) {
@@ -110,13 +125,19 @@
     return selected.filter((id) => ids.has(id));
   }
 
-  async function changeHierarchy(level: "project_id" | "dataset_id" | "entry_id", ids: string[]) {
+  async function changeHierarchy(
+    level: "project_id" | "dataset_id" | "entry_id",
+    ids: string[],
+    includeNoProject = noProject,
+  ) {
     if (hierarchyBusy) return;
     hierarchyBusy = true;
     hierarchyError = "";
     const before = filters;
+    const beforeUrl = page.url.search;
+    const hadFilters = clearKeys.length > 0;
     try {
-      const projects = level === "project_id" ? ids : filterIds(before.project_id);
+      const projects = level === "project_id" ? ids : projectIds;
       let datasets = level === "dataset_id" ? ids : filterIds(before.dataset_id);
       let entries = level === "entry_id" ? ids : filterIds(before.entry_id);
 
@@ -139,31 +160,31 @@
       const annotations = await retainInScope(
         annotationsBackendDataSource,
         AnnotationRecord.type,
-        annotationIds,
+        filterIds(before.annotation_id__eq),
         hierarchyFilters(projects, datasets, entries),
-      ).catch(() => undefined);
+      );
 
       if (destroyed) return;
 
       const current = filters;
       if (
-        ["project_id", "dataset_id", "entry_id"].some(
+        page.url.search !== beforeUrl ||
+        (hadFilters && !clearKeys.length) ||
+        JSON.stringify(current.project_id) !== JSON.stringify(before.project_id) ||
+        ["dataset_id", "entry_id", "annotation_id__eq"].some(
           (key) => JSON.stringify(filterIds(current[key])) !== JSON.stringify(filterIds(before[key])),
         )
       )
         return;
 
-      if (annotations) annotationIds = annotations;
       await onFilter({
         filters: {
-          project_id: projects.length ? projects : undefined,
+          project_id: projectFilter(projects, includeNoProject),
           dataset_id: datasets.length ? datasets : undefined,
           entry_id: entries.length ? entries : undefined,
+          annotation_id__eq: annotations.length ? annotations : undefined,
         },
       });
-      if (!annotations && !destroyed) {
-        hierarchyError = "Live filters were applied. Annotation preview selections could not be checked.";
-      }
     } catch {
       hierarchyError = "Could not update the hierarchy filters. Try again.";
     } finally {
@@ -187,21 +208,9 @@
 </script>
 
 <div class="audit-log-controls flex min-w-0 flex-col gap-2">
-  <PageHeader title="Audit Logs">
-    {#snippet slotTitle()}
-      <div class="flex flex-wrap items-baseline gap-2">
-        <h1 class="text-xl font-semibold">Audit Logs</h1>
-        {#if resultCount !== undefined}
-          <span class="text-muted-foreground text-xs" role="status">
-            {resultCountIsMinimum ? "At least " : ""}{resultCount.toLocaleString()}
-            {resultCount === 1 ? "result" : "results"}
-          </span>
-        {/if}
-      </div>
-    {/snippet}
-  </PageHeader>
+  <PageHeader title="Audit Logs"></PageHeader>
 
-  <div role="toolbar" aria-label="Audit log filters" class="flex flex-wrap items-center gap-1.5">
+  <div role="toolbar" aria-label="Audit log filters" class="flex flex-wrap items-center gap-2">
     <DateTimeRangePicker
       {start}
       {end}
@@ -211,7 +220,33 @@
           return onFilter({ filters: timeFilters() });
         }
       }}
-    />
+    >
+      {#snippet trigger({ props })}
+        <Button {...props} data-audit-filter-trigger class="font-normal">
+          <span>Time range</span>
+          {#if oldestFirst}
+            <ArrowDownAZIcon />
+          {:else}
+            <ArrowDownZAIcon />
+          {/if}
+        </Button>
+      {/snippet}
+
+      {#snippet afterFilter(close)}
+        <SortSection
+          ascending={oldestFirst}
+          descending={!oldestFirst}
+          clearDisabled={!oldestFirst}
+          ascendingLabel="Oldest first"
+          descendingLabel="Newest first"
+          onSelect={(sortDirection) => {
+            const result = onSort({ columnKey: "event_timestamp", sortDirection });
+            if (sortDirection === "none") close();
+            return result;
+          }}
+        />
+      {/snippet}
+    </DateTimeRangePicker>
 
     <AuditHierarchyFilter
       label="Project"
@@ -222,19 +257,17 @@
       busy={hierarchyBusy}
       extraSelection={noProject ? "No project" : undefined}
       onChange={(ids) => changeHierarchy("project_id", ids)}
-      onClear={async () => {
-        noProject = false;
-        if (projectIds.length) await changeHierarchy("project_id", []);
-      }}
+      onClear={() =>
+        projectIds.length ? changeHierarchy("project_id", [], false) : onFilter({ filters: { project_id: undefined } })}
     >
       {#snippet extra()}
-        <div class="flex items-center gap-2 px-3 py-1.5">
+        <div class="flex items-center gap-2 px-2 py-1.5">
           <Checkbox
             id="audit-no-project"
-            class="rounded-sm shadow-none"
+            class="mr-2 rounded-sm shadow-none"
             checked={noProject}
             disabled={hierarchyBusy}
-            onCheckedChange={(checked) => (noProject = checked)}
+            onCheckedChange={(checked) => onFilter({ filters: { project_id: projectFilter(projectIds, checked) } })}
           />
           <label for="audit-no-project" class="text-sm">No project</label>
         </div>
@@ -281,86 +314,39 @@
         searchKey="id"
         searchPlaceholder="Enter an exact annotation ID"
         searchValidator={(value) => annotationIdPattern.test(value)}
-        onChange={(ids) => {
-          annotationIds = ids;
-        }}
+        onChange={(ids) => onFilter({ filters: { annotation_id__eq: ids.length ? ids : undefined } })}
       />
     {/key}
 
-    <MultipleSelectDatasourceField
-      name="audit-log-accounts"
-      class="w-auto"
+    <AuditHierarchyFilter
+      label="Account"
       dataSource={accountsBackendDataSource}
       displayKey="name"
       values={accountIds.map(String)}
-      searchable
-      searchKeyWithOperation="email__match"
+      searchKey="email__match"
       searchPlaceholder="Search by email"
       listOptions={{ filters: { role_name__nin: ["system"] }, sort: ["name"] }}
+      onChange={(ids) => onFilter({ filters: accountFilters(ids.map(Number)) })}
     >
-      {#snippet slotLabel()}{/snippet}
-      {#snippet slotTrigger({ selectedChoices })}
-        <span
-          class={buttonVariants({
-            variant: "outline",
-            size: "sm",
-            class: accountIds.length ? "border-primary bg-primary/5" : undefined,
-          })}
-        >
-          <span class="text-muted-foreground">Account:</span>
-          <span class="max-w-48 truncate">
-            {accountIds.length
-              ? (selectedChoices?.find((choice) => String(choice.value) === String(accountIds[0]))?.label ??
-                accountIds[0])
-              : "All"}{accountIds.length > 1 ? ` +${accountIds.length - 1}` : ""}
-          </span>
-          <ChevronDownIcon class="text-muted-foreground size-3" />
-        </span>
+      {#snippet option(choice)}
+        {#if choice.data instanceof AccountRecord}
+          <AccountAvatar name={choice.data.name} email={choice.data.email} showName showEmail size="sm" />
+        {/if}
       {/snippet}
-      {#snippet slotFooter()}
-        <div class="flex items-center justify-between gap-2 border-t px-2 py-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!accountIds.length}
-            onclick={() => onFilter({ filters: accountFilters([]) })}>Clear filter</Button
-          >
-          {#if accountIds.length}
-            <span class="text-muted-foreground text-xs">{accountIds.length} selected</span>
-          {/if}
-        </div>
-      {/snippet}
-      {#snippet slotChoice({ choice })}
-        {@const id = Number(choice.value)}
-        {@const selected = accountIds.includes(id)}
-        <CommandItem
-          value={String(choice.value)}
-          onSelect={() =>
-            onFilter({
-              filters: accountFilters(selected ? accountIds.filter((value) => value !== id) : [...accountIds, id]),
-            })}
-        >
-          {#if choice.data}
-            <AccountAvatar name={choice.data.name} email={choice.data.email} showName showEmail size="sm" />
-          {/if}
-          <CheckIcon class={selected ? "ml-auto size-4" : "ml-auto size-4 opacity-0"} />
-          <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
-        </CommandItem>
-      {/snippet}
-    </MultipleSelectDatasourceField>
+    </AuditHierarchyFilter>
 
-    <AuditEventFilter bind:selected={previewEvents} {depth} />
+    <AuditEventFilter
+      selected={eventActions}
+      {depth}
+      onChange={(actions) => onFilter({ filters: { action__in: actions.length ? actions : undefined } })}
+    />
 
     <Button
       variant="link"
       size="sm"
-      disabled={hierarchyBusy || (!clearKeys.length && !hasLocalFilters)}
+      disabled={hierarchyBusy || !clearKeys.length}
       onclick={async () => {
-        noProject = false;
-        annotationIds = [];
-        previewEvents = [];
         hierarchyError = "";
-        if (!clearKeys.length) return;
         await onFilter({
           filters: Object.fromEntries(clearKeys.map((key) => [key, undefined])),
         });
@@ -376,5 +362,29 @@
   :global(#datasource-table-toolbar-actions):has(> .audit-log-controls) {
     margin-inline-start: 0;
     min-width: 0;
+  }
+  .audit-log-controls
+    :global(
+      button[data-slot="popover-trigger"]:not(:disabled):not([aria-disabled="true"]):is(
+          :hover,
+          [data-state="open"]
+        )[data-audit-filter-trigger]
+    ),
+  .audit-log-controls
+    :global(
+      button[data-slot="popover-trigger"]:not(:disabled):not([aria-disabled="true"]):is(:hover, [data-state="open"])
+        > [data-audit-filter-trigger]
+    ) {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .audit-log-controls :global(button[data-slot="popover-trigger"]:has(> [data-audit-filter-trigger]):focus-visible) {
+    outline: none;
+  }
+
+  .audit-log-controls :global(button[data-slot="popover-trigger"]:focus-visible > [data-audit-filter-trigger]) {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
   }
 </style>

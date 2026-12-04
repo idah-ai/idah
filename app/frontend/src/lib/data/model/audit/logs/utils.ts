@@ -152,6 +152,10 @@ export function getLogResourceDetails(
       }
       break;
     }
+    case "annotations": {
+      resource.url = "";
+      break;
+    }
     case "medias": {
       /**
        * As we don't have the pages for medias,

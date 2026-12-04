@@ -29,6 +29,8 @@
     emptyChoicePlaceholder?: string;
     searchValidator?: (value: string) => boolean;
     slotFooter?: Snippet;
+    slotField?: Snippet<[Snippet]>;
+    slotSearch?: Snippet<[{ value: string; oninput: FormEventHandler<HTMLInputElement> }]>;
   }
   let {
     displayKey,
@@ -66,6 +68,8 @@
     slotInfo,
     slotErrors,
     slotFooter,
+    slotField,
+    slotSearch,
   }: Props = $props();
 
   // Type
@@ -256,121 +260,133 @@
   };
 </script>
 
-<Field id={name} class={cn("", className)}>
-  {#if slotLabel}
-    {@render slotLabel()}
-  {:else}
-    <FieldLabel for={name} {required}>{label}</FieldLabel>
-  {/if}
+{#snippet field()}
+  <Field id={name} class={cn("", className)}>
+    {#if slotLabel}
+      {@render slotLabel()}
+    {:else}
+      <FieldLabel for={name} {required}>{label}</FieldLabel>
+    {/if}
 
-  <Popover
-    bind:open
-    onOpenChange={(isOpen) => {
-      if (isOpen) void loadMoreIfListFits();
-    }}
-  >
-    <PopoverTrigger
-      class={cn("w-full justify-between", {
-        "border-destructive border-1": errors,
-      })}
+    <Popover
+      bind:open
+      onOpenChange={(isOpen) => {
+        if (isOpen) void loadMoreIfListFits();
+      }}
     >
-      {#if slotTrigger}
-        {@render slotTrigger({ selectedChoices, clearable, disabled })}
-      {:else}
-        <Button
-          variant="outline"
-          class="w-full justify-between"
-          {disabled}
-          role="combobox"
-          aria-expanded={open}
-          onclick={openPopover}
-        >
-          {#if selectedChoices.length > 0}
-            {#if slotTriggerValues}
-              {@render slotTriggerValues({ selectedChoices })}
+      <PopoverTrigger
+        class={cn("w-full justify-between", {
+          "border-destructive border-1": errors,
+        })}
+      >
+        {#if slotTrigger}
+          {@render slotTrigger({ selectedChoices, clearable, disabled })}
+        {:else}
+          <Button
+            variant="outline"
+            class="w-full justify-between"
+            {disabled}
+            role="combobox"
+            aria-expanded={open}
+            onclick={openPopover}
+          >
+            {#if selectedChoices.length > 0}
+              {#if slotTriggerValues}
+                {@render slotTriggerValues({ selectedChoices })}
+              {:else}
+                {selectedChoices.map((choice) => choice.label).join(", ")}
+              {/if}
             {:else}
-              {selectedChoices.map((choice) => choice.label).join(", ")}
+              <span class="text-muted-foreground">{placeholder}</span>
             {/if}
-          {:else}
-            <span class="text-muted-foreground">{placeholder}</span>
+
+            <div class="ml-auto inline-flex items-center gap-2">
+              <button
+                type="button"
+                class={cn("cursor-pointer", showClearButton ? "opacity-50" : "pointer-events-none opacity-0")}
+                tabindex={showClearButton ? 0 : -1}
+                aria-hidden={!showClearButton}
+                onclick={clearSelection}
+              >
+                <CircleXIcon class="size-4 shrink-0" />
+              </button>
+
+              <ChevronsUpDownIcon class="size-4 shrink-0 opacity-50" />
+            </div>
+          </Button>
+        {/if}
+      </PopoverTrigger>
+
+      <PopoverContent align="start" class="w-auto min-w-[var(--bits-floating-anchor-width)] p-0">
+        <Command>
+          {#if searchable}
+            {#if slotSearch}
+              {@render slotSearch({ value: searchValue, oninput: filterChoices })}
+            {:else}
+              <InputField
+                name="filter/multiple-select/{searchKeyWithOperation}"
+                class="p-2"
+                placeholder={searchPlaceholder}
+                value={searchValue}
+                oninput={filterChoices}
+              />
+            {/if}
+            <CommandSeparator />
           {/if}
 
-          <div class="ml-auto inline-flex items-center gap-2">
-            <button
-              type="button"
-              class={cn("cursor-pointer", showClearButton ? "opacity-50" : "pointer-events-none opacity-0")}
-              tabindex={showClearButton ? 0 : -1}
-              aria-hidden={!showClearButton}
-              onclick={clearSelection}
-            >
-              <CircleXIcon class="size-4 shrink-0" />
-            </button>
+          <CommandList bind:ref={listElement} onscroll={scrollToPaginate}>
+            <CommandGroup>
+              <CommandEmpty>{emptyChoicePlaceholder}</CommandEmpty>
 
-            <ChevronsUpDownIcon class="size-4 shrink-0 opacity-50" />
-          </div>
-        </Button>
-      {/if}
-    </PopoverTrigger>
-
-    <PopoverContent align="start" class="w-auto min-w-[var(--bits-floating-anchor-width)] p-0">
-      <Command>
-        {#if searchable}
-          <InputField
-            name="filter/multiple-select/{searchKeyWithOperation}"
-            class="p-2"
-            placeholder={searchPlaceholder}
-            value={searchValue}
-            oninput={filterChoices}
-          />
-          <CommandSeparator />
-        {/if}
-
-        <CommandList bind:ref={listElement} onscroll={scrollToPaginate}>
-          <CommandGroup>
-            <CommandEmpty>{emptyChoicePlaceholder}</CommandEmpty>
-
-            {#if slotSelectAll}
-              {@render slotSelectAll({ selectAll, allChoicesSelected })}
-            {/if}
-
-            {#each choices as choice, index (index)}
-              {#if slotChoice}
-                {@render slotChoice({ choice, select })}
-              {:else}
-                <CommandItem
-                  disabled={values.length >= maxSelections && !values.includes(choice.value)}
-                  onclick={() => select(choice)}
-                >
-                  <CheckIcon
-                    class={cn("mr-2 size-4", {
-                      "opacity-0": !values.find((v) => v == choice.value),
-                    })}
-                  />
-
-                  {choice.label}
-                </CommandItem>
+              {#if slotSelectAll}
+                {@render slotSelectAll({ selectAll, allChoicesSelected })}
               {/if}
-            {/each}
-          </CommandGroup>
-        </CommandList>
-      </Command>
-      {@render slotFooter?.()}
-    </PopoverContent>
-  </Popover>
 
-  {#if allChoicesSelected && values.length >= maxSelections}
-    <FieldDescription role="status">Selection limit reached: {maxSelections} options.</FieldDescription>
-  {/if}
+              {#each choices as choice, index (index)}
+                {#if slotChoice}
+                  {@render slotChoice({ choice, select })}
+                {:else}
+                  <CommandItem
+                    disabled={values.length >= maxSelections && !values.includes(choice.value)}
+                    onclick={() => select(choice)}
+                  >
+                    <CheckIcon
+                      class={cn("mr-2 size-4", {
+                        "opacity-0": !values.find((v) => v == choice.value),
+                      })}
+                    />
 
-  {#if slotInfo}
-    {@render slotInfo()}
-  {:else if info}
-    <FieldDescription>{info}</FieldDescription>
-  {/if}
+                    {choice.label}
+                  </CommandItem>
+                {/if}
+              {/each}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+        {@render slotFooter?.()}
+      </PopoverContent>
+    </Popover>
 
-  {#if slotErrors}
-    {@render slotErrors()}
-  {:else if errors}
-    <FieldError>{errors}</FieldError>
-  {/if}
-</Field>
+    {#if allChoicesSelected && values.length >= maxSelections}
+      <FieldDescription role="status">Selection limit reached: {maxSelections} options.</FieldDescription>
+    {/if}
+
+    {#if slotInfo}
+      {@render slotInfo()}
+    {:else if info}
+      <FieldDescription>{info}</FieldDescription>
+    {/if}
+
+    {#if slotErrors}
+      {@render slotErrors()}
+    {:else if errors}
+      <FieldError>{errors}</FieldError>
+    {/if}
+  </Field>
+{/snippet}
+
+{#if slotField}
+  {@render slotField(field)}
+{:else}
+  {@render field()}
+{/if}

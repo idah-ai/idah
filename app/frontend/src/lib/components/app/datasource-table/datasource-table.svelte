@@ -278,32 +278,17 @@
     const sortPrefix: string = sortDirection === "desc" ? "-" : "";
     const sortKey: string = `${sortPrefix}${columnKey}`;
 
-    /** Update TablePreferences */
+    resetToFirstPage();
     tableState.tablePreferences.update((prefs) => {
-      if (sortDirection === "none") {
-        /** Remove all sortKey from TablePreferences */
-        return {
-          ...prefs,
-          sort: prefs.sort.filter((currentSorting) => currentSorting.replace(/^-/, "") !== columnKey),
-        };
-      } else {
-        /** Add or update sortKey to TablePreferences */
-        if (prefs.sort.some((currentSorting) => currentSorting.replace(/^-/, "") === columnKey)) {
-          // If the column is already sorted, replace it with the new sortKey
-          return {
-            ...prefs,
-            sort: prefs.sort.map((currentSorting) =>
-              currentSorting.replace(/^-/, "") === columnKey ? sortKey : currentSorting,
-            ),
-          };
-        } else {
-          // If the column is not sorted yet, add the new sortKey
-          return {
-            ...prefs,
-            sort: [...prefs.sort, sortKey],
-          };
-        }
-      }
+      const matchesColumn = (key: string) => key.replace(/^-/, "") === columnKey;
+      const sort =
+        sortDirection === "none"
+          ? prefs.sort.filter((key) => !matchesColumn(key))
+          : prefs.sort.some(matchesColumn)
+            ? prefs.sort.map((key) => (matchesColumn(key) ? sortKey : key))
+            : [...prefs.sort, sortKey];
+
+      return { ...prefs, sort, pagination: { ...prefs.pagination, page: currentPage } };
     });
 
     await fetchData();
@@ -370,6 +355,7 @@
       {@render actions?.({
         tablePreferences,
         onFilter: filterDataSource,
+        onSort: sortDataSource,
         resultCount: tableData.status === "loaded" ? tableData.response.meta?.count : undefined,
         resultCountIsMinimum: tableData.response.meta?.more === true,
       })}

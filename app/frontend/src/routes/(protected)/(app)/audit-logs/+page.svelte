@@ -305,6 +305,7 @@
             "dataset_id",
             "entry_id",
             "event_timestamp",
+            "update_count",
           ],
         },
         filters: {
@@ -315,8 +316,8 @@
       }}
       {onLoadSetContexts}
     >
-      {#snippet actions({ tablePreferences, onFilter, resultCount, resultCountIsMinimum })}
-        <AuditLogsToolbar {tablePreferences} {onFilter} {resultCount} {resultCountIsMinimum} />
+      {#snippet actions({ tablePreferences, onFilter, onSort })}
+        <AuditLogsToolbar {tablePreferences} {onFilter} {onSort} />
       {/snippet}
     </DatasourceTable>
   {/key}

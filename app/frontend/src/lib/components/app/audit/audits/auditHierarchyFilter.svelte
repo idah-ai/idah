@@ -1,12 +1,18 @@
 <script lang="ts" generics="T extends Record">
-  import { ChevronDownIcon } from "@lucide/svelte";
+  import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from "@lucide/svelte";
   import type { Snippet } from "svelte";
 
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
-  import { Button, buttonVariants } from "@/components/ui/button";
+  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
+  import { buttonVariants } from "@/components/ui/button";
   import { CommandItem } from "@/components/ui/command";
+  import { Input } from "@/components/ui/input";
+  import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
   import type { DataSource, ListOptions } from "@/data/DataSource";
+  import type { FormEventHandler } from "svelte/elements";
+  import type { LabelValue } from "@/utils/types";
   import type { Record } from "@/data/model/Record";
 
   // Props
@@ -24,6 +30,7 @@
     searchValidator,
     extraSelection,
     extra,
+    option,
   }: {
     label: string;
     dataSource: DataSource<T>;
@@ -38,15 +45,64 @@
     searchValidator?: (value: string) => boolean;
     extraSelection?: string;
     extra?: Snippet;
+    option?: Snippet<[LabelValue<string | number>]>;
   } = $props();
 
   // Variables
   const selectedCount = $derived(values.length + Number(!!extraSelection));
+  const name = $derived(`audit-filter-${label.toLowerCase().replaceAll(" ", "-")}`);
+  const triggerClass = $derived(
+    buttonVariants({
+      variant: selectedCount ? "default" : "outline",
+      class: selectedCount ? "font-normal" : "text-muted-foreground font-normal",
+    }),
+  );
 </script>
 
+{#snippet summary(choices: LabelValue<string | number>[] = [])}
+  {@const first = choices.find((choice) => String(choice.value) === values[0])}
+  {@const text = first?.label ?? values[0] ?? extraSelection ?? "All"}
+  <span class="max-w-36 truncate" title={String(text)}>
+    {text}{selectedCount > 1 ? ` +${selectedCount - 1}` : ""}
+  </span>
+{/snippet}
+
+{#snippet footer()}
+  {#if extra}{@render extra()}{/if}
+  <div class="flex items-center justify-between gap-2">
+    <ClearFilterAction disabled={busy || !selectedCount} onclick={onClear} />
+    {#if selectedCount}
+      <span class="text-muted-foreground shrink-0 px-2 text-xs">{selectedCount} selected</span>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet filterPopover(field: Snippet)}
+  <Popover>
+    <PopoverTrigger data-audit-filter-trigger class={triggerClass}>
+      <span>{label}</span>
+      <ChevronDownIcon />
+    </PopoverTrigger>
+    <PopoverContent align="start" class="w-72 max-w-[calc(100vw-2rem)] p-0">
+      <FilterSection>
+        <div class="px-2 pb-2">{@render field()}</div>
+        {@render footer()}
+      </FilterSection>
+    </PopoverContent>
+  </Popover>
+{/snippet}
+
+{#snippet exactSearch({ value, oninput }: { value: string; oninput: FormEventHandler<HTMLInputElement> })}
+  <FilterSection>
+    <div class="px-2 pb-2">
+      <Input {value} {oninput} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+    </div>
+  </FilterSection>
+{/snippet}
+
 <MultipleSelectDatasourceField
-  name={`audit-filter-${label.toLowerCase().replaceAll(" ", "-")}`}
-  class="w-auto"
+  {name}
+  class={searchValidator ? "w-auto" : "w-full"}
   {dataSource}
   {displayKey}
   {listOptions}
@@ -55,25 +111,25 @@
   searchKeyWithOperation={searchKey}
   {searchPlaceholder}
   {searchValidator}
+  slotField={searchValidator ? undefined : filterPopover}
+  slotSearch={searchValidator ? exactSearch : undefined}
   emptyChoicePlaceholder="Nothing in scope matches."
 >
   {#snippet slotLabel()}{/snippet}
 
   {#snippet slotTrigger({ selectedChoices })}
-    {@const first = selectedChoices?.find((choice) => choice.value === values[0])}
-    <span
-      class={buttonVariants({
-        variant: "outline",
-        size: "sm",
-        class: selectedCount ? "border-primary bg-primary/5" : undefined,
-      })}
-    >
-      <span class="text-muted-foreground">{label}:</span>
-      <span class="max-w-36 truncate" title={String(first?.label ?? values[0] ?? extraSelection ?? "All")}>
-        {first?.label ?? values[0] ?? extraSelection ?? "All"}{selectedCount > 1 ? ` +${selectedCount - 1}` : ""}
+    {#if searchValidator}
+      <span data-audit-filter-trigger class={triggerClass}>
+        <span>{label}</span>
+        <ChevronDownIcon />
       </span>
-      <ChevronDownIcon class="text-muted-foreground size-3" />
-    </span>
+    {:else}
+      <span class={buttonVariants({ variant: "outline", class: "w-full justify-between font-normal" })}>
+        <span class="sr-only">{label} options</span>
+        {@render summary(selectedChoices)}
+        <ChevronsUpDownIcon class="text-muted-foreground" />
+      </span>
+    {/if}
   {/snippet}
 
   {#snippet slotChoice({ choice })}
@@ -84,31 +140,27 @@
       disabled={busy}
       onSelect={() => onChange(selected ? values.filter((value) => value !== id) : [...values, id])}
     >
-      <span aria-hidden="true" class="border-input flex size-4 shrink-0 items-center justify-center rounded-sm border">
-        {#if selected}<span class="bg-primary size-2.5 rounded-xs"></span>{/if}
-      </span>
-      <span class="min-w-0 truncate" title={String(choice.label)}>{choice.label}</span>
+      <CheckIcon class={selected ? "mr-2 size-4" : "mr-2 size-4 opacity-0"} />
+      {#if option}
+        {@render option(choice)}
+      {:else}
+        <span class="min-w-0 truncate" title={String(choice.label)}>{choice.label}</span>
+      {/if}
       <span class="sr-only">{selected ? "Selected" : "Unselected"}</span>
     </CommandItem>
   {/snippet}
 
   {#snippet slotFooter()}
-    <div class="hierarchy-filter-footer border-t py-1">
-      {#if extra}
-        {@render extra()}
+    <div class="audit-options-footer" class:border-t={!!searchValidator}>
+      {#if searchValidator}
+        {@render footer()}
       {/if}
-      <div class="flex items-center justify-between gap-2 px-2">
-        <Button variant="ghost" size="sm" disabled={busy || !selectedCount} onclick={onClear}>Clear filter</Button>
-        {#if selectedCount}
-          <span class="text-muted-foreground text-xs">{selectedCount} selected</span>
-        {/if}
-      </div>
     </div>
   {/snippet}
 </MultipleSelectDatasourceField>
 
 <style>
-  :global([data-slot="popover-content"]):has(> .hierarchy-filter-footer) {
+  :global([data-slot="popover-content"]):has(> .audit-options-footer) {
     width: min(22rem, calc(100vw - 2rem));
     min-width: 0;
   }

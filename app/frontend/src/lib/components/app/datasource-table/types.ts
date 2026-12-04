@@ -111,6 +111,7 @@ export interface DataTableBaseProps<T extends Record> {
       {
         tablePreferences?: TablePreferences;
         onFilter: (params: FilterDataSourceParams) => Promise<void>;
+        onSort: (params: SortDataSourceParams) => Promise<void>;
         resultCount?: number;
         resultCountIsMinimum?: boolean;
       },

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { parseDate } from "@internationalized/date";
   import { ChevronDownIcon } from "@lucide/svelte";
+  import type { ComponentProps, Snippet } from "svelte";
   import type { DateRange } from "bits-ui";
   import {
     endOfDay,
@@ -19,6 +20,7 @@
   import { Button, buttonVariants } from "@/components/ui/button";
   import { Input } from "@/components/ui/input";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+  import Text from "@/components/ui/text/Text.svelte";
   import DateRangePanel from "@/components/app/forms/fields/picker/_DateRangePanel.svelte";
 
   // Props
@@ -27,11 +29,15 @@
     end,
     onApply,
     onClear,
+    trigger,
+    afterFilter,
   }: {
     start?: Date;
     end?: Date;
     onApply: (start: Date, end: Date) => void | Promise<void>;
     onClear: () => void | Promise<void>;
+    trigger?: ComponentProps<typeof PopoverTrigger>["child"];
+    afterFilter?: Snippet<[() => void]>;
   } = $props();
 
   // Variables
@@ -66,8 +72,8 @@
   // Functions
   async function clear(): Promise<void> {
     draftRange = undefined;
-    fromTime = "";
-    toTime = "";
+    fromTime = "00:00:00";
+    toTime = "23:59:59";
     await onClear();
   }
 
@@ -84,43 +90,56 @@
       start: start && parseDate(format(start, "yyyy-MM-dd")),
       end: end && parseDate(format(end, "yyyy-MM-dd")),
     };
-    fromTime = start && +start !== +startOfDay(start) ? format(start, "HH:mm") : "";
-    toTime = end && format(end, "HH:mm:ss") !== "23:59:59" ? format(end, "HH:mm") : "";
+    fromTime = start ? format(start, "HH:mm:ss") : "00:00:00";
+    toTime = end ? format(end, "HH:mm:ss") : "23:59:59";
   }
 
   function draftBounds(): [Date, Date] | undefined {
     if (!draftRange?.start || !draftRange.end) return;
 
-    const start = parseISO(`${draftRange.start}T${fromTime || "00:00"}`);
-    const end = toTime ? parseISO(`${draftRange.end}T${toTime}`) : endOfDay(parseISO(draftRange.end.toString()));
-    if (start <= end) return [start, end];
+    const from = fromTime || "00:00:00";
+    const to = toTime || "23:59:59";
+    // Native time inputs may omit seconds when they are zero.
+    const fromInput = `${draftRange.start}T${from.length === 5 ? from + ":00" : from}`;
+    const toInput = `${draftRange.end}T${to.length === 5 ? to + ":00" : to}`;
+    const inputFormat = "yyyy-MM-dd'T'HH:mm:ss";
+    const fromDate = start && format(start, inputFormat) === fromInput ? start : parseISO(fromInput);
+    const toDate = end && format(end, inputFormat) === toInput ? end : new Date(+parseISO(toInput) + 999);
+    if (fromDate <= toDate) return [fromDate, toDate];
   }
 </script>
 
 <Popover open={timeOpen} onOpenChange={openTimeFilter}>
-  <PopoverTrigger
-    class={buttonVariants({
-      variant: "outline",
-      size: "sm",
-      class: start || end ? "border-primary bg-primary/5" : undefined,
-    })}
-  >
-    <span class="text-muted-foreground">Time range:</span>
-    {#if start || end}
-      <span class="max-w-48 truncate">
-        {start ? format(start, "d MMM yyyy HH:mm") : "Any start"} – {end ? format(end, "d MMM yyyy HH:mm") : "Any end"}
-      </span>
-    {:else}
-      <span>All time</span>
-    {/if}
-
-    <ChevronDownIcon class="text-muted-foreground size-3" />
-  </PopoverTrigger>
+  {#if trigger}
+    <PopoverTrigger child={trigger} />
+  {:else}
+    <PopoverTrigger
+      data-audit-filter-trigger
+      class={buttonVariants({
+        variant: start || end ? "default" : "outline",
+        class: start || end ? "font-normal" : "text-muted-foreground font-normal",
+      })}
+    >
+      <span>Time range</span>
+      <ChevronDownIcon />
+    </PopoverTrigger>
+  {/if}
 
   <PopoverContent
     align="start"
-    class="max-h-[var(--bits-popover-content-available-height)] w-max max-w-[calc(100vw-2rem)] overflow-y-auto"
+    class="max-h-[var(--bits-popover-content-available-height)] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
   >
+    <div class="border-b px-4 py-3">
+      <Text size="sm" weight="medium">Time range</Text>
+      <Text size="xs" class="text-muted-foreground">Local timezone</Text>
+      {#if start || end}
+        <Text size="xs" class="text-muted-foreground">
+          {start ? format(start, "d MMM yyyy HH:mm:ss") : "Any start"} -
+          {end ? format(end, "d MMM yyyy HH:mm:ss") : "Any end"}
+        </Text>
+      {/if}
+    </div>
+
     <form
       onsubmit={async (event) => {
         event.preventDefault();
@@ -130,32 +149,35 @@
         await onApply(...bounds);
       }}
     >
-      <DateRangePanel
-        bind:draft={draftRange}
-        {presets}
-        bodyClass="flex flex-wrap gap-3"
-        presetsClass="flex flex-col items-start gap-1 [&>button]:font-medium"
-        footerClass="mt-3 flex justify-between border-t pt-3"
-      >
+      <DateRangePanel bind:draft={draftRange} {presets} calendar={{ numberOfMonths: 2, locale: "en-GB" }}>
         {#snippet belowCalendar()}
-          <div class="flex gap-2 border-t pt-2">
-            <label class="grid gap-1 text-sm">
-              From
-              <Input type="time" step={60} bind:value={fromTime} />
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-2 border-t p-3">
+            <label class="flex min-w-0 items-center gap-2 text-sm">
+              <span class="shrink-0"
+                >{draftRange?.start ? format(parseISO(draftRange.start.toString()), "d MMM yyyy") : "Start date"}</span
+              >
+              <Input type="time" step={1} bind:value={fromTime} aria-label="From time" class="w-auto" />
             </label>
-            <label class="grid gap-1 text-sm">
-              To
-              <Input type="time" step={60} bind:value={toTime} />
+            <span class="hidden sm:inline" aria-hidden="true">-</span>
+            <label class="flex min-w-0 items-center gap-2 text-sm">
+              <span class="shrink-0"
+                >{draftRange?.end ? format(parseISO(draftRange.end.toString()), "d MMM yyyy") : "End date"}</span
+              >
+              <Input type="time" step={1} bind:value={toTime} aria-label="To time" class="w-auto" />
             </label>
           </div>
-          <p class="text-muted-foreground mt-1 text-xs">Optional times in your local timezone</p>
         {/snippet}
 
         {#snippet footer()}
-          <Button type="button" variant="ghost" onclick={clear}>Clear filter</Button>
-          <Button type="submit" disabled={!draft}>Apply</Button>
+          <Button type="button" variant="ghost" size="sm" onclick={clear}>Clear filter</Button>
+          
+          <div class="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onclick={() => openTimeFilter(false)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={!draft}>Apply</Button>
+          </div>
         {/snippet}
       </DateRangePanel>
     </form>
+    {@render afterFilter?.(() => openTimeFilter(false))}
   </PopoverContent>
 </Popover>

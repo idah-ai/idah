@@ -2,7 +2,7 @@
   import { ExternalLinkIcon } from "@lucide/svelte";
 
   import Link from "@/components/ui/text/Link.svelte";
-  import Text from "@/components/ui/text/Text.svelte";
+  import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
   import { LogRecord } from "@/data/model/audit/logs/record";
   import { getLogResourceDetails } from "@/data/model/audit/logs/utils";
@@ -57,7 +57,7 @@
     },
   );
 
-  let { resource_type, resource_id, project_id, dataset_id, entry_id } = $derived(logRecord);
+  let { resource_type, resource_id, project_id, dataset_id, entry_id, action, update_count } = $derived(logRecord);
   let resourceDetails = $derived(
     getLogResourceDetails(logRecord, {
       accounts,
@@ -84,15 +84,35 @@
     ].filter(Boolean),
   );
   let resourceName = $derived(resourceDetail?.name || resource_id);
+  let trigger = $state<HTMLButtonElement | null>(null);
+  let tooltipOpen = $state(false);
 </script>
 
 <div class="flex items-center justify-between gap-2">
-  <Text size="sm" class="max-w-96 truncate" title={[...parents, resourceName].join(" › ")}>
-    {#if parents.length}
-      <span class="text-muted-foreground">{parents.join(" › ")} › </span>
-    {/if}
-    {resourceName}
-  </Text>
+  <TooltipProvider>
+    <Tooltip
+      bind:open={
+        () => tooltipOpen,
+        (open) => {
+          tooltipOpen = open && !!trigger && trigger.scrollWidth > trigger.clientWidth;
+        }
+      }
+    >
+      <TooltipTrigger bind:ref={trigger} class="max-w-96 min-w-0 truncate text-left text-sm">
+        {#if resource_type === "annotations" && action === "updated" && update_count != null}
+          <span class="text-muted-foreground">{update_count} {update_count === 1 ? "update" : "updates"} · </span>
+        {/if}
+
+        {#if parents.length}
+          <span class="text-muted-foreground">{parents.join(" › ")} › </span>
+        {/if}
+        {resourceName}
+      </TooltipTrigger>
+      <TooltipContent class="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere whitespace-normal">
+        {[...parents, resourceName].join(" › ")}
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
 
   {#if resourceDetail?.url}
     <Link
