@@ -26,6 +26,7 @@ module Log
     field :update_count, type: [Integer, NilClass], readonly: true
 
     field :created_at, type: Time, readonly: true
+    field :updated_at, type: Time, readonly: true
   end
 
   class Repository < Verse::Sequel::Repository
@@ -42,8 +43,13 @@ module Log
       collection.where(resource_id: value, resource_type: "annotations")
     end
 
-    custom_filter :project_id__null do |collection, _value|
-      collection.where(project_id: nil)
+    custom_filter :project_id__null do |collection, value|
+      no_project_related = value.to_s.downcase == "true"
+      if no_project_related
+        collection.where(project_id: nil)
+      else
+        collection.where(Sequel.~(project_id: nil))
+      end
     end
 
     # Upsert for annotation update aggregation.
@@ -62,14 +68,16 @@ module Log
           event_timestamp: window_start,
           action: "updated",
           resource_type: "annotations"
-        ).for_update.first
+        ).order(Sequel.desc(:id)).for_update.first
 
         if existing
-          # Check if there was a delete/restore since this row was created.
+          # Check if there was a delete/restore since this row was last updated.
+          # Uses `updated_at` (auto-bumped by DB trigger on every write) instead
+          # of `created_at` to avoid clock-mismatch when the consumer is behind.
           disrupted = table.where(
             resource_id: attributes[:resource_id],
             action: %w[deleted restored]
-          ) { event_timestamp > existing[:created_at] }.any?
+          ) { event_timestamp > existing[:updated_at] }.any?
 
           if disrupted
             id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
