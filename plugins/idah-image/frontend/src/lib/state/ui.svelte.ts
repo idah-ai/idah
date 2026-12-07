@@ -69,6 +69,8 @@ class UIState {
   gridEnabled = $state(false);
   gridSize = $state(100);
   gridOpacity = $state(100);
+  /** Grid line hue in degrees (0–360). Default 210 (blue) — contrasts well with most natural/gray images. */
+  gridColorHue = $state(210);
 
   // ── Coverage mask ───────────────────────────────────────────────────
   coverageMaskActive = $state(false);

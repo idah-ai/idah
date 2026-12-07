@@ -159,6 +159,20 @@ export function registerSettings(driver: IIdahDriverV2): void {
             get: () => ui.gridOpacity,
             set: (v: number) => (ui.gridOpacity = v),
           },
+          {
+            type: "slider",
+            key: "grid-color-hue",
+            label: "Color",
+            description: "Grid line hue. 0=red, 120=green, 210=blue. Adjust to make the grid stand out against the image.",
+            subSection: "Grid",
+            default: 210,
+            min: 0,
+            max: 360,
+            step: 1,
+            disabled: () => !ui.gridEnabled,
+            get: () => ui.gridColorHue,
+            set: (v: number) => (ui.gridColorHue = v),
+          },
           // ── Annotations ──────────────────────────────────────────────
           {
             type: "slider",
