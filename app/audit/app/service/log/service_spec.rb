@@ -353,10 +353,18 @@ RSpec.describe Log::Service, database: true do
       end
 
       # Delete + restore at (now - 5s) — within same window, after updated_at
-      subject.create(base_attrs.merge(action: "deleted",
-        event_timestamp: base_attrs[:event_timestamp] - 5))
-      subject.create(base_attrs.merge(action: "restored",
-        event_timestamp: base_attrs[:event_timestamp] - 5))
+      subject.create(
+        base_attrs.merge(
+          action: "deleted",
+          event_timestamp: base_attrs[:event_timestamp] - 5
+        )
+      )
+      subject.create(
+        base_attrs.merge(
+          action: "restored",
+          event_timestamp: base_attrs[:event_timestamp] - 5
+        )
+      )
 
       # Post-restore: 3 updates at now — fresh row has updated_at = NOW()
       # which is > the delete/restore event_timestamp (now - 5s),
