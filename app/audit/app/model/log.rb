@@ -23,7 +23,10 @@ module Log
 
     field :event_timestamp, type: Time, readonly: true
 
+    field :update_count, type: [Integer, NilClass], readonly: true
+
     field :created_at, type: Time, readonly: true
+    field :updated_at, type: Time, readonly: true
   end
 
   class Repository < Verse::Sequel::Repository
@@ -32,6 +35,70 @@ module Log
 
     custom_filter :actor_account_role_name__nin do |collection, value|
       collection.where(Sequel.lit("actor_account_role_name NOT IN ?  OR actor_account_role_name IS NULL", value))
+    end
+
+    # Filter by annotation ID: the existing `resource_id` stores the annotation
+    # UUID, so this is just `resource_id` + `resource_type = "annotations"`.
+    custom_filter :annotation_id__eq do |collection, value|
+      collection.where(resource_id: value, resource_type: "annotations")
+    end
+
+    custom_filter :project_id__null do |collection, value|
+      no_project_related = value.to_s.downcase == "true"
+      if no_project_related
+        collection.where(project_id: nil)
+      else
+        collection.where(Sequel.~(project_id: nil))
+      end
+    end
+
+    # Upsert for annotation update aggregation.
+    # Finds an existing row for the same actor + annotation + 5-minute window
+    # and increments update_count. If none exists, inserts a new row.
+    # If a `deleted` or `restored` event occurred for this annotation after
+    # the existing row was created, starts a fresh row instead — updates
+    # after a delete+restore cycle should not aggregate with pre-delete ones.
+    def upsert_annotation_update(attributes)
+      window_start = round_to_5_minutes(attributes[:event_timestamp])
+
+      transaction do
+        existing = table.where(
+          actor_account_id: attributes[:actor_account_id],
+          resource_id: attributes[:resource_id],
+          event_timestamp: window_start,
+          action: "updated",
+          resource_type: "annotations"
+        ).order(Sequel.desc(:id)).for_update.first
+
+        if existing
+          # Check if there was a delete/restore since this row was last updated.
+          # Uses `updated_at` (auto-bumped by DB trigger on every write) instead
+          # of `created_at` to avoid clock-mismatch when the consumer is behind.
+          disrupted = table.where(
+            resource_id: attributes[:resource_id],
+            action: %w[deleted restored]
+          ) { event_timestamp > existing[:updated_at] }.any?
+
+          if disrupted
+            id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+            find!(id)
+          else
+            table.where(id: existing[:id])
+                 .update(update_count: Sequel[:update_count] + 1)
+            find!(existing[:id])
+          end
+        else
+          id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+          find!(id)
+        end
+      end
+    end
+
+    private
+
+    def round_to_5_minutes(time)
+      t = time.utc
+      Time.utc(t.year, t.month, t.day, t.hour, (t.min / 5) * 5, 0)
     end
   end
 end

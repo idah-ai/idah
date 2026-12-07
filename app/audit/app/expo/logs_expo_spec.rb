@@ -336,4 +336,71 @@ RSpec.describe LogsExpo, type: :exposition, as: :system do
       )
     end
   end
+
+  describe "annotation events" do
+    before do
+      @resource_type = "dataset:annotations"
+      @annotation_id = UUIDv7.generate
+      @project_id = UUIDv7.generate
+      @dataset_id = UUIDv7.generate
+      @entry_id = UUIDv7.generate
+      @content = {
+        args: [],
+        resource_id: @annotation_id,
+        metadata: {
+          expo: "AnnotationsExpo",
+          service: "Annotation::Service",
+          at: Time.now,
+          account_id: 1,
+          actor_account_id: 1,
+          actor_account_email: "test@example.com",
+          actor_account_role_name: "annotator",
+          organization_id: 1,
+          project_id: @project_id,
+          dataset_id: @dataset_id,
+          entry_id: @entry_id
+        }
+      }
+    end
+
+    %w[created deleted restored].each do |event|
+      it "processes annotation #{event} event" do
+        expect_any_instance_of(LogsExpo).to receive(:log_attributes)
+        expect(service).to receive(:create)
+
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @annotation_id,
+          event: event,
+          payload: @content
+        )
+      end
+    end
+
+    it "processes annotation updated event via upsert" do
+      expect(service).to receive(:create_or_increment_annotation_update)
+
+      Verse.publish_resource_event(
+        resource_type: @resource_type,
+        resource_id: @annotation_id,
+        event: "updated",
+        payload: @content
+      )
+    end
+
+    it "skips annotation event without actor_account_id" do
+      @content[:metadata].delete(:actor_account_id)
+      expect(service).not_to receive(:create)
+      expect(service).not_to receive(:create_or_increment_annotation_update)
+
+      expect {
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @annotation_id,
+          event: "deleted",
+          payload: @content
+        )
+      }.not_to raise_error
+    end
+  end
 end
