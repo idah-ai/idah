@@ -26,15 +26,6 @@
 
     return `rgba(${Math.round((r + m) * 255)},${Math.round((g + m) * 255)},${Math.round((b + m) * 255)},${alpha})`;
   }
-
-  /** Saturation used for the dark grid stroke. */
-  const DARK_SAT = 80;
-  /** Lightness of the dark grid stroke — dark but visibly tinted. */
-  const DARK_LIGHT = 20;
-  /** Saturation used for the light grid stroke. */
-  const LIGHT_SAT = 70;
-  /** Lightness of the light grid stroke — bright but visibly tinted. */
-  const LIGHT_LIGHT = 85;
 </script>
 
 <svg
@@ -46,17 +37,11 @@
   {#if ui.gridEnabled && ui.gridSize >= 5}
     <defs>
       <pattern id="image-grid-pattern" width={ui.gridSize} height={ui.gridSize} patternUnits="userSpaceOnUse">
-        <!-- Dark outer stroke (3px) — visible against light backgrounds -->
+        <!-- Single stroke at the chosen hue + brightness.
+             0 brightness → dark tint, 50 → pure hue, 100 → light tint (color stays visible). -->
         <path
           d="M {ui.gridSize} 0 L {ui.gridSize} {ui.gridSize} M 0 {ui.gridSize} L {ui.gridSize} {ui.gridSize}"
-          stroke={hsla(ui.gridColorHue, DARK_SAT, DARK_LIGHT, ui.gridOpacity / 100)}
-          stroke-width="3"
-          fill="none"
-        />
-        <!-- Light inner stroke (1px, centered) — visible against dark backgrounds -->
-        <path
-          d="M {ui.gridSize} 0 L {ui.gridSize} {ui.gridSize} M 0 {ui.gridSize} L {ui.gridSize} {ui.gridSize}"
-          stroke={hsla(ui.gridColorHue, LIGHT_SAT, LIGHT_LIGHT, ui.gridOpacity / 100)}
+          stroke={hsla(ui.gridColorHue, 85, 15 + (ui.gridBrightness / 100) * 70, ui.gridOpacity / 100)}
           stroke-width="1"
           fill="none"
         />

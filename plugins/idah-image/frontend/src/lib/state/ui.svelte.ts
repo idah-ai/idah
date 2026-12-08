@@ -66,11 +66,23 @@ class UIState {
   imageHue = $state(0);
 
   // ── Grid ──────────────────────────────────────────────────────────────
+  /** Show/hide is intentionally session-only — grid starts hidden on every load. */
   gridEnabled = $state(false);
-  gridSize = $state(100);
-  gridOpacity = $state(100);
-  /** Grid line hue in degrees (0–360). Default 210 (blue) — contrasts well with most natural/gray images. */
-  gridColorHue = $state(210);
+  #gridSize = createLocalStorageStore("idah-image:settings:grid-size", 100);
+  #gridOpacity = createLocalStorageStore("idah-image:settings:grid-opacity", 100);
+  /** Grid line hue in degrees (0–360). Default 210 (blue). */
+  #gridColorHue = createLocalStorageStore("idah-image:settings:grid-color-hue", 210);
+  /** Grid line brightness: 0 = dark tint, 50 = pure hue, 100 = light tint. */
+  #gridBrightness = createLocalStorageStore("idah-image:settings:grid-brightness", 50);
+
+  get gridSize() { return this.#gridSize.value; }
+  set gridSize(v: number) { this.#gridSize.value = v; }
+  get gridOpacity() { return this.#gridOpacity.value; }
+  set gridOpacity(v: number) { this.#gridOpacity.value = v; }
+  get gridColorHue() { return this.#gridColorHue.value; }
+  set gridColorHue(v: number) { this.#gridColorHue.value = v; }
+  get gridBrightness() { return this.#gridBrightness.value; }
+  set gridBrightness(v: number) { this.#gridBrightness.value = v; }
 
   // ── Coverage mask ───────────────────────────────────────────────────
   coverageMaskActive = $state(false);
