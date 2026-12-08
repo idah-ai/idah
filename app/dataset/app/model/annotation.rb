@@ -224,7 +224,7 @@ module Annotation
 
     # Write (upsert) or delete a single annotation_shape row: a Hash value
     # upserts, nil deletes (idempotent — deleting a non-existent key succeeds
-    # silently). Publishes no event.
+    # silently). Delegates to write_shapes, which publishes an updated event.
     def write_shape(annotation_id, key, value)
       raise Verse::Error::ValidationFailed, "key is required" if key.nil? || key.empty?
 
@@ -241,6 +241,9 @@ module Annotation
     # the service's guard and this write. Publishes a `dataset:annotations:updated`
     # event manually so the audit service captures shape-only updates.
     def write_shapes(annotation_id, entries)
+      now = Time.now.utc
+      event_metadata = nil
+
       with_db_mode(:rw) do
         transaction do
           row = scoped(:update).where(id: annotation_id).for_update.first
@@ -282,8 +285,6 @@ module Annotation
 
           return true if changes.empty?
 
-          now = Time.now.utc
-
           client do |db|
             entries.each do |entry|
               key = entry[:key]
@@ -307,42 +308,48 @@ module Annotation
           # Context for the `updated` event (audit service).
           version = row[:version] + 1
 
-          add_metadata(
-            project_id: row[:project_id],
-            dataset_id: row[:dataset_id],
-            entry_id: row[:entry_id],
-            shape_type: row[:shape_type]
-          )
+          with_metadata do
+            add_metadata(
+              project_id: row[:project_id],
+              dataset_id: row[:dataset_id],
+              entry_id: row[:entry_id],
+              shape_type: row[:shape_type]
+            )
 
-          update_impl(
-            annotation_id,
-            { updated_at: now, version: },
-            scope: scoped(:update)
-          ) or raise Verse::Error::RecordNotFound, annotation_id
+            update_impl(
+              annotation_id,
+              { updated_at: now, version: },
+              scope: scoped(:update)
+            ) or raise Verse::Error::RecordNotFound, annotation_id
 
-          record_change!(
-            annotation_id,
-            op: "updated",
-            changes:,
-            version:,
-            entry_id: row[:entry_id],
-            project_id: row[:project_id]
-          )
+            record_change!(
+              annotation_id,
+              op: "updated",
+              changes:,
+              version:,
+              entry_id: row[:entry_id],
+              project_id: row[:project_id]
+            )
 
-          # Publish a resource event for the audit service.
-          Verse.publish_resource_event(
-            resource_type: Resource::Dataset::Annotations,
-            resource_id: annotation_id,
-            event: "updated",
-            payload: {
-              resource_id: annotation_id,
-              metadata: @metadata.merge(at: now),
-              args: [{}]
-            }
-          )
+            # Capture metadata before the with_metadata scope closes.
+            event_metadata = @metadata.dup
+          end
 
           true
         end
+
+        # Publish after the transaction commits, so a rollback doesn't leave
+        # an orphan audit log row.
+        Verse.publish_resource_event(
+          resource_type: Resource::Dataset::Annotations,
+          resource_id: annotation_id,
+          event: "updated",
+          payload: {
+            resource_id: annotation_id,
+            metadata: event_metadata.merge(at: now),
+            args: [{}]
+          }
+        )
       end
     end
 
