@@ -316,8 +316,8 @@
       }}
       {onLoadSetContexts}
     >
-      {#snippet actions({ tablePreferences, onFilter, onSort })}
-        <AuditLogsToolbar {tablePreferences} {onFilter} {onSort} />
+      {#snippet actions({ tablePreferences, onFilter })}
+        <AuditLogsToolbar {tablePreferences} {onFilter} />
       {/snippet}
     </DatasourceTable>
   {/key}

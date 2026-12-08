@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends Record">
+  import type { ComponentProps } from "svelte";
   import { cn } from "@/utils";
   import { CheckIcon, ChevronsUpDownIcon, CircleXIcon } from "@lucide/svelte";
   import { onDestroy, onMount, tick, type Snippet } from "svelte";
@@ -21,10 +22,14 @@
   import type { Record } from "@/data/model/Record";
   import type { LabelValue } from "@/utils/types";
   import type { FormEventHandler, UIEventHandler } from "svelte/elements";
+  import { SvelteMap } from "svelte/reactivity";
 
   // Props
   interface Props extends MultipleSelectDataSourceFieldBaseProps<T> {
     values: Array<string | number>;
+    open?: boolean;
+    onCloseAutoFocus?: ComponentProps<typeof PopoverContent>["onCloseAutoFocus"];
+    onInteractOutside?: ComponentProps<typeof PopoverContent>["onInteractOutside"];
     maxSelections?: number;
     emptyChoicePlaceholder?: string;
     searchValidator?: (value: string) => boolean;
@@ -38,6 +43,9 @@
     dataSource,
     listOptions,
     values = [],
+    open = $bindable(false),
+    onCloseAutoFocus,
+    onInteractOutside,
     maxSelections = Infinity,
     name,
     label,
@@ -76,7 +84,6 @@
   type Choice = LabelValue<string | number, T>;
 
   // Variables
-  let open: boolean = $state(false);
   let listElement = $state<HTMLDivElement | null>(null);
   let choices: Choice[] = $state([]);
   let page = $state(1);
@@ -85,7 +92,26 @@
   let loadingChoices = false;
   let choicesGeneration = 0;
   let knownChoices: Choice[] = $state([]);
-  let selectedChoices = $derived(knownChoices.filter((choice) => values.includes(choice.value)));
+  const selectedIds = $derived(new Set(values.map(String)));
+  const hiddenIds = $derived(new Set(hiddenChoices.map(String)));
+  const disabledIds = $derived(new Set(disabledChoices.map(String)));
+  const selectableChoices = $derived(
+    choices.filter(({ value }) => !disabledIds.has(String(value)) && !hiddenIds.has(String(value))),
+  );
+  const selectedChoices = $derived(
+    knownChoices.filter(({ value }) => selectedIds.has(String(value)) && !hiddenIds.has(String(value))),
+  );
+  const displayedChoices = $derived.by(() => {
+    const selected = new SvelteMap(selectedChoices.map((choice) => [String(choice.value), choice]));
+    const ordered = [...selected.values()].sort((a, b) => String(a.label).localeCompare(String(b.label)));
+    for (const choice of choices) {
+      const id = String(choice.value);
+      if (selected.has(id) || hiddenIds.has(id)) continue;
+      selected.set(id, choice);
+      ordered.push(choice);
+    }
+    return ordered.map((choice) => ({ ...choice, disabled: disabledIds.has(String(choice.value)) }));
+  });
   let allChoicesSelected = $state(false);
   let showClearButton = $derived(clearable && selectedChoices.length > 0);
 
@@ -94,7 +120,7 @@
     if (await fetchChoices()) void loadMoreIfListFits();
 
     const knownIds = new Set(knownChoices.map(({ value }) => String(value)));
-    const missingIds = [...new Set(values.map(String))].filter((id) => !knownIds.has(id));
+    const missingIds = [...new Set(values.map(String))].filter((id) => !knownIds.has(id) && !hiddenIds.has(id));
     if (!missingIds.length) return;
 
     const results = await Promise.allSettled(missingIds.map((id) => dataSource.get(id)));
@@ -102,7 +128,8 @@
       if (result.status !== "fulfilled") return [];
       const { data } = result.value;
       const value = data[valueKey];
-      if (knownChoices.some((choice) => choice.value === value)) return [];
+      if (hiddenIds.has(String(value)) || knownChoices.some((choice) => String(choice.value) === String(value)))
+        return [];
       return [{ label: data[displayKey], value, data }];
     });
     knownChoices = [...knownChoices, ...fetchedChoices];
@@ -162,12 +189,12 @@
         .map((item) => ({
           label: item[displayKey],
           value: item[valueKey],
-          disabled: disabledChoices.includes(item[valueKey]),
+          disabled: disabledIds.has(String(item[valueKey])),
           data: item,
         }))
-        .filter((choice) => !hiddenChoices.includes(choice.value));
+        .filter((choice) => !hiddenIds.has(String(choice.value)));
       knownChoices = [
-        ...knownChoices.filter((known) => !fetched.some((choice) => choice.value === known.value)),
+        ...knownChoices.filter((known) => !fetched.some((choice) => String(choice.value) === String(known.value))),
         ...fetched,
       ];
       choices = append ? [...choices, ...fetched] : fetched;
@@ -187,7 +214,8 @@
   };
 
   async function select(choice: LabelValue<string | number>): Promise<void> {
-    if (values.find((v) => v == choice.value)) {
+    if (disabledIds.has(String(choice.value)) || hiddenIds.has(String(choice.value))) return;
+    if (selectedIds.has(String(choice.value))) {
       values = values.filter((value) => value != choice.value);
     } else {
       if (values.length >= maxSelections) return;
@@ -203,7 +231,7 @@
     allChoicesSelected = selectedAllChoices;
 
     if (selectedAllChoices) {
-      values = choices.map((choice) => choice.value).slice(0, maxSelections);
+      values = selectableChoices.map(({ value }) => value).slice(0, maxSelections);
     } else {
       values = [];
     }
@@ -231,7 +259,7 @@
     }
 
     if (allChoicesSelected) {
-      const nextValues = choices.map((choice) => choice.value).slice(0, maxSelections);
+      const nextValues = selectableChoices.map(({ value }) => value).slice(0, maxSelections);
       if (nextValues.length !== values.length || nextValues.some((value, index) => value !== values[index])) {
         values = nextValues;
         await onSelected?.(selectedChoices);
@@ -268,12 +296,7 @@
       <FieldLabel for={name} {required}>{label}</FieldLabel>
     {/if}
 
-    <Popover
-      bind:open
-      onOpenChange={(isOpen) => {
-        if (isOpen) void loadMoreIfListFits();
-      }}
-    >
+    <Popover bind:open>
       <PopoverTrigger
         class={cn("w-full justify-between", {
           "border-destructive border-1": errors,
@@ -317,8 +340,14 @@
         {/if}
       </PopoverTrigger>
 
-      <PopoverContent align="start" class="w-auto min-w-[var(--bits-floating-anchor-width)] p-0">
-        <Command>
+      <PopoverContent
+        onOpenAutoFocus={() => void loadMoreIfListFits()}
+        {onCloseAutoFocus}
+        {onInteractOutside}
+        align="start"
+        class="w-auto min-w-[var(--bits-floating-anchor-width)] p-0"
+      >
+        <Command shouldFilter={false}>
           {#if searchable}
             {#if slotSearch}
               {@render slotSearch({ value: searchValue, oninput: filterChoices })}
@@ -342,17 +371,18 @@
                 {@render slotSelectAll({ selectAll, allChoicesSelected })}
               {/if}
 
-              {#each choices as choice, index (index)}
+              {#each displayedChoices as choice (String(choice.value))}
                 {#if slotChoice}
                   {@render slotChoice({ choice, select })}
                 {:else}
                   <CommandItem
-                    disabled={values.length >= maxSelections && !values.includes(choice.value)}
+                    disabled={choice.disabled ||
+                      (values.length >= maxSelections && !selectedIds.has(String(choice.value)))}
                     onclick={() => select(choice)}
                   >
                     <CheckIcon
                       class={cn("mr-2 size-4", {
-                        "opacity-0": !values.find((v) => v == choice.value),
+                        "opacity-0": !selectedIds.has(String(choice.value)),
                       })}
                     />
 

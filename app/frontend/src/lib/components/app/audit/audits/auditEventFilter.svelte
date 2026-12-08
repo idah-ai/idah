@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
   import { ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
 
   import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
@@ -12,10 +13,16 @@
 
   // Props
   let {
+    open = $bindable(false),
+    onCloseAutoFocus,
+    onInteractOutside,
     selected,
     depth,
     onChange,
   }: {
+    open?: boolean;
+    onCloseAutoFocus?: ComponentProps<typeof PopoverContent>["onCloseAutoFocus"];
+    onInteractOutside?: ComponentProps<typeof PopoverContent>["onInteractOutside"];
     selected: string[];
     depth: number;
     onChange: (actions: string[]) => void | Promise<void>;
@@ -34,7 +41,7 @@
   }
 </script>
 
-<Popover>
+<Popover bind:open>
   <PopoverTrigger
     data-audit-filter-trigger
     class={buttonVariants({
@@ -46,6 +53,8 @@
     <ChevronDownIcon />
   </PopoverTrigger>
   <PopoverContent
+    {onCloseAutoFocus}
+    {onInteractOutside}
     align="start"
     class="max-h-[var(--bits-popover-content-available-height)] w-85 max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
   >

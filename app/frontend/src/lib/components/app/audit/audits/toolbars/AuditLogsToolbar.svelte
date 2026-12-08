@@ -23,28 +23,24 @@
 
   import type { Record } from "@/data/model/Record";
   import type { DataListSource } from "@/data/DataSource";
-  import type {
-    FilterDataSourceParams,
-    SortDataSourceParams,
-    TablePreferences,
-  } from "@/components/app/datasource-table/types";
+  import type { FilterDataSourceParams, TablePreferences } from "@/components/app/datasource-table/types";
+
+  // Types
+  type FilterKey = "time" | "project" | "dataset" | "entry" | "annotation" | "account" | "event";
 
   // Props
   let {
     tablePreferences,
     onFilter,
-    onSort,
   }: {
     tablePreferences?: TablePreferences;
     onFilter: (params: FilterDataSourceParams) => Promise<void>;
-    onSort: (params: SortDataSourceParams) => Promise<void>;
   } = $props();
 
   // Variables
   const urlFilters = $derived(convertSearchParamsToHash(page.url.searchParams));
 
-  const oldestFirst = $derived(tablePreferences?.sort.includes("event_timestamp") ?? false);
-
+  let activeFilter = $state<FilterKey>();
   let hierarchyBusy = $state(false);
   let hierarchyError = $state("");
   let destroyed = false;
@@ -79,6 +75,19 @@
   });
 
   // Functions
+  function setFilterOpen(key: FilterKey, open: boolean) {
+    if (open) activeFilter = key;
+    else if (activeFilter === key) activeFilter = undefined;
+  }
+
+  function restoreFilterFocus(key: FilterKey, event: Event) {
+    if (activeFilter && activeFilter !== key) event.preventDefault();
+  }
+
+  function handleFilterOutside(event: Event) {
+    if (event.target instanceof Element && event.target.closest("[data-audit-filter-trigger]")) event.preventDefault();
+  }
+
   function filterIds(value: unknown): string[] {
     return (Array.isArray(value) ? value : value ? [value] : []).map(String);
   }
@@ -200,6 +209,9 @@
 
   <div role="toolbar" aria-label="Audit log filters" class="flex flex-wrap items-center gap-2">
     <DateTimeRangePicker
+      bind:open={() => activeFilter === "time", (open) => setFilterOpen("time", open)}
+      onCloseAutoFocus={(event) => restoreFilterFocus("time", event)}
+      onInteractOutside={handleFilterOutside}
       {start}
       {end}
       onApply={(from, to) => onFilter({ filters: timeFilters(from, to) })}
@@ -208,39 +220,16 @@
           return onFilter({ filters: timeFilters() });
         }
       }}
-    >
-      {#snippet trigger({ props })}
-        <Button {...props} data-audit-filter-trigger class="font-normal">
-          <span>Time range</span>
-          {#if oldestFirst}
-            <ArrowDownAZIcon />
-          {:else}
-            <ArrowDownZAIcon />
-          {/if}
-        </Button>
-      {/snippet}
-
-      {#snippet afterFilter(close)}
-        <SortSection
-          ascending={oldestFirst}
-          descending={!oldestFirst}
-          clearDisabled={!oldestFirst}
-          ascendingLabel="Oldest first"
-          descendingLabel="Newest first"
-          onSelect={(sortDirection) => {
-            const result = onSort({ columnKey: "event_timestamp", sortDirection });
-            if (sortDirection === "none") close();
-            return result;
-          }}
-        />
-      {/snippet}
-    </DateTimeRangePicker>
+    ></DateTimeRangePicker>
 
     <AuditHierarchyFilter
       label="Project"
+      bind:open={() => activeFilter === "project", (open) => setFilterOpen("project", open)}
+      onCloseAutoFocus={(event) => restoreFilterFocus("project", event)}
+      onInteractOutside={handleFilterOutside}
       dataSource={projectsBackendDataSource}
       displayKey="name"
-      listOptions={{ sort: ["name", "id"], fields: { [ProjectRecord.type]: ["name"] } }}
+      listOptions={{ sort: ["name"], fields: { [ProjectRecord.type]: ["name"] } }}
       values={projectIds}
       busy={hierarchyBusy}
       extraSelection={noProject ? "No project" : undefined}
@@ -265,11 +254,14 @@
     {#key JSON.stringify(datasetScope)}
       <AuditHierarchyFilter
         label="Dataset"
+        bind:open={() => activeFilter === "dataset", (open) => setFilterOpen("dataset", open)}
+        onCloseAutoFocus={(event) => restoreFilterFocus("dataset", event)}
+        onInteractOutside={handleFilterOutside}
         dataSource={datasetsBackendDataSource}
         displayKey="name"
         listOptions={{
           filters: datasetScope,
-          sort: ["name", "id"],
+          sort: ["name"],
           fields: { [DatasetRecord.type]: ["name"] },
         }}
         values={datasetIds}
@@ -281,10 +273,13 @@
     {#key JSON.stringify(entryScope)}
       <AuditHierarchyFilter
         label="Entry"
+        bind:open={() => activeFilter === "entry", (open) => setFilterOpen("entry", open)}
+        onCloseAutoFocus={(event) => restoreFilterFocus("entry", event)}
+        onInteractOutside={handleFilterOutside}
         searchPlaceholder="Search entries"
         dataSource={entriesBackendDataSource}
         displayKey="name"
-        listOptions={{ filters: entryScope, sort: ["name", "id"], fields: { [EntryRecord.type]: ["name"] } }}
+        listOptions={{ filters: entryScope, sort: ["name"], fields: { [EntryRecord.type]: ["name"] } }}
         values={entryIds}
         busy={hierarchyBusy}
         onChange={(ids) => changeHierarchy("entry_id", ids)}
@@ -294,6 +289,9 @@
     {#key JSON.stringify(annotationScope)}
       <AuditHierarchyFilter
         label="Annotation ID"
+        bind:open={() => activeFilter === "annotation", (open) => setFilterOpen("annotation", open)}
+        onCloseAutoFocus={(event) => restoreFilterFocus("annotation", event)}
+        onInteractOutside={handleFilterOutside}
         dataSource={annotationsBackendDataSource}
         displayKey="id"
         listOptions={{ filters: annotationScope, sort: ["id"], fields: { [AnnotationRecord.type]: ["id"] } }}
@@ -308,6 +306,9 @@
 
     <AuditHierarchyFilter
       label="Account"
+      bind:open={() => activeFilter === "account", (open) => setFilterOpen("account", open)}
+      onCloseAutoFocus={(event) => restoreFilterFocus("account", event)}
+      onInteractOutside={handleFilterOutside}
       dataSource={accountsBackendDataSource}
       displayKey="name"
       values={accountIds.map(String)}
@@ -324,6 +325,9 @@
     </AuditHierarchyFilter>
 
     <AuditEventFilter
+      bind:open={() => activeFilter === "event", (open) => setFilterOpen("event", open)}
+      onCloseAutoFocus={(event) => restoreFilterFocus("event", event)}
+      onInteractOutside={handleFilterOutside}
       selected={eventActions}
       {depth}
       onChange={(actions) => onFilter({ filters: { action__in: actions.length ? actions : undefined } })}
