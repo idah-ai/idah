@@ -1,10 +1,9 @@
 <script lang="ts" generics="T extends Record">
   import type { ComponentProps } from "svelte";
   import { cn } from "@/utils";
-  import { CheckIcon, ChevronsUpDownIcon, CircleXIcon } from "@lucide/svelte";
+  import { CheckIcon, ChevronsUpDownIcon, CircleXIcon, XIcon } from "@lucide/svelte";
   import { onDestroy, onMount, tick, type Snippet } from "svelte";
 
-  import InputField from "@/components/app/forms/fields/input/input-field.svelte";
   import Button from "@/components/ui/button/button.svelte";
   import {
     Command,
@@ -15,6 +14,7 @@
     CommandSeparator,
   } from "@/components/ui/command";
   import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+  import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
   import type { MultipleSelectDataSourceFieldBaseProps } from "@/components/app/forms/form-field.types";
@@ -35,7 +35,7 @@
     searchValidator?: (value: string) => boolean;
     slotFooter?: Snippet;
     slotField?: Snippet<[Snippet]>;
-    slotSearch?: Snippet<[{ value: string; oninput: FormEventHandler<HTMLInputElement> }]>;
+    slotSearch?: Snippet<[{ value: string; oninput: FormEventHandler<HTMLInputElement>; input: Snippet }]>;
   }
   let {
     displayKey,
@@ -86,11 +86,15 @@
   // Variables
   let listElement = $state<HTMLDivElement | null>(null);
   let choices: Choice[] = $state([]);
-  let page = $state(1);
+  let page = $state(0);
   let itemsPerPage = $state(10);
   let hasMore = $state(true);
-  let loadingChoices = false;
+  let loadingChoices = $state(false);
   let choicesGeneration = 0;
+  let searchInput = $state<HTMLInputElement | null>(null);
+  let unfiltered:
+    | { choices: Choice[]; page: number; hasMore: boolean; source: typeof dataSource; options: typeof listOptions }
+    | undefined;
   let knownChoices: Choice[] = $state([]);
   const selectedIds = $derived(new Set(values.map(String)));
   const hiddenIds = $derived(new Set(hiddenChoices.map(String)));
@@ -102,7 +106,11 @@
     knownChoices.filter(({ value }) => selectedIds.has(String(value)) && !hiddenIds.has(String(value))),
   );
   const displayedChoices = $derived.by(() => {
-    const selected = new SvelteMap(selectedChoices.map((choice) => [String(choice.value), choice]));
+    const matchingSelected =
+      searchable && searchValue
+        ? choices.filter(({ value }) => selectedIds.has(String(value)) && !hiddenIds.has(String(value)))
+        : selectedChoices;
+    const selected = new SvelteMap(matchingSelected.map((choice) => [String(choice.value), choice]));
     const ordered = [...selected.values()].sort((a, b) => String(a.label).localeCompare(String(b.label)));
     for (const choice of choices) {
       const id = String(choice.value);
@@ -151,9 +159,12 @@
 
   async function fetchChoices(append = false): Promise<boolean> {
     const generation = ++choicesGeneration;
-    if (searchable && searchValue && searchValidator && !searchValidator(searchValue)) {
+    const source = dataSource;
+    const options = listOptions;
+    const query = searchable ? searchValue : "";
+    if (query && searchValidator && !searchValidator(query)) {
       choices = [];
-      page = 1;
+      page = 0;
       hasMore = false;
       loadingChoices = false;
       return true;
@@ -162,9 +173,9 @@
     const nextPage = append ? page + 1 : 1;
     loadingChoices = true;
     try {
-      if (!dataSource) throw new Error("DataSource is required");
+      if (!source) throw new Error("DataSource is required");
 
-      const listOpts: ListOptions = { ...listOptions, filters: { ...listOptions?.filters } };
+      const listOpts: ListOptions = { ...options, filters: { ...options?.filters } };
 
       /** Set default pagination */
       if (!listOpts.pagination) listOpts.pagination = { page: nextPage, itemsPerPage };
@@ -172,14 +183,14 @@
       /** Set default sort */
       if (!listOpts.sort) listOpts.sort = ["-id"];
 
-      if (searchable && searchValue) {
+      if (query) {
         if (!listOpts.filters) listOpts.filters = {};
-        listOpts.filters[searchKeyWithOperation] = searchValue;
+        listOpts.filters[searchKeyWithOperation] = query;
       } else {
         listOpts.filters = { ...listOpts.filters };
       }
 
-      const response = await dataSource.list({ ...listOpts, count: true });
+      const response = await source.list({ ...listOpts, count: true });
       if (generation !== choicesGeneration) return false;
       page = nextPage;
       hasMore = response.meta?.count ? response.meta?.count > page * itemsPerPage : false;
@@ -198,6 +209,7 @@
         ...fetched,
       ];
       choices = append ? [...choices, ...fetched] : fetched;
+      if (!query) unfiltered = { choices, page, hasMore, source, options };
       return true;
     } catch (error) {
       if (generation === choicesGeneration) throw error;
@@ -207,11 +219,35 @@
     }
   }
 
-  const filterChoices: FormEventHandler<HTMLInputElement> = async (event): Promise<void> => {
-    searchValue = event.currentTarget.value;
+  function resetSearch(): void {
+    choicesGeneration++;
+    searchValue = "";
     allChoicesSelected = false;
-    if (await fetchChoices()) void loadMoreIfListFits();
-  };
+    loadingChoices = false;
+    const cached = unfiltered?.source === dataSource && unfiltered?.options === listOptions ? unfiltered : undefined;
+    choices = cached?.choices ?? [];
+    page = cached?.page ?? 0;
+    hasMore = cached?.hasMore ?? true;
+    unfiltered = cached;
+  }
+
+  async function updateSearch(query: string): Promise<void> {
+    if (query === searchValue) return;
+    if (query) {
+      searchValue = query;
+      allChoicesSelected = false;
+      choices = [];
+      page = 0;
+      hasMore = false;
+    } else {
+      resetSearch();
+    }
+
+    if (!open || (page === 0 && !(await fetchChoices()))) return;
+    void loadMoreIfListFits();
+  }
+
+  const filterChoices: FormEventHandler<HTMLInputElement> = (event) => updateSearch(event.currentTarget.value);
 
   async function select(choice: LabelValue<string | number>): Promise<void> {
     if (disabledIds.has(String(choice.value)) || hiddenIds.has(String(choice.value))) return;
@@ -288,6 +324,35 @@
   };
 </script>
 
+{#snippet searchBox()}
+  <InputGroup>
+    <InputGroupInput
+      bind:ref={searchInput}
+      name="filter/multiple-select/{searchKeyWithOperation}"
+      aria-label={searchPlaceholder}
+      placeholder={searchPlaceholder}
+      value={searchValue}
+      oninput={filterChoices}
+    />
+    {#if searchValue}
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Clear search"
+          onclick={() => {
+            searchInput?.focus();
+            void updateSearch("");
+          }}
+        >
+          <XIcon />
+        </InputGroupButton>
+      </InputGroupAddon>
+    {/if}
+  </InputGroup>
+{/snippet}
+
 {#snippet field()}
   <Field id={name} class={cn("", className)}>
     {#if slotLabel}
@@ -341,8 +406,18 @@
       </PopoverTrigger>
 
       <PopoverContent
-        onOpenAutoFocus={() => void loadMoreIfListFits()}
-        {onCloseAutoFocus}
+        onOpenAutoFocus={async () => {
+          if (page === 0 && !searchValue && !loadingChoices && !(await fetchChoices())) return;
+          void loadMoreIfListFits();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (open) {
+            event.preventDefault();
+            return;
+          }
+          if (searchValue) resetSearch();
+          onCloseAutoFocus?.(event);
+        }}
         {onInteractOutside}
         align="start"
         class="w-auto min-w-[var(--bits-floating-anchor-width)] p-0"
@@ -350,22 +425,22 @@
         <Command shouldFilter={false}>
           {#if searchable}
             {#if slotSearch}
-              {@render slotSearch({ value: searchValue, oninput: filterChoices })}
+              {@render slotSearch({ value: searchValue, oninput: filterChoices, input: searchBox })}
             {:else}
-              <InputField
-                name="filter/multiple-select/{searchKeyWithOperation}"
-                class="p-2"
-                placeholder={searchPlaceholder}
-                value={searchValue}
-                oninput={filterChoices}
-              />
+              <div class="p-2">
+                {@render searchBox()}
+              </div>
             {/if}
             <CommandSeparator />
           {/if}
 
           <CommandList bind:ref={listElement} onscroll={scrollToPaginate}>
             <CommandGroup>
-              <CommandEmpty>{emptyChoicePlaceholder}</CommandEmpty>
+              {#if !loadingChoices}
+                <CommandEmpty>
+                  {emptyChoicePlaceholder}
+                </CommandEmpty>
+              {/if}
 
               {#if slotSelectAll}
                 {@render slotSelectAll({ selectAll, allChoicesSelected })}

@@ -7,11 +7,9 @@
   import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
   import { buttonVariants } from "@/components/ui/button";
   import { CommandItem } from "@/components/ui/command";
-  import { Input } from "@/components/ui/input";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
   import type { DataSource, ListOptions } from "@/data/DataSource";
-  import type { FormEventHandler } from "svelte/elements";
   import type { LabelValue } from "@/utils/types";
   import type { Record } from "@/data/model/Record";
 
@@ -116,10 +114,10 @@
   </Popover>
 {/snippet}
 
-{#snippet exactSearch({ value, oninput }: { value: string; oninput: FormEventHandler<HTMLInputElement> })}
+{#snippet exactSearch({ input }: { input: Snippet })}
   <FilterSection>
     <div class="px-2 pb-2">
-      <Input {value} {oninput} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+      {@render input()}
     </div>
   </FilterSection>
 {/snippet}
