@@ -104,7 +104,7 @@
           <RadioGroup.Root
             value={parts[index] ?? ""}
             aria-label={unit}
-            class="max-h-40 overflow-y-auto overscroll-contain p-1"
+            class="max-h-40 overflow-y-auto overscroll-contain p-1 [scrollbar-width:none]"
             onValueChange={(option) => selectPart(index, option)}
           >
             {#each options as option (option)}
