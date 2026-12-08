@@ -171,7 +171,7 @@ class LogsExpo < BaseExpo
   # resource_type is auto-set to "annotations" by log_attributes.
   %w[created deleted restored].each do |event|
     expose on_resource_event(Resource::Dataset::Annotations, event)
-    def on_annotation_created_or_deleted
+    def on_annotation_event
       return unless message.content[:metadata][:actor_account_id]
 
       log!(

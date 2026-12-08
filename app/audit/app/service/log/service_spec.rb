@@ -219,11 +219,16 @@ RSpec.describe Log::Service, database: true do
       expect(logs.size).to eq 3
     end
 
-    it "filters by project_id__null" do
+    it "filters by project_id__null=true" do
       rows = subject.index({ project_id__null: true })
-
       expect(rows.size).to eq(1)
-      expect(rows.first.action).to eq("logged_in")
+      expect(rows.first.project_id).to be_nil
+    end
+
+    it "filters by project_id__null=false" do
+      rows = subject.index({ project_id__null: false })
+      expect(rows.size).to eq(2)
+      rows.each { |r| expect(r.project_id).not_to be_nil }
     end
   end
 
@@ -328,6 +333,49 @@ RSpec.describe Log::Service, database: true do
       expect(log3.id).not_to eq(log2.id)
 
       # Should have 2 "updated" rows (pre-delete + post-restore)
+      rows = subject.index({ resource_type__in: ["annotations"], action__in: ["updated"] })
+      expect(rows.size).to eq(2)
+    end
+
+    it "multiple updates after restore increment the same fresh row (ORDER BY fix)" do
+      # Pre-delete: 2 updates at now
+      subject.create_or_increment_annotation_update(base_attrs)
+      subject.create_or_increment_annotation_update(base_attrs)
+
+      # Set the pre-delete row's updated_at to a time WITHIN the same window
+      # (10s before now) so the disruption check works: delete/restore events
+      # at (now - 5s) have event_timestamp > updated_at (now - 10s).
+      repo.client do |db|
+        db[:logs].where(
+          resource_type: "annotations",
+          resource_id: base_attrs[:resource_id]
+        ).update(updated_at: base_attrs[:event_timestamp] - 10)
+      end
+
+      # Delete + restore at (now - 5s) — within same window, after updated_at
+      subject.create(
+        base_attrs.merge(
+          action: "deleted",
+          event_timestamp: base_attrs[:event_timestamp] - 5
+        )
+      )
+      subject.create(
+        base_attrs.merge(
+          action: "restored",
+          event_timestamp: base_attrs[:event_timestamp] - 5
+        )
+      )
+
+      # Post-restore: 3 updates at now — fresh row has updated_at = NOW()
+      # which is > the delete/restore event_timestamp (now - 5s),
+      # so the disruption check correctly returns false.
+      subject.create_or_increment_annotation_update(base_attrs)
+      subject.create_or_increment_annotation_update(base_attrs)
+      log = subject.create_or_increment_annotation_update(base_attrs)
+
+      expect(log.update_count).to eq(3)
+
+      # 2 updated rows total (pre-delete + post-restore)
       rows = subject.index({ resource_type__in: ["annotations"], action__in: ["updated"] })
       expect(rows.size).to eq(2)
     end
