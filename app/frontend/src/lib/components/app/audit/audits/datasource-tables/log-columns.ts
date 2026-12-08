@@ -5,8 +5,6 @@ import LogTimestampCell from "@/components/app/audit/audits/datasource-tables/lo
 
 import { LogRecord } from "@/data/model/audit/logs/record";
 
-import { logActions, logResourceTypes } from "@/data/model/audit/logs/constants";
-
 import type { ColumnsSettings } from "@/components/app/datasource-table/types";
 
 export const logColumns: ColumnsSettings<LogRecord> = {
@@ -14,7 +12,7 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     label: "Timestamp",
     dataType: "datetime",
     clickable: false,
-    sortable: false,
+    sortable: true,
     filterable: false,
     visible: true,
     hidable: false,
@@ -35,13 +33,7 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "enum",
     clickable: false,
     sortable: false,
-    filterable: true,
-    filterOptions: {
-      filterKey: "action",
-      filterBy: "multiple-select",
-      filterOperation: "in",
-      choices: logActions,
-    },
+    filterable: false,
     visible: true,
     hidable: false,
     cellComponent: LogActionCell,
@@ -51,13 +43,7 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "enum",
     clickable: false,
     sortable: false,
-    filterable: true,
-    filterOptions: {
-      filterKey: "resource_type",
-      filterBy: "multiple-select",
-      filterOperation: "in",
-      choices: logResourceTypes,
-    },
+    filterable: false,
     visible: true,
     hidable: false,
   },
@@ -66,12 +52,7 @@ export const logColumns: ColumnsSettings<LogRecord> = {
     dataType: "string",
     clickable: false,
     sortable: false,
-    filterable: true,
-    filterOptions: {
-      filterKey: "resource_id",
-      filterBy: "string",
-      filterOperation: "match",
-    },
+    filterable: false,
     visible: true,
     hidable: false,
     cellComponent: LogResourceIdCell,
