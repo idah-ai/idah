@@ -1,7 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { ArrowDownAZIcon, ArrowDownZAIcon } from "@lucide/svelte";
-  import SortSection from "@/components/app/dropdown-menus/sort-section.svelte";
   import { isValid, parseISO } from "date-fns";
   import { onDestroy } from "svelte";
 
