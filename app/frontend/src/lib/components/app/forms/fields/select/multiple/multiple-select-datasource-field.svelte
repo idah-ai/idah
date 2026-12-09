@@ -90,6 +90,7 @@
   let itemsPerPage = $state(10);
   let hasMore = $state(true);
   let loadingChoices = $state(false);
+  let searchFailed = $state(false);
   let choicesGeneration = 0;
   let searchInput = $state<HTMLInputElement | null>(null);
   let unfiltered:
@@ -159,6 +160,7 @@
 
   async function fetchChoices(append = false): Promise<boolean> {
     const generation = ++choicesGeneration;
+    if (!append) searchFailed = false;
     const source = dataSource;
     const options = listOptions;
     const query = searchable ? searchValue : "";
@@ -212,7 +214,9 @@
       if (!query) unfiltered = { choices, page, hasMore, source, options };
       return true;
     } catch (error) {
-      if (generation === choicesGeneration) throw error;
+      if (generation !== choicesGeneration) return false;
+      if (append || !query) throw error;
+      searchFailed = open;
       return false;
     } finally {
       if (generation === choicesGeneration) loadingChoices = false;
@@ -224,6 +228,7 @@
     searchValue = "";
     allChoicesSelected = false;
     loadingChoices = false;
+    searchFailed = false;
     const cached = unfiltered?.source === dataSource && unfiltered?.options === listOptions ? unfiltered : undefined;
     choices = cached?.choices ?? [];
     page = cached?.page ?? 0;
@@ -438,7 +443,7 @@
             <CommandGroup>
               {#if !loadingChoices}
                 <CommandEmpty>
-                  {emptyChoicePlaceholder}
+                  {searchFailed ? "Unable to load options. Try searching again." : emptyChoicePlaceholder}
                 </CommandEmpty>
               {/if}
 
