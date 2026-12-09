@@ -33,6 +33,8 @@ RecordFactory.registerTypes(LogRecord);
 
 const logBasePath: string = `/api/v1/audit/logs`;
 
+export const retiredAuditFilters = ["resource_type__in", "resource_id__match"] as const;
+
 const logsSource = createBackendDataSource(LogRecord, logBasePath);
 
 export const logsBackendDataSource = {
@@ -40,6 +42,8 @@ export const logsBackendDataSource = {
   list(options: ListOptions = {}) {
     // The repository uses the last sort term, so a saved table fallback can mask Timestamp.
     const timestampSort = options.sort?.find((key) => key === "event_timestamp" || key === "-event_timestamp");
-    return logsSource.list(timestampSort ? { ...options, sort: [timestampSort] } : options);
+    const filters = { ...options.filters };
+    for (const key of retiredAuditFilters) delete filters[key];
+    return logsSource.list({ ...options, filters, sort: timestampSort ? [timestampSort] : options.sort });
   },
 };

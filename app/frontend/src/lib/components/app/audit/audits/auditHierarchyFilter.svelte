@@ -79,7 +79,7 @@
 {#snippet footer()}
   {#if extra}{@render extra()}{/if}
   <div class="flex items-center justify-between gap-2">
-    <ClearFilterAction disabled={busy} onclick={onClear} />
+    <ClearFilterAction disabled={busy || !selectedCount} onclick={onClear} />
   </div>
 {/snippet}
 
