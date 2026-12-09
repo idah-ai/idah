@@ -49,9 +49,10 @@
       class: selected.length ? "font-normal" : "text-muted-foreground font-normal",
     })}
   >
-    <span>Event</span>
+    Event
     <ChevronDownIcon />
   </PopoverTrigger>
+
   <PopoverContent
     {onCloseAutoFocus}
     {onInteractOutside}
@@ -66,6 +67,7 @@
           aria-label="Search actions or resource types"
         />
       </div>
+
       <div class="max-h-72 overflow-y-auto">
         {#each logEventGroups.filter((group) => group.label
               .toLowerCase()
@@ -92,6 +94,7 @@
               >
                 {#if open}<ChevronDownIcon />{:else}<ChevronRightIcon />{/if}
               </Button>
+
               <Checkbox
                 class="border-muted-foreground data-[state=checked]:border-muted-foreground data-[state=checked]:text-muted-foreground rounded-sm shadow-none data-[state=checked]:bg-transparent"
                 aria-label={group.label}
@@ -125,9 +128,11 @@
           <p class="text-muted-foreground px-2 py-3 text-sm">No matching events.</p>
         {/each}
       </div>
+
       {#if depth}
         <p class="text-muted-foreground px-2 py-1 text-xs">Greyed events are outside the selected hierarchy.</p>
       {/if}
+
       <div class="flex items-center justify-between gap-2">
         <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
         {#if selected.length}<span class="text-muted-foreground shrink-0 px-2 text-xs">{selected.length} selected</span
