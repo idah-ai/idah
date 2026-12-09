@@ -38,11 +38,11 @@
     <defs>
       <pattern id="image-grid-pattern" width={ui.gridSize} height={ui.gridSize} patternUnits="userSpaceOnUse">
         <!-- Single stroke at the chosen hue + brightness.
-             0 brightness → dark tint, 50 → pure hue, 100 → light tint (color stays visible). -->
+             0 brightness → very dark, 50 → rich color, 100 → light tint. -->
         <path
           d="M {ui.gridSize} 0 L {ui.gridSize} {ui.gridSize} M 0 {ui.gridSize} L {ui.gridSize} {ui.gridSize}"
-          stroke={hsla(ui.gridColorHue, 85, 15 + (ui.gridBrightness / 100) * 70, ui.gridOpacity / 100)}
-          stroke-width="1"
+          stroke={hsla(ui.gridColorHue, 100, 30 + (ui.gridBrightness / 100) * 80, ui.gridOpacity / 100)}
+          stroke-width="3"
           fill="none"
         />
       </pattern>

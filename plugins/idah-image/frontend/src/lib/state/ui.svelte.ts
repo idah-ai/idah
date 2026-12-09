@@ -70,10 +70,10 @@ class UIState {
   gridEnabled = $state(false);
   #gridSize = createLocalStorageStore("idah-image:settings:grid-size", 100);
   #gridOpacity = createLocalStorageStore("idah-image:settings:grid-opacity", 100);
-  /** Grid line hue in degrees (0–360). Default 210 (blue). */
-  #gridColorHue = createLocalStorageStore("idah-image:settings:grid-color-hue", 210);
-  /** Grid line brightness: 0 = dark tint, 50 = pure hue, 100 = light tint. */
-  #gridBrightness = createLocalStorageStore("idah-image:settings:grid-brightness", 50);
+  /** Grid line hue in degrees (0–360). Default 0 (red). */
+  #gridColorHue = createLocalStorageStore("idah-image:settings:grid-color-hue", 0);
+  /** Grid line brightness: 0 = very dark, 50 = pure hue, 100 = light tint. */
+  #gridBrightness = createLocalStorageStore("idah-image:settings:grid-brightness", 25);
 
   get gridSize() { return this.#gridSize.value; }
   set gridSize(v: number) { this.#gridSize.value = v; }
