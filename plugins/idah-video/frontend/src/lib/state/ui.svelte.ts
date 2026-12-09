@@ -64,9 +64,23 @@ class UIState {
   videoHue = $state(0);
 
   // ── Grid ──────────────────────────────────────────────────────────────
+  /** Show/hide is session-only — grid starts hidden on every load. */
   gridEnabled = $state(false);
-  gridSize = $state(100);
-  gridOpacity = $state(100);
+  #gridSize = createLocalStorageStore("idah-video:settings:grid-size", 100);
+  #gridOpacity = createLocalStorageStore("idah-video:settings:grid-opacity", 100);
+  /** Grid line hue in degrees (0–360). Default 0 (red). */
+  #gridColorHue = createLocalStorageStore("idah-video:settings:grid-color-hue", 0);
+  /** Grid line brightness: 0 = very dark, 50 = pure hue, 100 = light tint. */
+  #gridBrightness = createLocalStorageStore("idah-video:settings:grid-brightness", 25);
+
+  get gridSize() { return this.#gridSize.value; }
+  set gridSize(v: number) { this.#gridSize.value = v; }
+  get gridOpacity() { return this.#gridOpacity.value; }
+  set gridOpacity(v: number) { this.#gridOpacity.value = v; }
+  get gridColorHue() { return this.#gridColorHue.value; }
+  set gridColorHue(v: number) { this.#gridColorHue.value = v; }
+  get gridBrightness() { return this.#gridBrightness.value; }
+  set gridBrightness(v: number) { this.#gridBrightness.value = v; }
 
   // Persisted per-plugin to account settings (not localStorage): hydrated from
   // the account setting on init via settings.ts#hydrateSettings, and written back
