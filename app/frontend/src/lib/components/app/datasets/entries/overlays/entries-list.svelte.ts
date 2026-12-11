@@ -18,7 +18,7 @@ export function createEntriesController(datasetId: string): ListViewController<E
     listOptions: {
       filters: { dataset_id: datasetId },
       included: ["assigned_to", "submitted_by", "reviewed_by", "reopened_by", "dataset"],
-      fields: { [ProjectMemberRecord.type]: ["name", "email", "picture_url"], [DatasetRecord.type]: ["delivery_date"] },
+      fields: { [ProjectMemberRecord.type]: ["name", "email", "picture_url"], [DatasetRecord.type]: ["delivery_date", "external_steps"] },
       sort: ["-created_at"],
     },
   });

@@ -96,7 +96,9 @@ export const pluginsBackendDataSource = createBackendDataSource(PluginRecord, ba
   datasetConfig: async (pluginName: string): Promise<DatasetConfigSchema | null> => {
     const res = await fetch(`${base_path}/${pluginName}/files/dataset_config.json`);
 
-    if (res.status === 404) return null;
+    // 404 — plugin doesn't have a dataset_config.json (no entryPoints.datasetConfig in manifest)
+    // 403 — plugin not found in filesystem (e.g. "core"), fallback to DB repo fails auth
+    if (res.status === 404 || res.status === 403) return null;
     if (!res.ok) throw `Error fetching dataset config: ${res.status} ${res.statusText}`;
 
     return res.json();

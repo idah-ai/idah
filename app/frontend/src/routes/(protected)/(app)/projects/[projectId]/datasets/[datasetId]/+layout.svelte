@@ -78,6 +78,7 @@
         [DatasetRecord.type]: [
           "name",
           "workflow_name",
+          "external_steps",
           "modality",
           "syncing_stats",
           "delivery_date",

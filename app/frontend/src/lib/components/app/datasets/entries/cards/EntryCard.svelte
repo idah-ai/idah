@@ -110,6 +110,8 @@
   let currentImagePosition = $state(0);
   let animationInterval: ReturnType<typeof setInterval> | null = $state(null);
   let progressIntervalId: ReturnType<typeof setInterval> | null = $state(null);
+  /** Poll timer for external-workflow steps (e.g. QC auto-workflow). */
+  let externalStepPollId: ReturnType<typeof setInterval> | null = $state(null);
   let jobProgress: number = $state(entry.wf_step === "start" ? 0 : 1);
 
   const TOTAL_POSITIONS = 10; // 10 images inside the larger image
@@ -237,6 +239,64 @@
     } else {
       await loadThumbnail();
     }
+
+    // Also kick off external-step polling if the dataset workflow has any.
+    periodicCheckExternalWfStep();
+  }
+
+  // ── External-workflow-step polling (e.g. QC auto-workflow) ──────────
+  //
+  // Some workflows define steps that wait for an external callback (the
+  // workflow Definition returns their names in `external_steps`). While the
+  // entry is in one of those steps, poll it periodically to detect when the
+  // callback completes and the step advances.
+  //
+  // The set of external steps is configured *by the plugin* in the workflow
+  // definition (e.g. QcAnnotationDefinition.external_steps → ["qc"]), flows
+  // through the backend as a computed field on the Dataset record, and is
+  // read here from the dataset context — no hardcoding.
+  const EXTERNAL_STEP_POLL_MS = 3_000; // every 3 seconds
+  const EXTERNAL_STEP_POLL_MAX_ATTEMPTS = 60; // stop after 3 minutes (60 × 3s)
+
+  async function periodicCheckExternalWfStep(): Promise<void> {
+    if (externalStepPollId !== null) return; // already polling
+
+    const externalSteps = dataset.external_steps;
+    if (!externalSteps || externalSteps.length === 0) return;
+    if (!externalSteps.includes(entry.wf_step)) return; // not in an external step
+
+    let attempts = 0;
+
+    externalStepPollId = setInterval(async () => {
+      attempts += 1;
+
+      if (attempts > EXTERNAL_STEP_POLL_MAX_ATTEMPTS) {
+        stopExternalStepPolling();
+        return;
+      }
+
+      try {
+        const entryRes = await getEntry(entryId);
+
+        entry = entryRes.data;
+
+        // If the step has moved out of the external range, stop
+        if (!externalSteps.includes(entry.wf_step)) {
+          stopExternalStepPolling();
+          await loadThumbnail();
+        }
+      } catch (error) {
+        console.error("Error polling external workflow step:", error);
+        stopExternalStepPolling();
+      }
+    }, EXTERNAL_STEP_POLL_MS) as unknown as number;
+  }
+
+  function stopExternalStepPolling(): void {
+    if (externalStepPollId !== null) {
+      clearInterval(externalStepPollId);
+      externalStepPollId = null;
+    }
   }
 
   // Animation functions
@@ -269,6 +329,7 @@
   function cleanup(): void {
     stopAnimation();
     stopPeriodicCheckJobStatus();
+    stopExternalStepPolling();
 
     thumbnailImg.onload = null;
     thumbnailImg.onerror = null;
