@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ExternalLinkIcon } from "@lucide/svelte";
 
+  import * as Breadcrumb from "@/components/ui/breadcrumb";
   import Link from "@/components/ui/text/Link.svelte";
   import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -20,6 +21,7 @@
 
   // Props
   let { record: logRecord, contexts }: DataTableCellBaseProps<LogRecord> = $props();
+  const tooltipId = $props.id();
 
   // Variables
   type Context = {
@@ -84,35 +86,57 @@
     ].filter(Boolean),
   );
   let resourceName = $derived(resourceDetail?.name || resource_id);
-  let trigger = $state<HTMLButtonElement | null>(null);
+  let trigger = $state<HTMLElement | null>(null);
+  let pathWidth = $state(0);
   let tooltipOpen = $state(false);
+  const showTooltip = $derived(tooltipOpen && !!trigger && pathWidth > 0 && trigger.scrollWidth > pathWidth);
 </script>
 
-<div class="flex items-center justify-between gap-2">
-  <TooltipProvider>
-    <Tooltip
-      bind:open={
-        () => tooltipOpen,
-        (open) => {
-          tooltipOpen = open && !!trigger && trigger.scrollWidth > trigger.clientWidth;
+<div class="flex min-w-0 items-center gap-2">
+  <div class="min-w-0 flex-1 [contain:inline-size]" bind:clientWidth={pathWidth}>
+    <TooltipProvider>
+      <Tooltip
+        bind:open={
+          () => showTooltip, (open) => (tooltipOpen = open && !!trigger && trigger.scrollWidth > trigger.clientWidth)
         }
-      }
-    >
-      <TooltipTrigger bind:ref={trigger} class="max-w-96 min-w-0 truncate text-left text-sm">
-        {#if resource_type === "annotations" && action === "updated" && update_count != null}
-          <span class="text-muted-foreground">{update_count} {update_count === 1 ? "update" : "updates"} · </span>
-        {/if}
+      >
+        <TooltipTrigger>
+          {#snippet child({ props: { type: _type, ...props } })}
+            <Breadcrumb.Root
+              {...props}
+              bind:ref={trigger}
+              tabindex={0}
+              aria-label="Resource path"
+              aria-describedby={showTooltip ? tooltipId : undefined}
+              class="truncate text-left text-sm"
+            >
+              {#if resource_type === "annotations" && action === "updated" && update_count != null}
+                <span class="text-muted-foreground">{update_count} {update_count === 1 ? "update" : "updates"} · </span>
+              {/if}
 
-        {#if parents.length}
-          <span class="text-muted-foreground">{parents.join(" › ")} › </span>
-        {/if}
-        {resourceName}
-      </TooltipTrigger>
-      <TooltipContent class="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere whitespace-normal">
-        {[...parents, resourceName].join(" › ")}
-      </TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
+              <Breadcrumb.List class="inline whitespace-nowrap">
+                {#each parents as parent, index (index)}
+                  <Breadcrumb.Item class="inline">{parent}</Breadcrumb.Item>
+                  <Breadcrumb.Separator class="mx-1 inline [&>svg]:inline" />
+                {/each}
+                <Breadcrumb.Item class="inline">
+                  <Breadcrumb.Page>{resourceName}</Breadcrumb.Page>
+                </Breadcrumb.Item>
+              </Breadcrumb.List>
+            </Breadcrumb.Root>
+          {/snippet}
+        </TooltipTrigger>
+
+        <TooltipContent
+          id={tooltipId}
+          role="tooltip"
+          class="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere whitespace-normal"
+        >
+          {[...parents, resourceName].join(" › ")}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  </div>
 
   {#if resourceDetail?.url}
     <Link
