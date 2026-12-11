@@ -16,7 +16,7 @@
 
   import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
   import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
-  import SortSection from "@/components/app/dropdown-menus/SortSection.svelte";
+  import SortSection from "@/components/app/dropdown-menus/_SortSection.svelte";
 
   import NumberField from "@/components/app/forms/fields/input/number-field.svelte";
   import Button from "@/components/ui/button/button.svelte";

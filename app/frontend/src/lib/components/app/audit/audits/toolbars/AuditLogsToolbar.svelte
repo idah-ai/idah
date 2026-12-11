@@ -10,8 +10,8 @@
   import { convertSearchParamsToHash } from "@/utils/uri";
   import PageHeader from "@/components/app/page/page-header.svelte";
 
-  import AuditHierarchyFilter from "@/components/app/audit/audits/AuditHierarchyFilter.svelte";
-  import AuditEventFilter from "@/components/app/audit/audits/AuditEventFilter.svelte";
+  import AuditMultiSelectFilter from "@/components/app/audit/audits/_AuditMultiSelectFilter.svelte";
+  import AuditEventFilter from "@/components/app/audit/audits/_AuditEventFilter.svelte";
   import { annotationIdPattern } from "@/data/model/audit/logs/constants";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import { AnnotationRecord, annotationsBackendDataSource } from "@/data/model/dataset/annotations/record";
@@ -220,7 +220,7 @@
       }}
     ></DateTimeRangePicker>
 
-    <AuditHierarchyFilter
+    <AuditMultiSelectFilter
       label="Project"
       bind:open={() => activeFilter === "project", (open) => setFilterOpen("project", open)}
       onCloseAutoFocus={(event) => restoreFilterFocus("project", event)}
@@ -247,10 +247,10 @@
           <label for="audit-no-project" class="text-sm">No project</label>
         </div>
       {/snippet}
-    </AuditHierarchyFilter>
+    </AuditMultiSelectFilter>
 
     {#key JSON.stringify(datasetScope)}
-      <AuditHierarchyFilter
+      <AuditMultiSelectFilter
         label="Dataset"
         bind:open={() => activeFilter === "dataset", (open) => setFilterOpen("dataset", open)}
         onCloseAutoFocus={(event) => restoreFilterFocus("dataset", event)}
@@ -269,7 +269,7 @@
     {/key}
 
     {#key JSON.stringify(entryScope)}
-      <AuditHierarchyFilter
+      <AuditMultiSelectFilter
         label="Entry"
         bind:open={() => activeFilter === "entry", (open) => setFilterOpen("entry", open)}
         onCloseAutoFocus={(event) => restoreFilterFocus("entry", event)}
@@ -285,7 +285,7 @@
     {/key}
 
     {#key JSON.stringify(annotationScope)}
-      <AuditHierarchyFilter
+      <AuditMultiSelectFilter
         label="Annotation ID"
         bind:open={() => activeFilter === "annotation", (open) => setFilterOpen("annotation", open)}
         onCloseAutoFocus={(event) => restoreFilterFocus("annotation", event)}
@@ -302,7 +302,7 @@
       />
     {/key}
 
-    <AuditHierarchyFilter
+    <AuditMultiSelectFilter
       label="Account"
       bind:open={() => activeFilter === "account", (open) => setFilterOpen("account", open)}
       onCloseAutoFocus={(event) => restoreFilterFocus("account", event)}
@@ -320,7 +320,7 @@
           <AccountAvatar name={choice.data.name} email={choice.data.email} showName showEmail size="sm" />
         {/if}
       {/snippet}
-    </AuditHierarchyFilter>
+    </AuditMultiSelectFilter>
 
     <AuditEventFilter
       bind:open={() => activeFilter === "event", (open) => setFilterOpen("event", open)}
