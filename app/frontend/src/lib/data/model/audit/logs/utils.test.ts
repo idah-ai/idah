@@ -28,6 +28,12 @@ const empty = {
 };
 
 describe("getLogResourceDetails", () => {
+  it("does not generate a page link for annotation events", () => {
+    const details = getLogResourceDetails(log("annotations", "annotation-id"), empty);
+
+    expect(details.annotations.url).toBe("");
+  });
+
   it("names a storage target and links to it", () => {
     const target = new StorageTargetRecord({
       type: StorageTargetRecord.type,
@@ -55,6 +61,22 @@ describe("getLogResourceDetails", () => {
     const details = getLogResourceDetails(log("future_things", "42"), empty);
 
     expect(details.future_things).toEqual({ ids: [], url: "", name: undefined });
+  });
+
+  it("links to the dataset entries when the logged entry is unavailable", () => {
+    const entryLog = new LogRecord({
+      type: LogRecord.type,
+      id: "1",
+      attributes: {
+        action: "updated",
+        resource_type: "entries",
+        resource_id: "entry",
+        project_id: "project",
+        dataset_id: "dataset",
+      },
+    });
+
+    expect(getLogResourceDetails(entryLog, empty).entries.url).toBe("/projects/project/datasets/dataset/entries");
   });
 });
 
