@@ -1,7 +1,7 @@
-import LogActionCell from "@/components/app/audit/audits/datasource-tables/logActionCell.svelte";
-import LogActorAccountCell from "@/components/app/audit/audits/datasource-tables/logActorAccountCell.svelte";
-import LogResourceIdCell from "@/components/app/audit/audits/datasource-tables/logResourceIdCell.svelte";
-import LogTimestampCell from "@/components/app/audit/audits/datasource-tables/logTimestampCell.svelte";
+import LogActionCell from "@/components/app/audit/audits/datasource-tables/LogActionCell.svelte";
+import LogActorAccountCell from "@/components/app/audit/audits/datasource-tables/LogActorAccountCell.svelte";
+import LogResourceIdCell from "@/components/app/audit/audits/datasource-tables/LogResourceIdCell.svelte";
+import LogTimestampCell from "@/components/app/audit/audits/datasource-tables/LogTimestampCell.svelte";
 
 import { LogRecord } from "@/data/model/audit/logs/record";
 

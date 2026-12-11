@@ -10,8 +10,8 @@
   import { convertSearchParamsToHash } from "@/utils/uri";
   import PageHeader from "@/components/app/page/page-header.svelte";
 
-  import AuditHierarchyFilter from "@/components/app/audit/audits/auditHierarchyFilter.svelte";
-  import AuditEventFilter from "@/components/app/audit/audits/auditEventFilter.svelte";
+  import AuditHierarchyFilter from "@/components/app/audit/audits/AuditHierarchyFilter.svelte";
+  import AuditEventFilter from "@/components/app/audit/audits/AuditEventFilter.svelte";
   import { annotationIdPattern } from "@/data/model/audit/logs/constants";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import { AnnotationRecord, annotationsBackendDataSource } from "@/data/model/dataset/annotations/record";

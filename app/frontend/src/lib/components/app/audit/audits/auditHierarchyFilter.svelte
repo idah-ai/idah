@@ -3,8 +3,8 @@
   import type { ComponentProps, Snippet } from "svelte";
 
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
-  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
-  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
+  import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
   import { buttonVariants } from "@/components/ui/button";
   import { CommandItem } from "@/components/ui/command";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

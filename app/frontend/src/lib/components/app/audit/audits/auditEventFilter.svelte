@@ -2,8 +2,8 @@
   import type { ComponentProps } from "svelte";
   import { ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
 
-  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
-  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
+  import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
   import { Button, buttonVariants } from "@/components/ui/button";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
   import { Input } from "@/components/ui/input";

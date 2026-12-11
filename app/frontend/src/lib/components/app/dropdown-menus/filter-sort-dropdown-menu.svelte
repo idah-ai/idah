@@ -14,9 +14,9 @@
   import { addDays, addMonths, endOfMonth, endOfWeek, format, startOfWeek } from "date-fns";
   import type { Snippet } from "svelte";
 
-  import ClearFilterAction from "@/components/app/dropdown-menus/clear-filter-action.svelte";
-  import FilterSection from "@/components/app/dropdown-menus/filter-section.svelte";
-  import SortSection from "@/components/app/dropdown-menus/sort-section.svelte";
+  import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
+  import SortSection from "@/components/app/dropdown-menus/SortSection.svelte";
 
   import NumberField from "@/components/app/forms/fields/input/number-field.svelte";
   import Button from "@/components/ui/button/button.svelte";
