@@ -1442,12 +1442,14 @@ RSpec.describe Entry::Service, database: true do
         aasm do
           state :start, initial: true
           state :qc
+          state :annotate
           state :review
           state :done
           state :error
 
           event :resolve_external, after: :on_submit do
-            transitions from: :qc, to: :review
+            transitions from: :qc, to: :annotate, if: :has_notes?
+            transitions from: :qc, to: :review,   unless: :has_notes?
           end
 
           event :submit, after: :on_submit do
@@ -1455,16 +1457,31 @@ RSpec.describe Entry::Service, database: true do
           end
 
           event :error do
-            transitions from: [:qc, :review], to: :error
+            transitions from: [:qc, :review, :annotate], to: :error
           end
         end
 
+        def has_notes?
+          @submit_opts[:has_notes] == true
+        end
+
         def on_submit
+          account_id = entries.auth_context.metadata[:id]
+          from_state = aasm.from_state
+          to_state = aasm.to_state
+
+          assigned_to_id =
+            case from_state
+            when :qc
+              to_state == :annotate ? @entry.submitted_by_id : @entry.reviewed_by_id
+            end
+
           entries.submit(
             entry.id,
             {
               wf_step: aasm.current_state.to_s,
-              status: aasm.current_state == :done ? "completed" : "in_progress"
+              status: aasm.current_state == :done ? "completed" : "in_progress",
+              assigned_to_id: assigned_to_id
             }
           )
         end
@@ -1476,7 +1493,7 @@ RSpec.describe Entry::Service, database: true do
             def self.label = "Test QC"
             def self.description = "Test"
             def self.steps = []
-            def self.allowed_note_feed = %w[qc review]
+            def self.allowed_note_feed = %w[qc review annotate]
             def self.external_steps = %w[qc]
           end
         end
@@ -1508,6 +1525,10 @@ RSpec.describe Entry::Service, database: true do
         wf_step: "qc",
         status: "in_progress",
         assigned_to_id: 1,
+        submitted_by_id: 42,
+        submitted_by_email: "annotator@example.com",
+        reviewed_by_id: 43,
+        reviewed_by_email: "reviewer@example.com",
         dataset_id: qc_dataset_id
       )
 
@@ -1533,7 +1554,7 @@ RSpec.describe Entry::Service, database: true do
       Workflow::Registry.clear(:test)
     end
 
-    it "updates annotations, creates note_feeds, and advances to review" do
+    it "updates annotations, creates note_feeds, and returns to annotate when notes are present" do
       payload = {
         token: "test-token",
         annotations: [
@@ -1547,7 +1568,7 @@ RSpec.describe Entry::Service, database: true do
         ],
         notes: [
           {
-            body: "QC check passed",
+            body: "QC found issues — please fix",
             annotation_id: nil,
             anchor_type: "entry",
             position: nil
@@ -1557,8 +1578,10 @@ RSpec.describe Entry::Service, database: true do
 
       result = subject.workflow_callback(qc_entry.id, payload)
 
-      expect(result.wf_step).to eq("review")
+      # Notes present → return to annotate for fixes, assigned to original annotator
+      expect(result.wf_step).to eq("annotate")
       expect(result.status).to eq("in_progress")
+      expect(result.assigned_to_id).to eq(42)
 
       # Check annotation was updated
       annotation_repo = Annotation::Repository.new(auth_context)
@@ -1571,7 +1594,30 @@ RSpec.describe Entry::Service, database: true do
       note_feed_repo = NoteFeed::Repository.new(auth_context)
       feeds = note_feed_repo.index({ entry_id: qc_entry.id })
       expect(feeds.count).to eq(1)
-      expect(feeds.first.content_md).to eq("QC check passed")
+      expect(feeds.first.content_md).to eq("QC found issues — please fix")
+    end
+
+    it "advances to review when no notes are present in callback" do
+      payload = {
+        token: "test-token",
+        annotations: [
+          {
+            id: qc_annotation_id,
+            shape_type: "bbox",
+            shape_args: { x: 10, y: 20, width: 50, height: 50 },
+            category: "cat",
+            metadata: { qc_score: 0.95 }
+          }
+        ],
+        notes: []
+      }
+
+      result = subject.workflow_callback(qc_entry.id, payload)
+
+      # No notes → advance to review, assigned to reviewer
+      expect(result.wf_step).to eq("review")
+      expect(result.status).to eq("in_progress")
+      expect(result.assigned_to_id).to eq(43)
     end
 
     it "raises error if callback token does not match" do

@@ -396,7 +396,13 @@ module Entry
         end
 
         # Advance workflow via dedicated callback event
-        entry_workflow = entry.dataset.entry_workflow.new(system_entries_repo, entry)
+        # Pass whether the callback included notes so the workflow can decide
+        # whether to return to annotate (for fixes) or go to review.
+        notes = payload[:notes]
+        has_notes = notes.is_a?(Array) && notes.any?
+        entry_workflow = entry.dataset.entry_workflow.new(
+          system_entries_repo, entry, has_notes: has_notes
+        )
         entry_workflow.resolve_external!
 
         system_datasets_repo.update_progress!(entry.dataset.id)
