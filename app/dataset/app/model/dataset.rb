@@ -38,6 +38,23 @@ module Dataset
       syncing_stats_at > Time.now - SYNCING_STATS_STALE_AFTER
     end
 
+    # Workflow steps that wait for an external callback (e.g., QC auto-workflow).
+    # Defined by the plugin's workflow Definition.external_steps, resolved
+    # dynamically — never stored in the database.
+    field :external_steps, type: Array, readonly: true do
+      begin
+        workflow = entry_workflow
+        next [] unless workflow&.respond_to?(:definition)
+
+        definition = workflow.definition
+        next [] unless definition&.respond_to?(:external_steps)
+
+        Array(definition.external_steps).map(&:to_s)
+      rescue StandardError
+        next []
+      end
+    end
+
     field :created_at, type: Time, readonly: true
     field :updated_at, type: Time, readonly: true
 
