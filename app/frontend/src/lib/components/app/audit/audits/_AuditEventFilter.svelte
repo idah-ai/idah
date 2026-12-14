@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { ChevronsUpDownIcon, ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
+  import { ArrowUpDownIcon, ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
 
   import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
   import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
@@ -50,17 +50,17 @@
     })}
   >
     Event
-    <ChevronsUpDownIcon />
+    <ArrowUpDownIcon />
   </PopoverTrigger>
 
   <PopoverContent
     {onCloseAutoFocus}
     {onInteractOutside}
     align="start"
-    class="max-h-[var(--bits-popover-content-available-height)] w-85 max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
+    class="flex max-h-[var(--bits-popover-content-available-height)] w-85 max-w-[calc(100vw-2rem)] flex-col p-0 [&>div]:flex [&>div]:min-h-0 [&>div]:flex-col"
   >
     <FilterSection>
-      <div class="px-2 pb-2">
+      <div class="shrink-0 px-2 pb-2">
         <Input
           bind:value={search}
           placeholder="Search actions or types"
@@ -68,7 +68,7 @@
         />
       </div>
 
-      <div class="max-h-72 overflow-y-auto">
+      <div class="max-h-72 min-h-0 overflow-y-auto">
         {#each logEventGroups.filter((group) => group.label
               .toLowerCase()
               .includes(query) || group.choices.some(({ label }) => label
@@ -103,8 +103,10 @@
                 disabled={unavailable && count === 0}
                 onCheckedChange={(checked) => setChoices(actions, checked && !unavailable)}
               />
-              <span class="text-sm font-medium">{group.label}</span>
-              <span class="text-muted-foreground ml-auto text-xs">{count ? `${count} of ` : ""}{actions.length}</span>
+              <span class="min-w-0 text-sm font-medium wrap-break-word">{group.label}</span>
+              <span class="text-muted-foreground ml-auto shrink-0 text-xs"
+                >{count ? `${count} of ` : ""}{actions.length}</span
+              >
             </div>
 
             {#if open}
@@ -119,7 +121,9 @@
                     disabled={unavailable && !checked}
                     onCheckedChange={(next) => setChoices([choice.value], next)}
                   />
-                  <label for={`audit-event-${group.type}-${choice.value}`} class="text-sm">{choice.label}</label>
+                  <label for={`audit-event-${group.type}-${choice.value}`} class="min-w-0 text-sm wrap-break-word"
+                    >{choice.label}</label
+                  >
                 </div>
               {/each}
             {/if}
@@ -129,7 +133,7 @@
         {/each}
       </div>
 
-      <div class="flex items-center justify-between gap-2">
+      <div class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
       </div>
     </FilterSection>

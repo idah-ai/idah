@@ -1,6 +1,6 @@
 <script lang="ts">
   import { parseDate } from "@internationalized/date";
-  import { ChevronDownIcon } from "@lucide/svelte";
+  import { ChevronDownIcon, type Icon as IconType } from "@lucide/svelte";
   import type { ComponentProps, Snippet } from "svelte";
   import type { DateRange } from "bits-ui";
   import {
@@ -35,6 +35,7 @@
     onClear,
     trigger,
     afterFilter,
+    triggerIcon: TriggerIcon = ChevronDownIcon,
   }: {
     open?: boolean;
     onCloseAutoFocus?: ComponentProps<typeof PopoverContent>["onCloseAutoFocus"];
@@ -45,6 +46,7 @@
     onClear: () => void | Promise<void>;
     trigger?: ComponentProps<typeof PopoverTrigger>["child"];
     afterFilter?: Snippet<[() => void]>;
+    triggerIcon?: typeof IconType;
   } = $props();
 
   // Variables
@@ -158,7 +160,7 @@
       })}
     >
       <span>Time range</span>
-      <ChevronDownIcon />
+      <TriggerIcon />
     </PopoverTrigger>
   {/if}
 

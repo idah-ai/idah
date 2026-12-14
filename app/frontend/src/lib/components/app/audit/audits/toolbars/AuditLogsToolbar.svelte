@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { onDestroy } from "svelte";
+  import { ArrowUpDownIcon } from "@lucide/svelte";
 
   import AccountAvatar from "@/components/app/iam/accounts/avatars/account-avatar.svelte";
   import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@
       end={controller.end}
       onApply={controller.applyTime}
       onClear={controller.clearTime}
+      triggerIcon={ArrowUpDownIcon}
     ></DateTimeRangePicker>
 
     <AuditMultiSelectFilter
@@ -65,10 +67,10 @@
       onClear={() => controller.changeHierarchy("project_id", [], false)}
     >
       {#snippet extra()}
-        <div class="flex items-center gap-2 px-2 py-1.5">
+        <div class="flex items-center gap-2 px-3 py-1.5">
           <Checkbox
             id="audit-no-project"
-            class="mr-2 rounded-sm shadow-none"
+            class="rounded-sm shadow-none"
             checked={controller.noProject}
             disabled={controller.hierarchyBusy}
             onCheckedChange={controller.setNoProject}

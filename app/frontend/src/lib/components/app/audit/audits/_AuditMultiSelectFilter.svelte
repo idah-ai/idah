@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends Record">
-  import { CheckIcon, ChevronsUpDownIcon } from "@lucide/svelte";
+  import { CheckIcon, ArrowUpDownIcon } from "@lucide/svelte";
   import type { ComponentProps, Snippet } from "svelte";
 
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
@@ -90,7 +90,7 @@
   <Popover bind:open>
     <PopoverTrigger data-audit-filter-trigger class={triggerClass}>
       <span>{label}</span>
-      <ChevronsUpDownIcon />
+      <ArrowUpDownIcon />
     </PopoverTrigger>
 
     <PopoverContent
@@ -158,13 +158,13 @@
         {#if selectedCount > 0}
           {@render summary(selectedChoices)}
         {/if}
-        <ChevronsUpDownIcon class="shrink-0" />
+        <ArrowUpDownIcon class="shrink-0" />
       </span>
     {:else}
       <span class={buttonVariants({ variant: "outline", class: "w-full justify-between font-normal" })}>
         <span class="sr-only">{label} options</span>
         {@render summary(selectedChoices)}
-        <ChevronsUpDownIcon class="text-muted-foreground shrink-0" />
+        <ArrowUpDownIcon class="text-muted-foreground shrink-0" />
       </span>
     {/if}
   {/snippet}
