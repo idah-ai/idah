@@ -130,11 +130,16 @@
 
       const mergedFilters = { ...listOptions?.filters, ...tablePreferences.filters, ...urlSearchParamsFilters };
 
+      const defaultSort = listOptions?.sort ?? [];
+      // Drop the inherited fallback when ID is neither configured nor user-sortable.
+      const savedSort =
+        defaultSort.length && !defaultSort.includes("id") && !defaultSort.includes("-id") && !columns.id?.sortable
+          ? tablePreferences.sort.filter((key) => key !== "-id")
+          : tablePreferences.sort;
+
       /** Keep configured sort priority while allowing a selected direction to override the default. */
       const mergedSort = [
-        ...new Map(
-          [...(listOptions?.sort ?? []), ...tablePreferences.sort].map((key) => [key.replace(/^-/, ""), key]),
-        ).values(),
+        ...new Map([...defaultSort, ...savedSort].map((key) => [key.replace(/^-/, ""), key])).values(),
       ];
 
       /** Merged pagination from tablePreferences and listOptions */

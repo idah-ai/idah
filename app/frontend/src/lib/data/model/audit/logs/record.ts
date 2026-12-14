@@ -2,7 +2,6 @@ import { createBackendDataSource } from "@/data/BackendDataSource";
 import { field, Record, RecordFactory, type } from "@/data/model/Record";
 import { Transformers } from "@/data/model/transformers";
 
-import type { ListOptions } from "@/data/DataSource";
 import type { LogAction } from "@/data/model/audit/logs/constants";
 
 @type("audit:logs")
@@ -35,15 +34,4 @@ const logBasePath: string = `/api/v1/audit/logs`;
 
 export const retiredAuditFilters = ["resource_type__in", "resource_id__match"] as const;
 
-const logsSource = createBackendDataSource(LogRecord, logBasePath);
-
-export const logsBackendDataSource = {
-  ...logsSource,
-  list(options: ListOptions = {}) {
-    // The repository uses the last sort term, so a saved table fallback can mask Timestamp.
-    const timestampSort = options.sort?.find((key) => key === "event_timestamp" || key === "-event_timestamp");
-    const filters = { ...options.filters };
-    for (const key of retiredAuditFilters) delete filters[key];
-    return logsSource.list({ ...options, filters, sort: timestampSort ? [timestampSort] : options.sort });
-  },
-};
+export const logsBackendDataSource = createBackendDataSource(LogRecord, logBasePath);

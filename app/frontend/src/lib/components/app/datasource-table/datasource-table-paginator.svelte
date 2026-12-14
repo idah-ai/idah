@@ -84,7 +84,7 @@
     <Text size="sm">Rows per page</Text>
     {#if visibleRowCount !== undefined}
       <Text size="sm" class="text-muted-foreground">
-        · {visibleRowCount ? `${firstRow}–${firstRow + visibleRowCount - 1}` : "0"} of {count.toLocaleString()}{hasMore
+        · {visibleRowCount ? `${firstRow} – ${firstRow + visibleRowCount - 1}` : "0"} of {count.toLocaleString()}{hasMore
           ? "+"
           : ""}
       </Text>
