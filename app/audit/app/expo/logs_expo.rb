@@ -19,6 +19,7 @@ class LogsExpo < BaseExpo
                       :actor_account_id__eq,
                       :actor_account_id__in,
                       :annotation_id__eq,
+                      :event__in,
                       :event_timestamp__gte,
                       :event_timestamp__lte,
                       :project_id__null,

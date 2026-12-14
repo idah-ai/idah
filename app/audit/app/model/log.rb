@@ -52,6 +52,17 @@ module Log
       end
     end
 
+    # Filter by event (resource_type + action combination).
+    # Value is an array of "resource_type:action" strings.
+    # Returns logs matching any of the given (resource_type, action) pairs.
+    custom_filter :event__in do |collection, value|
+      conditions = value.map do |pair|
+        resource_type, action = pair.split(":", 2)
+        Sequel.&({ resource_type: resource_type, action: action })
+      end
+      collection.where(Sequel.|(*conditions))
+    end
+
     # Upsert for annotation update aggregation.
     # Finds an existing row for the same actor + annotation + 5-minute window
     # and increments update_count. If none exists, inserts a new row.

@@ -230,6 +230,30 @@ RSpec.describe Log::Service, database: true do
       expect(rows.size).to eq(2)
       rows.each { |r| expect(r.project_id).not_to be_nil }
     end
+
+    it "filters by event__in with a single pair" do
+      rows = subject.index({ event__in: ["datasets:created"] })
+      expect(rows.size).to eq(2)
+      rows.each do |r|
+        expect(r.resource_type).to eq("datasets")
+        expect(r.action).to eq("created")
+      end
+    end
+
+    it "filters by event__in with multiple pairs" do
+      rows = subject.index({ event__in: ["datasets:created", "accounts:logged_in"] })
+      expect(rows.size).to eq(3)
+    end
+
+    it "returns empty result when no events match" do
+      rows = subject.index({ event__in: ["projects:deleted"] })
+      expect(rows).to be_empty
+    end
+
+    it "combines event__in with other filters" do
+      rows = subject.index({ event__in: ["datasets:created"], project_id__null: false })
+      expect(rows.size).to eq(2)
+    end
   end
 
   describe "#create_or_increment_annotation_update" do
