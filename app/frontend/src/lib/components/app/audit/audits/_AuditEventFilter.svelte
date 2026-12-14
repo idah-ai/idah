@@ -68,7 +68,7 @@
         />
       </div>
 
-      <div class="max-h-72 min-h-0 overflow-y-auto">
+      <div class="me-2 max-h-72 min-h-0 overflow-y-auto">
         {#each logEventGroups.filter((group) => group.label
               .toLowerCase()
               .includes(query) || group.choices.some(({ label }) => label
@@ -82,7 +82,7 @@
           {@const count = actions.filter((value) => selected.includes(value)).length}
           {@const unavailable = group.scope < depth}
           <div class={unavailable ? "opacity-50" : ""}>
-            <div class={["flex items-center gap-2 rounded-sm py-1.5", count > 0 && "bg-primary/10"]}>
+            <div class={["flex items-center gap-2 rounded-sm py-1.5 ps-1 pe-2", count > 0 && "bg-primary/10"]}>
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -92,7 +92,7 @@
                 onclick={() =>
                   (expanded = open ? expanded.filter((type) => type !== group.type) : [...expanded, group.type])}
               >
-                {#if open}<ChevronDownIcon />{:else}<ChevronRightIcon />{/if}
+                {#if open}<ChevronDownIcon class="size-4" />{:else}<ChevronRightIcon class="size-4" />{/if}
               </Button>
 
               <Checkbox
@@ -133,7 +133,7 @@
         {/each}
       </div>
 
-      <div class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center">
+      <div class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center [&>button]:gap-3 [&>button:has(>svg)]:px-2">
         <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
       </div>
     </FilterSection>
