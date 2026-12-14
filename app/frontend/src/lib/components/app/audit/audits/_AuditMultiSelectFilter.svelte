@@ -70,11 +70,11 @@
   {@const first = choices.find((choice) => String(choice.value) === values[0])}
   {@const text = first?.label ?? values[0] ?? extraSelection ?? "All"}
   <span class="inline-flex max-w-36 min-w-0 items-center gap-1">
-    <Badge class="min-w-0 shrink" variant="gray">
+    <Badge class="min-w-0 shrink" variant="outline">
       <span class="min-w-0 truncate" title={String(text)}>{text}</span>
     </Badge>
     {#if selectedCount > 1}
-      <Badge variant="gray">+ {selectedCount - 1} more...</Badge>
+      <Badge variant="outline">+ {selectedCount - 1} more...</Badge>
     {/if}
   </span>
 {/snippet}
