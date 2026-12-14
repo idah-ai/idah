@@ -6,7 +6,6 @@
   import { Button } from "@/components/ui/button";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
   import DateTimeRangePicker from "@/components/app/forms/fields/picker/DateTimeRangePicker.svelte";
-  import PageHeader from "@/components/app/page/page-header.svelte";
 
   import AuditMultiSelectFilter from "@/components/app/audit/audits/_AuditMultiSelectFilter.svelte";
   import AuditEventFilter from "@/components/app/audit/audits/_AuditEventFilter.svelte";
@@ -40,8 +39,6 @@
 </script>
 
 <div class="audit-log-controls flex min-w-0 flex-col gap-2">
-  <PageHeader title="Audit Logs"></PageHeader>
-
   <div role="toolbar" aria-label="Audit log filters" class="flex flex-wrap items-center gap-2">
     <DateTimeRangePicker
       bind:open={() => controller.activeFilter === "time", (open) => controller.setFilterOpen("time", open)}

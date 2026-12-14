@@ -1,5 +1,6 @@
 <script lang="ts">
   import DatasourceTable from "@/components/app/datasource-table/datasource-table.svelte";
+  import PageHeader from "@/components/app/page/page-header.svelte";
   import PageProvider from "@/components/app/page/page-provider.svelte";
   import { logColumns } from "@/components/app/audit/audits/datasource-tables/log-columns";
   import { pageBreadcrumbsStore } from "@/components/app/page/breadcrumbs/stores";
@@ -283,44 +284,44 @@
 </script>
 
 <PageProvider name="audit-logs" roles={["admin"]} action="read" resource="audit:logs">
-  <div class="min-w-0 [&_#datasource-table-content>table>thead>tr>th:last-child]:w-full">
-    {#key $refetches.logs.list}
-      <DatasourceTable
-        id={logDatasourceTableId}
-        name="log"
-        refetchKey="logs"
-        showResultRange
-        columns={logColumns}
-        dataSource={logsBackendDataSource}
-        listOptions={{
-          fields: {
-            [LogRecord.type]: [
-              "id",
-              "actor_account_id",
-              "actor_account_email",
-              "action",
-              "resource_type",
-              "resource_id",
-              "organization_id",
-              "project_id",
-              "dataset_id",
-              "entry_id",
-              "event_timestamp",
-              "update_count",
-            ],
-          },
-          filters: {
-            actor_account_role_name__nin: ["system"],
-          },
-          sort: ["-event_timestamp"],
-          noCache: true,
-        }}
-        {onLoadSetContexts}
-      >
-        {#snippet actions({ tablePreferences, onFilter })}
-          <AuditLogsToolbar {tablePreferences} {onFilter} />
-        {/snippet}
-      </DatasourceTable>
-    {/key}
-  </div>
+  <PageHeader title="Audit Logs" />
+
+  {#key $refetches.logs.list}
+    <DatasourceTable
+      id={logDatasourceTableId}
+      name="log"
+      refetchKey="logs"
+      showResultRange
+      columns={logColumns}
+      dataSource={logsBackendDataSource}
+      listOptions={{
+        fields: {
+          [LogRecord.type]: [
+            "id",
+            "actor_account_id",
+            "actor_account_email",
+            "action",
+            "resource_type",
+            "resource_id",
+            "organization_id",
+            "project_id",
+            "dataset_id",
+            "entry_id",
+            "event_timestamp",
+            "update_count",
+          ],
+        },
+        filters: {
+          actor_account_role_name__nin: ["system"],
+        },
+        sort: ["-event_timestamp"],
+        noCache: true,
+      }}
+      {onLoadSetContexts}
+    >
+      {#snippet actions({ tablePreferences, onFilter })}
+        <AuditLogsToolbar {tablePreferences} {onFilter} />
+      {/snippet}
+    </DatasourceTable>
+  {/key}
 </PageProvider>
