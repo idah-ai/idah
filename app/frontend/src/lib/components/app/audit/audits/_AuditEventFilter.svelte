@@ -17,7 +17,6 @@
     onCloseAutoFocus,
     onInteractOutside,
     selected,
-    active,
     depth,
     onChange,
   }: {
@@ -25,7 +24,6 @@
     onCloseAutoFocus?: ComponentProps<typeof PopoverContent>["onCloseAutoFocus"];
     onInteractOutside?: ComponentProps<typeof PopoverContent>["onInteractOutside"];
     selected: string[];
-    active: boolean;
     depth: number;
     onChange: (events: string[]) => void | Promise<void>;
   } = $props();
@@ -47,8 +45,8 @@
   <PopoverTrigger
     data-audit-filter-trigger
     class={buttonVariants({
-      variant: active ? "default" : "outline",
-      class: active ? "font-normal" : "text-muted-foreground font-normal",
+      variant: selected.length ? "default" : "outline",
+      class: selected.length ? "font-normal" : "text-muted-foreground font-normal",
     })}
   >
     Event
@@ -136,7 +134,7 @@
       {/if}
 
       <div class="flex items-center justify-between gap-2">
-        <ClearFilterAction disabled={!active} onclick={() => onChange([])} />
+        <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
         {#if selected.length}<span class="text-muted-foreground shrink-0 px-2 text-xs">{selected.length} selected</span
           >{/if}
       </div>

@@ -32,6 +32,4 @@ RecordFactory.registerTypes(LogRecord);
 
 const logBasePath: string = `/api/v1/audit/logs`;
 
-export const retiredAuditFilters = ["resource_type__in", "resource_id__match"] as const;
-
 export const logsBackendDataSource = createBackendDataSource(LogRecord, logBasePath);

@@ -161,7 +161,6 @@
       onCloseAutoFocus={(event) => controller.restoreFilterFocus("event", event)}
       onInteractOutside={controller.handleFilterOutside}
       selected={controller.selectedEvents}
-      active={controller.hasEventFilter}
       depth={controller.depth}
       onChange={controller.setEvents}
     />
