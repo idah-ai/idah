@@ -1,8 +1,9 @@
 <script lang="ts" generics="T extends Record">
-  import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon } from "@lucide/svelte";
+  import { CheckIcon, ChevronsUpDownIcon } from "@lucide/svelte";
   import type { ComponentProps, Snippet } from "svelte";
 
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
+  import Badge from "@/components/ui/badge/badge.svelte";
   import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
   import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
   import { buttonVariants } from "@/components/ui/button";
@@ -69,9 +70,11 @@
   {@const first = choices.find((choice) => String(choice.value) === values[0])}
   {@const text = first?.label ?? values[0] ?? extraSelection ?? "All"}
   <span class="inline-flex max-w-36 min-w-0 items-center gap-1">
-    <span class="min-w-0 truncate" title={String(text)}>{text}</span>
+    <Badge class="min-w-0 shrink" variant="gray">
+      <span class="min-w-0 truncate" title={String(text)}>{text}</span>
+    </Badge>
     {#if selectedCount > 1}
-      <span class="shrink-0 whitespace-nowrap">+ {selectedCount - 1} more...</span>
+      <Badge variant="gray">+ {selectedCount - 1} more...</Badge>
     {/if}
   </span>
 {/snippet}
@@ -87,7 +90,7 @@
   <Popover bind:open>
     <PopoverTrigger data-audit-filter-trigger class={triggerClass}>
       <span>{label}</span>
-      <ChevronDownIcon />
+      <ChevronsUpDownIcon />
     </PopoverTrigger>
 
     <PopoverContent
@@ -155,7 +158,7 @@
         {#if selectedCount > 0}
           {@render summary(selectedChoices)}
         {/if}
-        <ChevronDownIcon class="shrink-0" />
+        <ChevronsUpDownIcon class="shrink-0" />
       </span>
     {:else}
       <span class={buttonVariants({ variant: "outline", class: "w-full justify-between font-normal" })}>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
+  import { ChevronsUpDownIcon, ChevronDownIcon, ChevronRightIcon } from "@lucide/svelte";
 
   import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
   import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
@@ -50,7 +50,7 @@
     })}
   >
     Event
-    <ChevronDownIcon />
+    <ChevronsUpDownIcon />
   </PopoverTrigger>
 
   <PopoverContent
@@ -82,7 +82,7 @@
           {@const count = actions.filter((value) => selected.includes(value)).length}
           {@const unavailable = group.scope < depth}
           <div class={unavailable ? "opacity-50" : ""}>
-            <div class={["flex items-center gap-2 rounded-sm px-2 py-1.5", count > 0 && "bg-primary/10"]}>
+            <div class={["flex items-center gap-2 rounded-sm py-1.5", count > 0 && "bg-primary/10"]}>
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -129,14 +129,8 @@
         {/each}
       </div>
 
-      {#if depth}
-        <p class="text-muted-foreground px-2 py-1 text-xs">Greyed events are outside the selected hierarchy.</p>
-      {/if}
-
       <div class="flex items-center justify-between gap-2">
         <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
-        {#if selected.length}<span class="text-muted-foreground shrink-0 px-2 text-xs">{selected.length} selected</span
-          >{/if}
       </div>
     </FilterSection>
   </PopoverContent>
