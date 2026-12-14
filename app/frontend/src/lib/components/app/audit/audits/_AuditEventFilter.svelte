@@ -133,7 +133,7 @@
         {/each}
       </div>
 
-      <div class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <div class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center">
         <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
       </div>
     </FilterSection>

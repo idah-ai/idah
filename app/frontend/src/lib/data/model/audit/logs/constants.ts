@@ -72,31 +72,29 @@ const lifecycle = ["created", "updated", "deleted"] as const;
 export const logEventGroups = [
   {
     type: "accounts",
-    resource: "account",
     scope: 0,
     actions: ["logged_in", "failed_log_in_attempt", ...lifecycle],
   },
-  { type: "account_sessions", resource: "account_session", scope: 0, actions: ["logged_out"] },
-  { type: "annotations", resource: "annotation", scope: 4, actions: [...lifecycle, "restored"] },
-  { type: "datasets", resource: "dataset", scope: 2, actions: lifecycle },
+  { type: "account_sessions", scope: 0, actions: ["logged_out"] },
+  { type: "annotations", scope: 4, actions: [...lifecycle, "restored"] },
+  { type: "datasets", scope: 2, actions: lifecycle },
   {
     type: "entries",
-    resource: "entry",
     scope: 3,
     actions: [...lifecycle, "assigned", "unassigned", "reopened", "annotate", "review"],
   },
-  { type: "projects", resource: "project", scope: 1, actions: lifecycle },
-  { type: "project_members", resource: "project_member", scope: 1, actions: lifecycle },
-  { type: "medias", resource: "media", scope: 0, actions: lifecycle },
-  { type: "exports", resource: "export", scope: 1, actions: ["exported"] },
-  { type: "organizations", resource: "organization", scope: 0, actions: lifecycle },
-  { type: "storage_targets", resource: "storage_target", scope: 0, actions: lifecycle },
-].map(({ type, resource, scope, actions }) => ({
+  { type: "projects", scope: 1, actions: lifecycle },
+  { type: "project_members", scope: 1, actions: lifecycle },
+  { type: "medias", scope: 0, actions: lifecycle },
+  { type: "exports", scope: 1, actions: ["exported"] },
+  { type: "organizations", scope: 0, actions: lifecycle },
+  { type: "storage_targets", scope: 0, actions: lifecycle },
+].map(({ type, scope, actions }) => ({
   type,
   scope,
   label: logResourceTypes.find(({ value }) => value === type)?.label ?? "Annotations",
   choices: actions.map((action) => ({
-    value: `${resource}:${action}`,
+    value: `${type}:${action}`,
     label: logActions.find(({ value }) => value === action)?.label ?? action,
   })),
 }));
