@@ -2,8 +2,9 @@
   import { ClockIcon } from "@lucide/svelte";
   import { RadioGroup } from "bits-ui";
 
-  import { Button, buttonVariants } from "@/components/ui/button";
-  import { Input } from "@/components/ui/input";
+  import { buttonVariants } from "@/components/ui/button";
+  import { Field } from "@/components/ui/field";
+  import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
   // Props
@@ -55,37 +56,39 @@
   }
 </script>
 
-<div class="relative w-28 shrink-0">
-  <Input
-    type="text"
-    bind:value
-    aria-label={label}
-    placeholder="HH:mm:ss"
-    maxlength={8}
-    autocomplete="off"
-    spellcheck={false}
-    class="pr-9 pl-2 tabular-nums"
-    onkeydown={(event) => {
-      if (event.key === "Enter") event.preventDefault();
-    }}
-  />
-
+<Field class="w-28 shrink-0">
   <Popover bind:open>
-    <PopoverTrigger>
-      {#snippet child({ props })}
-        <Button
-          {...props}
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          class="absolute top-1 right-1"
-          aria-label={`Choose ${label.toLowerCase()}`}
-          data-time-picker-trigger
-        >
-          <ClockIcon />
-        </Button>
-      {/snippet}
-    </PopoverTrigger>
+    <InputGroup>
+      <InputGroupInput
+        type="text"
+        bind:value
+        aria-label={label}
+        placeholder="HH:mm:ss"
+        maxlength={8}
+        autocomplete="off"
+        spellcheck={false}
+        class="pl-2 tabular-nums"
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      />
+      <InputGroupAddon align="inline-end">
+        <PopoverTrigger>
+          {#snippet child({ props })}
+            <InputGroupButton
+              {...props}
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Choose ${label.toLowerCase()}`}
+              data-time-picker-trigger
+            >
+              <ClockIcon />
+            </InputGroupButton>
+          {/snippet}
+        </PopoverTrigger>
+      </InputGroupAddon>
+    </InputGroup>
 
     <PopoverContent
       bind:ref={panel}
@@ -123,4 +126,4 @@
       {/each}
     </PopoverContent>
   </Popover>
-</div>
+</Field>
