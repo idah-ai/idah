@@ -160,7 +160,8 @@
       bind:open={() => controller.activeFilter === "event", (open) => controller.setFilterOpen("event", open)}
       onCloseAutoFocus={(event) => controller.restoreFilterFocus("event", event)}
       onInteractOutside={controller.handleFilterOutside}
-      selected={controller.eventActions}
+      selected={controller.selectedEvents}
+      active={controller.hasEventFilter}
       depth={controller.depth}
       onChange={controller.setEvents}
     />

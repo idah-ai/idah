@@ -17,6 +17,7 @@
     onCloseAutoFocus,
     onInteractOutside,
     selected,
+    active,
     depth,
     onChange,
   }: {
@@ -24,8 +25,9 @@
     onCloseAutoFocus?: ComponentProps<typeof PopoverContent>["onCloseAutoFocus"];
     onInteractOutside?: ComponentProps<typeof PopoverContent>["onInteractOutside"];
     selected: string[];
+    active: boolean;
     depth: number;
-    onChange: (actions: string[]) => void | Promise<void>;
+    onChange: (events: string[]) => void | Promise<void>;
   } = $props();
 
   // Variables
@@ -34,9 +36,9 @@
   const query = $derived(search.trim().toLowerCase());
 
   // Functions
-  function setChoices(actions: string[], checked: boolean): void | Promise<void> {
+  function setChoices(values: string[], checked: boolean): void | Promise<void> {
     return onChange(
-      checked ? [...new Set([...selected, ...actions])] : selected.filter((action) => !actions.includes(action)),
+      checked ? [...new Set([...selected, ...values])] : selected.filter((value) => !values.includes(value)),
     );
   }
 </script>
@@ -45,8 +47,8 @@
   <PopoverTrigger
     data-audit-filter-trigger
     class={buttonVariants({
-      variant: selected.length ? "default" : "outline",
-      class: selected.length ? "font-normal" : "text-muted-foreground font-normal",
+      variant: active ? "default" : "outline",
+      class: active ? "font-normal" : "text-muted-foreground font-normal",
     })}
   >
     Event
@@ -79,7 +81,7 @@
             : group.choices.filter(({ label }) => label.toLowerCase().includes(query))}
           {@const open = expanded.includes(group.type) || !!query}
           {@const actions = group.choices.map(({ value }) => value)}
-          {@const count = actions.filter((action) => selected.includes(action)).length}
+          {@const count = actions.filter((value) => selected.includes(value)).length}
           {@const unavailable = group.scope < depth}
           <div class={unavailable ? "opacity-50" : ""}>
             <div class={["flex items-center gap-2 rounded-sm px-2 py-1.5", count > 0 && "bg-primary/10"]}>
@@ -134,7 +136,7 @@
       {/if}
 
       <div class="flex items-center justify-between gap-2">
-        <ClearFilterAction disabled={!selected.length} onclick={() => onChange([])} />
+        <ClearFilterAction disabled={!active} onclick={() => onChange([])} />
         {#if selected.length}<span class="text-muted-foreground shrink-0 px-2 text-xs">{selected.length} selected</span
           >{/if}
       </div>

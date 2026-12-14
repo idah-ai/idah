@@ -49,7 +49,12 @@ export class AuditLogsToolbarController {
   datasetIds = $derived(filterIds(this.filters.dataset_id));
   entryIds = $derived(filterIds(this.filters.entry_id));
   annotationIds = $derived(filterIds(this.filters.annotation_id__eq));
-  eventActions = $derived([...new SvelteSet(filterIds(this.filters.action__in))]);
+  selectedEvents = $derived([...new SvelteSet(filterIds(this.filters.event__in))]);
+  hasEventFilter = $derived(
+    this.selectedEvents.length > 0 ||
+      this.filters.action__in !== undefined ||
+      this.filters.resource_type__in !== undefined,
+  );
   datasetScope = $derived(hierarchyFilters(this.projectIds));
   entryScope = $derived(hierarchyFilters(this.projectIds, this.datasetIds));
   annotationScope = $derived(hierarchyFilters(this.projectIds, this.datasetIds, this.entryIds));
@@ -205,7 +210,14 @@ export class AuditLogsToolbarController {
       filters: { actor_account_id__in: ids.length ? ids.map(Number) : undefined, actor_account_id__eq: undefined },
     });
 
-  setEvents = (actions: string[]) => this.onFilter({ filters: { action__in: actions.length ? actions : undefined } });
+  setEvents = (events: string[]) =>
+    this.onFilter({
+      filters: {
+        event__in: events.length ? events : undefined,
+        action__in: undefined,
+        resource_type__in: undefined,
+      },
+    });
 
   clearAll = async () => {
     this.hierarchyError = "";
