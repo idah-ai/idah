@@ -123,9 +123,14 @@ module Dataset
       datasets.transaction do
         now = Time.now
 
+        # Build attributes from the source dataset, excluding computed/virtual
+        # fields that have no corresponding database column.
+        source_attrs = duping_dataset.fields.reject { |k, _|
+          %i[syncing_stats external_steps].include?(k.to_sym)
+        }
+
         dataset_id = datasets.create(
-          {
-            **duping_dataset.fields,
+          source_attrs.merge(
             delivery_date: nil,
             id: UUIDv7.generate,
             name: dataset_name || "#{duping_dataset.name} - duplicated",
@@ -137,7 +142,7 @@ module Dataset
             entries_in_progress_count: 0,
             created_at: now,
             updated_at: now,
-          }
+          )
         )
 
         dataset = datasets.find(dataset_id)
