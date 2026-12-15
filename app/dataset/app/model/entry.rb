@@ -30,6 +30,9 @@ module Entry
     field :reopened_by_id, type: [Integer, NilClass]
     field :reopened_by_email, type: [String, NilClass]
 
+    field :time_tracking, type: [Hash, NilClass], readonly: true
+
+    field :completed_at, type: [Time, NilClass], readonly: true
     field :created_at, type: Time, readonly: true
     field :updated_at, type: Time, readonly: true
 
@@ -65,6 +68,7 @@ module Entry
 
     has_many :annotations, repository: "Annotation::Repository", foreign_key: :entry_id
     has_many :entry_stats, repository: "EntryStat::Repository", foreign_key: :entry_id
+    has_many :entry_work_times, repository: "EntryWorkTime::Repository", foreign_key: :entry_id
   end
 
   class Repository < Verse::Sequel::Repository
@@ -72,6 +76,102 @@ module Entry
 
     self.table = "entries"
     self.resource = Resource::Dataset::Entries
+
+    encoder :time_tracking, Verse::Sequel::JsonEncoder
+
+    query
+    def summary(project_id:, dataset_ids: nil)
+      with_db_mode :r do
+        collection = scoped(:read).where(project_id: project_id)
+        collection = collection.where(dataset_id: dataset_ids) if dataset_ids
+        workflow = { status: %w[pending in_progress] }
+        counts = {
+          total: nil,
+          completed: { status: "completed" },
+          errored: { status: "errored" },
+          processing: { status: "processing" },
+          pending_annotation: { status: "pending", wf_step: "annotate" },
+          pending_review: { status: "pending", wf_step: "review" },
+          open: workflow,
+          review: workflow.merge(wf_step: "review"),
+          annotation: workflow.merge(wf_step: "annotate"),
+          reviewing: Sequel.&(workflow.merge(wf_step: "review"), Sequel.~(assigned_to_id: nil)),
+          annotating: Sequel.&(workflow.merge(wf_step: "annotate"), Sequel.~(assigned_to_id: nil))
+        }
+        collection.select(
+          *counts.map do |name, condition|
+            count = Sequel.function(:count, Sequel.lit("*"))
+            (condition ? count.filter(condition) : count).as(name)
+          end
+        ).first
+      end
+    end
+
+    query
+    def completion_history(project_id:, timezone:, from: nil, to: nil, dataset_ids: nil)
+      with_db_mode :r do
+        # Currently completed Entries with known completion timestamps in the authorized scope.
+        collection = scoped(:read).where(project_id: project_id, status: "completed").exclude(completed_at: nil)
+        collection = collection.where(dataset_id: dataset_ids) if dataset_ids
+
+        if from.nil? && to.nil?
+          # Find the latest authorized completion's local date, or today's local date when unknown.
+          latest_day = Sequel.lit(
+            "COALESCE(((MAX(completed_at) AT TIME ZONE 'UTC') AT TIME ZONE ?)::date, " \
+            "(CURRENT_TIMESTAMP AT TIME ZONE ?)::date)",
+            timezone,
+            timezone
+          )
+          end_date = collection.select(latest_day.as(:day)).first[:day]
+          from = (end_date - 6).iso8601
+          to = end_date.iso8601
+        end
+
+        # Convert inclusive local dates to half-open UTC bounds for the raw completed_at index.
+        # completed_at stores UTC wall-clock values as timestamp without time zone.
+        lower = Sequel.lit("(?::date::timestamp AT TIME ZONE ?) AT TIME ZONE 'UTC'", from, timezone)
+        upper = Sequel.lit("((?::date + 1)::timestamp AT TIME ZONE ?) AT TIME ZONE 'UTC'", to, timezone)
+
+        # Interpret stored timestamps as UTC, then group by the viewer's local calendar date.
+        day = Sequel.lit("((entries.completed_at AT TIME ZONE 'UTC') AT TIME ZONE ?)::date", timezone)
+        daily = collection.where { completed_at >= lower }.where { completed_at < upper }
+                          .select(day.as(:day), Sequel.function(:count, Sequel.lit("*")).as(:count))
+                          .group(day).order(day).all.to_h { |row| [row[:day].iso8601, row[:count]] }
+        { from: from, to: to, daily: daily }
+      end
+    end
+
+    custom_filter :category_count do |collection, value|
+      conditions = EntryCategoryCount::Filter.parse(value, allowed: %i[category count_gte count_lte])
+      raise Verse::Error::ValidationFailed, "Expected one category condition" unless conditions.one?
+
+      condition = conditions.first
+      condition[:count_gte] = 1 unless condition.key?(:count_gte) || condition.key?(:count_lte)
+      counts = EntryCategoryCount.without_system_shapes(collection.db[:entry_category_counts])
+      expression = "COALESCE((SELECT SUM(ecc.count) FROM ? ecc " \
+                   "WHERE ecc.entry_id = entries.id AND ecc.category = ?), 0)"
+      if condition.key?(:count_gte)
+        collection = collection.where(
+          Sequel.lit(
+            "#{expression} >= ?",
+            counts,
+            condition[:category],
+            condition[:count_gte]
+          )
+        )
+      end
+      if condition.key?(:count_lte)
+        collection = collection.where(
+          Sequel.lit(
+            "#{expression} <= ?",
+            counts,
+            condition[:category],
+            condition[:count_lte]
+          )
+        )
+      end
+      collection
+    end
 
     custom_filter :participated do |collection, value|
       where_fragment = <<-SQL
@@ -414,6 +514,75 @@ module Entry
       transaction do
         update!(entry.id, { status: })
       end
+    end
+
+    # Persist the combined per-step time cache without emitting an event.
+    # Called from TimeTracking.recompute_entry_cache via a system repository.
+    def update_time_tracking(entry_id, time_tracking)
+      no_event do
+        table.where(id: entry_id).update(
+          time_tracking: time_tracking.nil? ? nil : Sequel.pg_jsonb(time_tracking),
+          updated_at: Time.now
+        )
+      end
+    end
+
+    # Custom sort handler for `total_time_spent` — sums all values in the
+    # `time_tracking` JSONB column.  Non-tts keys are quoted as safe identifiers
+    # (same mechanism as the parent's prepare_ordering).  Only the hardcoded
+    # CASE expression uses raw SQL.  The original sort order is preserved.
+    def prepare_ordering(query, sort)
+      sort = (sort.is_a?(String) ? sort.split(",") : Array(sort)).dup
+
+      # Fast path: no total_time_spent — delegate entirely to super.
+      unless sort.any? { |x| x.delete_prefix("-") == "total_time_spent" }
+        return super(query, sort)
+      end
+
+      # Build each ORDER BY part in the original sort order — safe identifiers
+      # for non-tts columns, hardcoded CASE expression for tts.
+      parts = sort.map { |x|
+        if x.delete_prefix("-") == "total_time_spent"
+          ascending = !x.start_with?("-")
+          # Hardcoded CASE expression — never user input.
+          ::Sequel.lit(
+            "CASE WHEN entries.time_tracking IS NOT NULL " \
+            "THEN (SELECT SUM((value)::integer) " \
+            "FROM jsonb_each_text(entries.time_tracking)) END " \
+            "#{ascending ? "ASC" : "DESC"} NULLS LAST"
+          )
+        else
+          # Safe: replicate super's quoting — convert to a quoted identifier.
+          column = x.delete_prefix("-")
+          direction = x.start_with?("-") ? :desc : :asc
+          if column.include?(".")
+            tbl, col = column.split(".", 2)
+            ::Sequel.send(direction, ::Sequel.qualify(tbl.to_sym, col.to_sym))
+          else
+            ::Sequel.send(direction, column.to_sym)
+          end
+        end
+      }
+
+      # Append -entries.id tiebreaker when total_time_spent is sorted without explicit id.
+      has_id = sort.any? { |x| x.delete_prefix("-") == "id" }
+      has_tts = sort.any? { |x| x.delete_prefix("-") == "total_time_spent" }
+      if has_tts && !has_id
+        parts << ::Sequel.desc(::Sequel.qualify(:entries, :id))
+      end
+
+      query.order(*parts)
+    end
+
+    private
+
+    def add_event_metadata(**opts)
+      add_metadata(
+        actor_account_id: auth_context.metadata[:id],
+        actor_account_email: auth_context.metadata[:email],
+        actor_account_role_name: auth_context.metadata[:role],
+        **opts
+      )
     end
   end
 end

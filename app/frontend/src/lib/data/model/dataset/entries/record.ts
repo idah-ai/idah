@@ -8,14 +8,18 @@ import {
   type EntryPriorityBadgeProps,
   type EntryStatus,
   type EntryStatusBadgeProps,
+  type EntrySummary,
+  type EntryCompletionHistory,
   type EntryWorkflowStep,
 } from "@/data/model/dataset/entries/constants";
 import { parseSingleElementError, parseSingleElementReturn } from "@/data/model/json_api";
-import { isOverdue } from "@/utils/date";
+import { getDeliveryStatusBadge, isOverdue, type DeliveryStatusBadgeProps } from "@/utils/date";
+import { Transformers } from "@/data/model/transformers";
 
 import type { ProjectMemberRecord } from "@/data/model/dataset/projects/members/record";
-import type { JsonApiErrorResponse, RecordResponse } from "@/data/model/types";
+import type { RecordResponse } from "@/data/model/types";
 import type { Hash } from "@/utils/types";
+import { EntryWorkTimeRecord } from "@/data/model/dataset/entry-work-times/record";
 
 @type("dataset:entries")
 export class EntryRecord extends Record {
@@ -34,6 +38,8 @@ export class EntryRecord extends Record {
   @field() public name!: string;
   @field() public delivery_date!: string | null;
 
+  @field() public time_tracking!: { [key: string]: number } | null;
+
   @field() public assigned_to_id!: number | null;
   @field() public assigned_to_email!: string | null;
   @field() public submitted_by_id!: number | null;
@@ -44,6 +50,9 @@ export class EntryRecord extends Record {
   @field() public reopened_by_id!: number | null;
   @field() public reopened_by_email!: string | null;
 
+  @field({ transformer: Transformers.Time })
+  public readonly completed_at!: Date | null;
+
   @field() public created_at!: Date;
   @field() public updated_at!: Date;
 
@@ -52,6 +61,7 @@ export class EntryRecord extends Record {
   @relationship() public reviewed_by!: ProjectMemberRecord;
   @relationship() public submitted_by!: ProjectMemberRecord;
   @relationship() public reopened_by!: ProjectMemberRecord;
+  @relationship() public entry_work_times?: EntryWorkTimeRecord[] | null;
 
   public get priorityBadge(): EntryPriorityBadgeProps {
     const defaultBadgeProps: EntryPriorityBadgeProps = {
@@ -64,6 +74,10 @@ export class EntryRecord extends Record {
     const foundEntryPriority = entryPriorities.find((p) => p.value === this.priority);
 
     return foundEntryPriority ?? defaultBadgeProps;
+  }
+
+  public get deliveryStatusBadge(): DeliveryStatusBadgeProps {
+    return getDeliveryStatusBadge(this.delivery_date, this.status === "completed");
   }
 
   public get statusBadge(): EntryStatusBadgeProps {
@@ -88,7 +102,44 @@ export const entriesBasePath: string = `/api/v1/dataset/entries`;
 RecordFactory.registerTypes(EntryRecord);
 
 export const entriesBackendDataSource = createBackendDataSource(EntryRecord, entriesBasePath, {
-  select: async (params: { id: string }): Promise<RecordResponse<EntryRecord> | JsonApiErrorResponse> => {
+  summary: async (projectId: string, datasetIds: string[]): Promise<EntrySummary> => {
+    const response = await fetch(
+      resourcePath(entriesBasePath, "summary", {
+        filter: { project_id: projectId, ...(datasetIds.length ? { dataset_id: datasetIds } : {}) },
+      }),
+    );
+    const body = await response.json().catch((reason) => {
+      if (!response.ok) throw parseSingleElementError({ status: response.status, errors: [] });
+      throw reason;
+    });
+    if (!response.ok || body?.errors) {
+      throw parseSingleElementError({ status: response.status, errors: body?.errors ?? [] });
+    }
+    if (!body?.meta) throw new Error("Dashboard counts unavailable.");
+    return body.meta;
+  },
+  completionHistory: async (
+    projectId: string,
+    datasetIds: string[],
+    options: { tz: string; from?: string; to?: string },
+  ): Promise<EntryCompletionHistory> => {
+    const response = await fetch(
+      resourcePath(entriesBasePath, "completion_history", {
+        filter: { project_id: projectId, ...(datasetIds.length ? { dataset_id: datasetIds } : {}) },
+        ...options,
+      }),
+    );
+    const body = await response.json().catch((reason) => {
+      if (!response.ok) throw parseSingleElementError({ status: response.status, errors: [] });
+      throw reason;
+    });
+    if (!response.ok || body?.errors) {
+      throw parseSingleElementError({ status: response.status, errors: body?.errors ?? [] });
+    }
+    if (!body?.meta?.daily || body.meta.timezone !== options.tz) throw new Error("Completion counts unavailable.");
+    return body.meta;
+  },
+  select: async (params: { id: string }): Promise<RecordResponse<EntryRecord>> => {
     const res = await fetch(`${entriesBasePath}/${params.id}/select`, {
       method: "GET",
     });
@@ -115,10 +166,7 @@ export const entriesBackendDataSource = createBackendDataSource(EntryRecord, ent
 
     throw "No data returned";
   },
-  assign: async (params: {
-    id: string;
-    memberAccountId: number;
-  }): Promise<RecordResponse<EntryRecord> | JsonApiErrorResponse> => {
+  assign: async (params: { id: string; memberAccountId: number }): Promise<RecordResponse<EntryRecord>> => {
     const res = await fetch(`${entriesBasePath}/${params.id}/assign`, {
       method: "PATCH",
       body: encodeModel(EntryRecord, { attributes: { assigned_to_id: params.memberAccountId } }),
@@ -148,7 +196,7 @@ export const entriesBackendDataSource = createBackendDataSource(EntryRecord, ent
 
     throw "No data returned";
   },
-  unassign: async (entryId: string): Promise<RecordResponse<EntryRecord> | JsonApiErrorResponse> => {
+  unassign: async (entryId: string): Promise<RecordResponse<EntryRecord>> => {
     const res = await fetch(`${entriesBasePath}/${entryId}/unassign`, {
       method: "PATCH",
     });
@@ -178,7 +226,7 @@ export const entriesBackendDataSource = createBackendDataSource(EntryRecord, ent
 
     throw "No data returned";
   },
-  reopen: async (entryId: string, targetStep: string): Promise<RecordResponse<EntryRecord> | JsonApiErrorResponse> => {
+  reopen: async (entryId: string, targetStep: string): Promise<RecordResponse<EntryRecord>> => {
     const res = await fetch(`${entriesBasePath}/${entryId}/reopen`, {
       method: "POST",
       body: JSON.stringify({
@@ -296,5 +344,13 @@ export const entriesBackendDataSource = createBackendDataSource(EntryRecord, ent
     } catch {
       return null;
     }
+  },
+  /** Fire-and-forget activity ping for time tracking. */
+  activity: async (entryId: string): Promise<void> => {
+    await fetch(`${entriesBasePath}/${entryId}/activity`, {
+      method: "POST",
+      headers: { "Content-Type": "application/vnd.api+json" },
+      body: JSON.stringify({}),
+    });
   },
 });

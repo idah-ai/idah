@@ -1,17 +1,25 @@
 # frozen_string_literal: true
 
+require "tzinfo"
+
 module Entry
   class Service < Verse::Service::Base
+    include CategoryCounts::Query
+
     use entries: Entry::Repository,
         datasets: Dataset::Repository,
         projects: Project::Repository,
         project_members: ProjectMember::Repository,
         annotations: Annotation::Repository,
-        note_feeds: NoteFeed::Repository
+        note_feeds: NoteFeed::Repository,
+        category_count_rows: EntryCategoryCount::Repository,
+        entry_work_times: EntryWorkTime::Repository
     use_system system_datasets_repo: Dataset::Repository,
                system_entries_repo: Entry::Repository,
                system_annotations_repo: Annotation::Repository,
-               system_note_feeds_repo: NoteFeed::Repository
+               system_note_feeds_repo: NoteFeed::Repository,
+               system_entry_time_slots_repo: EntryTimeSlot::Repository,
+               system_entry_work_times_repo: EntryWorkTime::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
       keys = sort.is_a?(String) ? sort.split(",") : sort
@@ -30,6 +38,55 @@ module Entry
         sort:,
         query_count:
       )
+    end
+
+    def summary(filters)
+      filters = filters.transform_keys(&:to_sym)
+      project_id = filters[:project_id]
+      dataset_ids = filters[:dataset_id]
+      dataset_ids = validate_dashboard_scope(project_id, dataset_ids)
+      entries.summary(project_id: project_id, dataset_ids: dataset_ids)
+    end
+
+    def completion_history(filters, timezone:, from: nil, to: nil)
+      if from.nil? != to.nil?
+        raise Verse::Error::ValidationFailed, "Provide both from and to, or neither"
+      end
+
+      if from
+        start_date = Date.iso8601(from)
+        end_date = Date.iso8601(to)
+        unless start_date.iso8601 == from && end_date.iso8601 == to && (end_date - start_date).to_i.between?(0, 365)
+          raise Verse::Error::ValidationFailed, "Select a valid date range of up to 366 days"
+        end
+      end
+
+      TZInfo::Timezone.get(timezone)
+      filters = filters.transform_keys(&:to_sym)
+      project_id = filters.fetch(:project_id)
+      dataset_ids = validate_dashboard_scope(project_id, filters[:dataset_id])
+      entries.completion_history(
+        project_id: project_id,
+        dataset_ids: dataset_ids,
+        from: from,
+        to: to,
+        timezone: timezone
+      )
+    rescue Date::Error, TZInfo::InvalidTimezoneIdentifier
+      raise Verse::Error::ValidationFailed, "Invalid completion date range or timezone"
+    end
+
+    private def validate_dashboard_scope(project_id, dataset_ids)
+      projects.find!(project_id)
+      return unless dataset_ids
+
+      ids = dataset_ids.uniq
+      records = datasets.index({ project_id: project_id, id: ids }, items_per_page: 100)
+      unless records.length == ids.length
+        raise Verse::Error::ValidationFailed, "Datasets are not available in this Project"
+      end
+
+      ids
     end
 
     def select_next(dataset_id:, wf_step:)
@@ -112,13 +169,21 @@ module Entry
     end
 
     def update(record)
-      attributes = record.attributes
-      if attributes.key?(:delivery_date)
-        current = entries.find!(record.id)
-        DeliveryDate.validate!(attributes, current.delivery_date)
+      entries.transaction do
+        attributes = record.attributes
+        current = nil
+        needs_rollup = false
+
+        if attributes.key?(:delivery_date) || attributes.key?(:wf_step)
+          current = entries.find!(record.id)
+          DeliveryDate.validate!(attributes, current.delivery_date) if attributes.key?(:delivery_date)
+          needs_rollup = attributes.key?(:wf_step) && attributes[:wf_step] != current.wf_step
+        end
+
+        entries.update!(record.id, attributes)
+        rollup_entry_step!(current.id, current.wf_step) if needs_rollup
+        entries.find!(record.id)
       end
-      entries.update!(record.id, attributes)
-      entries.find!(record.id)
     end
 
     def delete(id)
@@ -163,11 +228,37 @@ module Entry
                 "You are not assigned to this entry"
         end
 
-        # Use read scope when updating as anyone with read access can select
         entries.select(entry.id)
+
+        TimeTracking.safe_touch(
+          entry_repo: entries,
+          slot_repo: system_entry_time_slots_repo,
+          work_repo: entry_work_times,
+          entry_id: entry.id,
+          account_id: account_id,
+          email: auth_context.metadata[:email]
+        )
+
         system_datasets_repo.update_progress!(entry.dataset_id)
         entries.find!(entry.id)
       end
+    end
+
+    # Fire-and-forget activity ping. Updates time-tracking slots for the
+    # current user if they are the assignee and the step is trackable.
+    def notify_activity(entry_id)
+      entries.find!(entry_id)
+
+      TimeTracking.safe_touch(
+        entry_repo: entries,
+        slot_repo: system_entry_time_slots_repo,
+        work_repo: entry_work_times,
+        entry_id: entry_id,
+        account_id: auth_context.metadata[:id],
+        email: auth_context.metadata[:email]
+      )
+
+      { data: { attributes: { accepted: true } } }
     end
 
     def submit(entry_id, **opts)
@@ -176,6 +267,8 @@ module Entry
         entry = entries.find!(entry_id, included: [:dataset, :annotations])
         entry_workflow = entry.dataset.entry_workflow.new(entries, entry, **opts)
         entry_workflow.submit!
+
+        rollup_entry_step!(entry.id, entry.wf_step)
 
         # Update dataset progress after entry status change
         # Use system dataset repo to avoid permission issues with update
@@ -189,6 +282,7 @@ module Entry
     def error(entry_id, **opts)
       entries.transaction do
         entry = entries.find!(entry_id, included: [:dataset])
+
         entry_workflow = entry.dataset.entry_workflow.new(entries, entry, **opts)
 
         entry_workflow.error!
@@ -199,6 +293,8 @@ module Entry
             status: "errored"
           }
         )
+
+        rollup_entry_step!(entry.id, entry.wf_step)
 
         # Update dataset progress after entry status change
         # Use system dataset repo to avoid permission issues with update
@@ -411,6 +507,20 @@ module Entry
     end
 
     private
+
+    # Central rollup for any operation that leaves a workflow step: submit,
+    # error, and bare wf_step patches via update.  Finalizes open sessions on
+    # the leaving step, purges their slots, and refreshes the entry cache.
+    def rollup_entry_step!(entry_id, wf_step, submitted_at: Time.now)
+      TimeTracking.rollup(
+        slot_repo: system_entry_time_slots_repo,
+        work_repo: system_entry_work_times_repo,
+        system_entries_repo: system_entries_repo,
+        entry_id: entry_id,
+        wf_step: wf_step,
+        submitted_at: submitted_at
+      )
+    end
 
     # Creating an entry requires effective rank >= project_owner on the project.
     # Decides on the resolver so an org_owner with a membership on a foreign
