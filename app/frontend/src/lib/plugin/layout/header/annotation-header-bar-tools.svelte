@@ -33,7 +33,7 @@
   let { driver }: Props = $props();
 
   // Variables
-  const disabledToolsIfWorkflowSteps = ["done", "error"];
+  const disabledToolsIfWorkflowSteps = ["done", "error", ...driver.externalSteps];
   /** Toolbar dividers: shorter than the buttons, centred, with room on each side. */
   const dividerClass = "mx-1 data-[orientation=vertical]:h-5";
   // Initial values; kept current by the driver subscriptions below.
