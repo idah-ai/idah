@@ -56,10 +56,12 @@
     ),
   );
 
+  let popoverQuery = $state("");
+  let query = $derived(view === "popover" ? popoverQuery : categorySearch.value);
+
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   let filteredTools = $derived.by(() => {
-    const query = categorySearch.value;
     if (!query) return tools;
 
     const q = query.toLowerCase();
@@ -95,19 +97,16 @@
   function searchCategory(e: Event) {
     const value = (e.currentTarget as HTMLInputElement).value;
 
-    // Clear existing timer
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-
-    // Set new timer for debounced search (200ms delay)
-    debounceTimer = setTimeout(() => {
-      categorySearch.value = value;
-    }, 200);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => writeQuery(value), 200);
   }
 
-  function clearSearch() {
-    categorySearch.clear();
+  function writeQuery(value: string) {
+    if (view === "popover") {
+      popoverQuery = value;
+    } else {
+      categorySearch.value = value;
+    }
   }
 </script>
 
@@ -115,17 +114,22 @@
   <HistoryPanel />
 {:else}
 <Sidebar variant="inset" collapsible="none" class={cn(view === "sidebar" && "w-full", className)}>
-  {#if !tools.has(mode) || selAnnotation}
+  {#if tools.has(mode) || selAnnotation}
     <SidebarHeader>
       <InputField
-        name="input/plugin/search"
+        name={view === "popover" ? "input/plugin/creation-search" : "input/plugin/search"}
         placeholder="Search"
-        value={categorySearch.value}
-        oninput={(e) => searchCategory(e)}
+        value={query}
+        oninput={searchCategory}
       >
         {#snippet suffixIcon()}
-          {#if categorySearch.value}
-            <CircleXIcon class="hover:cursor-pointer" onclick={clearSearch} />
+          {#if query}
+            <CircleXIcon
+              class="hover:cursor-pointer"
+              onclick={() => {
+                writeQuery("");
+              }}
+            />
           {/if}
         {/snippet}
       </InputField>
@@ -149,6 +153,9 @@
         />
       {/if}
     {/each}
+    {#if query && filteredTools.size === 0}
+      <p class="text-muted-foreground px-2 py-4 text-center text-sm">No categories found.</p>
+    {/if}
   </SidebarContent>
 </Sidebar>
 {/if}
