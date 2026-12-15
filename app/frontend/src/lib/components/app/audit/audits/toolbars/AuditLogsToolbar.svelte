@@ -80,60 +80,73 @@
       {/snippet}
     </AuditMultiSelectFilter>
 
-    {#key JSON.stringify(controller.datasetScope)}
-      <AuditMultiSelectFilter
-        label="Dataset"
-        bind:open={() => controller.activeFilter === "dataset", (open) => controller.setFilterOpen("dataset", open)}
-        onCloseAutoFocus={(event) => controller.restoreFilterFocus("dataset", event)}
-        onInteractOutside={controller.handleFilterOutside}
-        dataSource={datasetsBackendDataSource}
-        displayKey="name"
-        listOptions={{
-          filters: controller.datasetScope,
-          sort: ["name"],
-          fields: { [DatasetRecord.type]: ["name"] },
-        }}
-        values={controller.datasetIds}
-        busy={controller.hierarchyBusy}
-        onChange={(ids) => controller.changeHierarchy("dataset_id", ids)}
-      />
-    {/key}
+    {#if controller.noProjectOnly}
+      {#each ["Dataset", "Entry", "Annotation ID"] as label (label)}
+        <Button variant="outline" class="text-muted-foreground font-normal" disabled>
+          {label}
+          <ArrowUpDownIcon />
+        </Button>
+      {/each}
+    {:else}
+      {#key JSON.stringify(controller.datasetScope)}
+        <AuditMultiSelectFilter
+          label="Dataset"
+          bind:open={() => controller.activeFilter === "dataset", (open) => controller.setFilterOpen("dataset", open)}
+          onCloseAutoFocus={(event) => controller.restoreFilterFocus("dataset", event)}
+          onInteractOutside={controller.handleFilterOutside}
+          dataSource={datasetsBackendDataSource}
+          displayKey="name"
+          listOptions={{
+            filters: controller.datasetScope,
+            sort: ["name"],
+            fields: { [DatasetRecord.type]: ["name"] },
+          }}
+          values={controller.datasetIds}
+          busy={controller.hierarchyBusy}
+          onChange={(ids) => controller.changeHierarchy("dataset_id", ids)}
+        />
+      {/key}
 
-    {#key JSON.stringify(controller.entryScope)}
-      <AuditMultiSelectFilter
-        label="Entry"
-        bind:open={() => controller.activeFilter === "entry", (open) => controller.setFilterOpen("entry", open)}
-        onCloseAutoFocus={(event) => controller.restoreFilterFocus("entry", event)}
-        onInteractOutside={controller.handleFilterOutside}
-        searchPlaceholder="Search entries"
-        dataSource={entriesBackendDataSource}
-        displayKey="name"
-        listOptions={{ filters: controller.entryScope, sort: ["name"], fields: { [EntryRecord.type]: ["name"] } }}
-        values={controller.entryIds}
-        busy={controller.hierarchyBusy}
-        onChange={(ids) => controller.changeHierarchy("entry_id", ids)}
-      />
-    {/key}
+      {#key JSON.stringify(controller.entryScope)}
+        <AuditMultiSelectFilter
+          label="Entry"
+          bind:open={() => controller.activeFilter === "entry", (open) => controller.setFilterOpen("entry", open)}
+          onCloseAutoFocus={(event) => controller.restoreFilterFocus("entry", event)}
+          onInteractOutside={controller.handleFilterOutside}
+          searchPlaceholder="Search entries"
+          dataSource={entriesBackendDataSource}
+          displayKey="name"
+          listOptions={{ filters: controller.entryScope, sort: ["name"], fields: { [EntryRecord.type]: ["name"] } }}
+          values={controller.entryIds}
+          busy={controller.hierarchyBusy}
+          onChange={(ids) => controller.changeHierarchy("entry_id", ids)}
+        />
+      {/key}
 
-    {#key JSON.stringify(controller.annotationScope)}
-      <AuditMultiSelectFilter
-        label="Annotation ID"
-        bind:open={
-          () => controller.activeFilter === "annotation", (open) => controller.setFilterOpen("annotation", open)
-        }
-        onCloseAutoFocus={(event) => controller.restoreFilterFocus("annotation", event)}
-        onInteractOutside={controller.handleFilterOutside}
-        dataSource={annotationsBackendDataSource}
-        displayKey="id"
-        listOptions={{ filters: controller.annotationScope, sort: ["id"], fields: { [AnnotationRecord.type]: ["id"] } }}
-        values={controller.annotationIds}
-        busy={controller.hierarchyBusy}
-        searchKey="id"
-        searchPlaceholder="Enter an exact annotation ID"
-        searchValidator={(value) => annotationIdPattern.test(value)}
-        onChange={controller.setAnnotations}
-      />
-    {/key}
+      {#key JSON.stringify(controller.annotationScope)}
+        <AuditMultiSelectFilter
+          label="Annotation ID"
+          bind:open={
+            () => controller.activeFilter === "annotation", (open) => controller.setFilterOpen("annotation", open)
+          }
+          onCloseAutoFocus={(event) => controller.restoreFilterFocus("annotation", event)}
+          onInteractOutside={controller.handleFilterOutside}
+          dataSource={annotationsBackendDataSource}
+          displayKey="id"
+          listOptions={{
+            filters: controller.annotationScope,
+            sort: ["id"],
+            fields: { [AnnotationRecord.type]: ["id"] },
+          }}
+          values={controller.annotationIds}
+          busy={controller.hierarchyBusy}
+          searchKey="id"
+          searchPlaceholder="Enter an exact annotation ID"
+          searchValidator={(value) => annotationIdPattern.test(value)}
+          onChange={controller.setAnnotations}
+        />
+      {/key}
+    {/if}
 
     <AuditMultiSelectFilter
       label="Account"

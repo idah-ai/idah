@@ -46,6 +46,7 @@ export class AuditLogsToolbarController {
   );
   noProject = $derived(this.filters.project_id__null === true || this.filters.project_id__null === "true");
   projectIds = $derived(filterIds(this.filters.project_id__in));
+  noProjectOnly = $derived(this.noProject && !this.projectIds.length);
   datasetIds = $derived(filterIds(this.filters.dataset_id));
   entryIds = $derived(filterIds(this.filters.entry_id));
   annotationIds = $derived(filterIds(this.filters.annotation_id__eq));
@@ -128,6 +129,20 @@ export class AuditLogsToolbarController {
       let datasets = level === "dataset_id" ? ids : filterIds(before.dataset_id);
       let entries = level === "entry_id" ? ids : filterIds(before.entry_id);
 
+      if (includeNoProject && !projects.length) {
+        await this.onFilter({
+          filters: {
+            project_id: undefined,
+            project_id__in: undefined,
+            project_id__null: true,
+            dataset_id: undefined,
+            entry_id: undefined,
+            annotation_id__eq: undefined,
+          },
+        });
+        return;
+      }
+
       if (level === "project_id") {
         datasets = await this.retainInScope(
           datasetsBackendDataSource,
@@ -196,7 +211,9 @@ export class AuditLogsToolbarController {
   };
 
   setNoProject = (checked: boolean) =>
-    this.onFilter({ filters: { project_id__null: checked === true ? true : undefined } });
+    checked === true && !this.projectIds.length
+      ? this.changeHierarchy("project_id", [], true)
+      : this.onFilter({ filters: { project_id__null: checked === true ? true : undefined } });
 
   setAnnotations = (ids: string[]) => this.onFilter({ filters: { annotation_id__eq: ids.length ? ids : undefined } });
 
