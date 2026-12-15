@@ -41,6 +41,24 @@ describe("LabelConfigController properties", () => {
     ]);
   });
 
+  it("preserves the default option ID in saved dataset and template configuration", () => {
+    const controller = controllerWith(
+      property("occlusion", "Occlusion", {
+        type: "single-select",
+        format: { options: [{ id: "none", label: "None" }], default_option_id: "none" },
+      }),
+    );
+    const saved = JSON.parse(JSON.stringify(controller.getCleanedConfig()));
+    const reloaded = new LabelConfigController();
+    reloaded.load(saved);
+    const withTemplate = new LabelConfigController();
+    withTemplate.apply(saved);
+
+    for (const copy of [reloaded, withTemplate]) {
+      expect(copy.labelConfig["idah-video:bounding-box"].properties[0].format.default_option_id).toBe("none");
+    }
+  });
+
   it("derives the id from the name when a property is renamed", () => {
     const controller = controllerWith(property("property-1", "New Property"));
 
