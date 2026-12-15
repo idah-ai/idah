@@ -38,6 +38,7 @@
   import { getDriver } from "$lib/state/driver.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { marqueeSelectionIds } from "$lib/utils/marquee-selection";
+  import { hitTestStack } from "$lib/utils/hit-test-stack";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
@@ -45,6 +46,7 @@
   import { maskTool } from "$lib/state/mask-tool.svelte";
   import { media } from "$lib/state/media.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { hover } from "$lib/state/hover.svelte";
   import { snapDebug, ui } from "$lib/state/ui.svelte";
   import { nearFirstPolygonPoint } from "./Polygon/utils";
   import { session } from "$lib/mask/coverage-mask-session";
@@ -742,6 +744,31 @@
       scheduleHoverHitTest();
     }
 
+    // ── Stack detection: find all annotations under the cursor ─────────
+    // Run every mousemove in default mode (when shapes are interactive).
+    // When the stack changes (cursor moved to a different position), reset
+    // the cycle index so the user starts from the top again.
+    if (viewport.mode === DEFAULT_MODE && !fromDocument) {
+      const newStack = hitTestStack(
+        sceneNormalizedCursor,
+        visibleAnnotations,
+        media.width,
+        media.height,
+      );
+
+      // Check if the stack contents changed (cursor moved to a new position)
+      const stackChanged =
+        newStack.length !== _hoverStack.length ||
+        newStack.some((id, i) => id !== _hoverStack[i]);
+
+      if (stackChanged) {
+        _hoverStack = newStack;
+        _hoverStackIndex = 0;
+        _isCycling = false;
+        _stackHighlightedId = newStack.length > 0 ? newStack[0] : null;
+      }
+    }
+
     // Only pan in default mode. Never forward a document-sourced event: its
     // offsetX/offsetY are relative to whatever element happens to be under the
     // cursor, and Viewport installs its own document listeners once a pan starts.
@@ -751,6 +778,14 @@
   }
 
   function onWheel(e: WheelEvent) {
+    // ── Alt+Scroll: cycle through stacked annotations ────────────────
+    if (e.altKey && _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE) {
+      e.preventDefault();
+      const direction = e.deltaY > 0 ? 1 : -1;
+      cycleStack(direction);
+      return;
+    }
+
     e.preventDefault();
     zoomableElement!.onWheel(e);
   }
@@ -807,6 +842,28 @@
     e.preventDefault(); // suppress the browser's middle-click autoscroll
     e.stopPropagation(); // keep shape/selection handlers from reacting
     zoomableElement!.mouseUp(e);
+  }
+
+  // ── Stack cycling helpers ────────────────────────────────────────────
+  /**
+   * Cycle the stack highlight by `direction` (+1 = deeper, -1 = shallower).
+   * Selects the newly targeted annotation and updates the hover/stackHighlightedId.
+   */
+  function cycleStack(direction: number) {
+    if (_hoverStack.length <= 1) return;
+    const newIndex = (_hoverStackIndex + direction + _hoverStack.length) % _hoverStack.length;
+    _hoverStackIndex = newIndex;
+    _isCycling = true;
+
+    const targetId = _hoverStack[newIndex];
+    _stackHighlightedId = targetId;
+
+    // Find the annotation record and select it
+    const targetAnn = visibleAnnotations.find((a) => a.id === targetId);
+    if (targetAnn) {
+      selection.selectAnnotation(targetAnn as any);
+      hover.setHovered(targetId);
+    }
   }
 
   function onMouseDown(e: MouseEvent) {
@@ -1235,6 +1292,30 @@
   let _noteHandledByClick = $state(false);
   let _hoverHitTestPending = false;
 
+  // ── Stack cycling state ────────────────────────────────────────────────
+  /** Ordered list of annotation IDs under the cursor, topmost first. */
+  let _hoverStack: string[] = $state([]);
+  /** Current index in the hover stack (0 = topmost). */
+  let _hoverStackIndex: number = $state(0);
+  /**
+   * The annotation ID currently targeted by stack cycling (may differ from
+   * native hover when the user has cycled away from the topmost annotation).
+   * Set to the same as native hover when not cycling.
+   */
+  let _stackHighlightedId: string | null = $state(null);
+  /** Whether the user is currently cycling (Alt+Click/Scroll) through a stack. */
+  let _isCycling: boolean = $state(false);
+
+  /** Derived: the number of annotations stacked under the cursor. */
+  let _stackCount = $derived(_hoverStack.length);
+
+  /** The currently targeted annotation ID in the stack. */
+  let _targetedId = $derived.by((): string | null => {
+    if (_hoverStack.length === 0) return null;
+    if (_hoverStackIndex >= _hoverStack.length) return null;
+    return _hoverStack[_hoverStackIndex];
+  });
+
   function scheduleHoverHitTest(): void {
     if (_hoverHitTestPending) return;
     _hoverHitTestPending = true;
@@ -1272,6 +1353,14 @@
 
     // Don't select annotations in creation mode
     if (viewport.isCreationMode) return;
+
+    // ── Alt+Click: cycle through stacked annotations ──────────────
+    // When multiple annotations are stacked under the cursor, Alt+Click
+    // selects the next one deeper in the stack instead of the topmost.
+    if (e.altKey && _hoverStack.length > 1) {
+      cycleStack(1); // +1 = move one deeper into the stack
+      return;
+    }
 
     // ── Multi-selection: shift+click toggles this annotation ──
     if (e.shiftKey) {
@@ -1336,6 +1425,7 @@
           cursor={snappedCursor}
           multiDragDelta={_multiDragDelta}
           mode={viewport.mode}
+          stackHighlighted={_stackHighlightedId === ann.id && !selection.isAnnotationSelected(ann.id)}
           onClick={(e: MouseEvent) => handleClick(ann, e)}
           onEditComplete={(aabb: Point[], extraProps: Record<string, unknown> = {}) =>
             handleEditComplete(ann.id, aabb, extraProps)}
@@ -1529,6 +1619,39 @@
       already excludes hidden annotations, so their labels disappear with them.
     -->
     <AnnotationLabels annotations={visibleAnnotations} />
+
+    <!-- Stack count badge: shown when multiple annotations are stacked under cursor -->
+    {#if _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE}
+      {@const invScale = 1 / viewport.workspace.transform.scale}
+      {@const badgeSceneX = sceneMousePosition[0] + 16 * invScale}
+      {@const badgeSceneY = sceneMousePosition[1] - 16 * invScale}
+      <g pointer-events="none" transform="translate({badgeSceneX}, {badgeSceneY}) scale({invScale})" style:user-select="none">
+        <rect
+          x="-14"
+          y="-10"
+          width="28"
+          height="20"
+          rx="10"
+          fill="rgba(0,0,0,0.75)"
+          stroke="rgba(255,255,255,0.3)"
+          stroke-width="1"
+        />
+        <text
+          x="0"
+          y="4"
+          text-anchor="middle"
+          style:font-size="12px"
+          style:font-weight="bold"
+          style:fill="#fff"
+          style:font-family="system-ui, sans-serif"
+          style:paint-order="stroke"
+          style:stroke="rgba(0, 0, 0, 0.85)"
+          style:stroke-width="3px"
+          style:stroke-linecap="round"
+          style:stroke-linejoin="round"
+        >×{_hoverStack.length}</text>
+      </g>
+    {/if}
   </svg>
 
   <!-- Layer 3: Brush cursor overlay (above everything) -->

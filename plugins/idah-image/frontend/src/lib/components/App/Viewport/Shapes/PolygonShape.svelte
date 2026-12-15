@@ -22,6 +22,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: {
@@ -31,6 +32,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps?: Record<string, unknown>) => void;
   } = $props();
@@ -265,6 +267,20 @@
 />
 
 {#if pathD}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <path
+      d={pathD}
+      fill="none"
+      stroke="white"
+      stroke-width={3}
+      stroke-dasharray="6, 4"
+      vector-effect="non-scaling-stroke"
+      style:outline="none"
+      pointer-events="none"
+    />
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <path

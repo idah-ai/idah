@@ -30,6 +30,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps: Record<string, unknown>) => void;
   };
@@ -41,6 +42,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -170,6 +172,22 @@
 </script>
 
 {#if displayPoints.length >= 2}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <line
+      x1={displayPoints[0][0] * w}
+      y1={displayPoints[0][1] * h}
+      x2={displayPoints[1][0] * w}
+      y2={displayPoints[1][1] * h}
+      stroke="white"
+      stroke-width={5}
+      stroke-dasharray="6, 4"
+      stroke-linecap="round"
+      vector-effect="non-scaling-stroke"
+      pointer-events="none"
+    />
+  {/if}
+
   <!-- Invisible wide hit area for easy selection -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <line
