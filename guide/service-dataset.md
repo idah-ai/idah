@@ -74,10 +74,10 @@ end
 ```
 
 - **`modality`**: A string like `"idah-image"`, `"idah-video"`, etc. Determines which plugin handles rendering and which stat generators are used.
-- **`labeling_configuration`** (JSONB): Defines categories, properties, and tool-type configs. Schema described by `LabelingConfigSchema`:
-  - `properties`: Array of property definitions (id, type, format, label, required, selector).
-  - `categories`: Array of category definitions (id, label, type, color).
-  - Tool-type keys (e.g. `"idah-video:bounding-box"`) hold per-tool config with `values` (category IDs).
+- **`labeling_configuration`** (JSONB): Defines categories and properties per tool. Validated by `LabelingConfigSchema` (`app/model/labeling_config_schema.rb`), keyed by tool (`"<modality>:<shape>"`, plus the entry-level `"entry:root"`):
+  - `values`: Array of category definitions (`id`, `label`, `color`, `text_color`, optional `parent`/`children`).
+  - `properties`: Array of property definitions (`id`, `type`, optional `format`, `required`, `visibility`).
+  - optional `order`: Display order of the tool within the label editor.
 - **`workflow_configuration`** (JSONB): Controls workflow behavior. Contains:
   - `type`: The workflow class name (currently only `simple_review_annotation` is used).
   - `sample_rate`: Float between 0.0 and 1.0 — probability that an entry entering the annotate → review transition is sampled for review (default: 1.0 = always sample).
