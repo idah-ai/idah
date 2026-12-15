@@ -52,6 +52,13 @@ module Log
       end
     end
 
+    # Combined filter for project_id__null=true + project_id__in/eq.
+    custom_filter :__project_id_or_null__ do |collection, value|
+      collection.where(
+        Sequel.|({ project_id: value }, { project_id: nil })
+      )
+    end
+
     # Filter by event (resource_type + action combination).
     # Value is an array of "resource_type:action" strings.
     # Returns logs matching any of the given (resource_type, action) pairs.
