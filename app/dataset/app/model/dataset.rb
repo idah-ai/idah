@@ -42,17 +42,15 @@ module Dataset
     # Defined by the plugin's workflow Definition.external_steps, resolved
     # dynamically — never stored in the database.
     field :external_steps, type: Array, readonly: true do
-      begin
-        workflow = entry_workflow
-        next [] unless workflow&.respond_to?(:definition)
+      workflow = entry_workflow
+      next [] unless workflow.respond_to?(:definition)
 
-        definition = workflow.definition
-        next [] unless definition&.respond_to?(:external_steps)
+      definition = workflow.definition
+      next [] unless definition.respond_to?(:external_steps)
 
-        Array(definition.external_steps).map(&:to_s)
-      rescue StandardError
-        next []
-      end
+      Array(definition.external_steps).map(&:to_s)
+    rescue StandardError
+      next []
     end
 
     field :created_at, type: Time, readonly: true

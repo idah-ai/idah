@@ -1448,8 +1448,8 @@ RSpec.describe Entry::Service, database: true do
           state :error
 
           event :resolve_external, after: :on_submit do
-            transitions from: :qc, to: :annotate, if: :has_notes?
-            transitions from: :qc, to: :review,   unless: :has_notes?
+            transitions from: :qc, to: :annotate, if: :notes?
+            transitions from: :qc, to: :review,   unless: :notes?
           end
 
           event :submit, after: :on_submit do
@@ -1461,12 +1461,12 @@ RSpec.describe Entry::Service, database: true do
           end
         end
 
-        def has_notes?
+        def notes?
           @submit_opts[:has_notes] == true
         end
 
         def on_submit
-          account_id = entries.auth_context.metadata[:id]
+          entries.auth_context.metadata[:id]
           from_state = aasm.from_state
           to_state = aasm.to_state
 
