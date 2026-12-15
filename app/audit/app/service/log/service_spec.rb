@@ -231,6 +231,19 @@ RSpec.describe Log::Service, database: true do
       rows.each { |r| expect(r.project_id).not_to be_nil }
     end
 
+    it "combines project_id__null=true with project_id__in to include both specific and null project_ids" do
+      rows = subject.index({ project_id__in: [@project_id], project_id__null: true })
+      # 2 with matching project_id + 1 with null project_id
+      expect(rows.size).to eq(3)
+    end
+
+    it "combines project_id__null=false with project_id__in to narrow to only matching project_ids" do
+      rows = subject.index({ project_id__in: [@project_id], project_id__null: false })
+      # 2 with matching project_id, no nulls
+      expect(rows.size).to eq(2)
+      rows.each { |r| expect(r.project_id).not_to be_nil }
+    end
+
     it "filters by event__in with a single pair" do
       rows = subject.index({ event__in: ["datasets:created"] })
       expect(rows.size).to eq(2)
