@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CircleXIcon } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
 
   import InputField from "$lib/components/ui/Forms/fields/input/InputField.svelte";
   import Sidebar from "$lib/components/ui/Sidebar/Sidebar.svelte";
@@ -60,6 +61,8 @@
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
+  onDestroy(() => clearTimeout(debounceTimer));
+
   let filteredTools = $derived.by(() => {
     if (!query) return tools;
 
@@ -67,7 +70,7 @@
     const result = new Map<string, IConfigValue[]>();
 
     for (const [toolType, categories] of tools) {
-      if (view === "popover" && toolType !== mode) continue;
+      if (tools.has(mode) && toolType !== mode) continue;
 
       const matching = categories.filter(
         (cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q),

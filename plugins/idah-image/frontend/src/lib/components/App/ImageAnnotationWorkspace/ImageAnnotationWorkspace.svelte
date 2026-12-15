@@ -590,7 +590,7 @@
               onEditValue(value.category as string | undefined, mode, value.properties as Record<string, unknown>)}
             disabled={false}
           />
-        {:else}
+        {:else if showPopOver}
           <AnnotationSidebar
             view="popover"
             class="rounded-t-lg"
