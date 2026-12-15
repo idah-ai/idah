@@ -35,6 +35,7 @@ export const resources = [
 
   /** SETTINGS */
   "setting:account_settings",
+  "setting:storage_targets",
 
   /** SYNC */
   "sync:jobs",
@@ -50,4 +51,6 @@ export type ProjectMemberScope = {
   projectMemberRoles: ProjectMemberRole[];
 };
 
-export type Scope = (typeof scopes)[number] | { as_user: ProjectMemberScope };
+export type NamedScope = (typeof scopes)[number];
+
+export type Scope = NamedScope | { as_user: ProjectMemberScope };

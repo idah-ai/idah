@@ -6,6 +6,7 @@ import type {
   ICommandDriverV2,
   IConfig,
   IDatasetInfo,
+  IEntryWorkTime,
   IIdahDriverV2,
   IMediaInfo,
   IToolbarDriverV2,
@@ -91,6 +92,8 @@ export class IdahDriverV2 implements IIdahDriverV2 {
   private _workflowName: string;
   private _allowedNoteFeed: string[] = [];
   private _entryStatus: string;
+  private _timeTracking: Record<string, number> | null;
+  private _workTimes: IEntryWorkTime[];
   private _mode = "editor";
   private _ready = false;
 
@@ -118,6 +121,8 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     workflowName: string;
     allowedNoteFeed?: string[];
     entryStatus: string;
+    timeTracking: Record<string, number> | null;
+    workTimes: IEntryWorkTime[];
   }) {
     this._id = opts.id;
     this._entryName = opts.entryName;
@@ -130,6 +135,8 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this._workflowName = opts.workflowName;
     this._allowedNoteFeed = opts.allowedNoteFeed ?? [];
     this._entryStatus = opts.entryStatus;
+    this._timeTracking = opts.timeTracking;
+    this._workTimes = opts.workTimes;
     this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality);
     this.rpc.setErrorObserver((err) => {
       this.syncErrorListeners.forEach((cb) => cb(err));
@@ -327,6 +334,15 @@ export class IdahDriverV2 implements IIdahDriverV2 {
   get entryStatus(): string {
     return this._entryStatus;
   }
+
+  get timeTracking(): Record<string, number> | null {
+    return this._timeTracking;
+  }
+
+  get workTimes(): IEntryWorkTime[] {
+    return this._workTimes;
+  }
+
   get mode(): string {
     return this._mode;
   }
@@ -398,7 +414,26 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       (this.command as CommandDriverAdapter).openPalette();
       return true;
     }
+
     return this.command.resolveKeyEvent(event, this._mode);
+  }
+
+  /**
+   * Fire-and-forget activity ping for time tracking.
+   * Sends at most one request per 2-minute slot (throttled client-side).
+   * The server floors the time to the even minute; an empty ping is enough.
+   */
+  #lastNotifySlot = 0;
+  notifyActivity(): void {
+    const SLOT = 120; // 2 minutes in seconds
+    const now = Date.now();
+    const currentSlot = Math.floor(now / (SLOT * 1000));
+    if (currentSlot === this.#lastNotifySlot) return;
+    this.#lastNotifySlot = currentSlot;
+
+    entriesBackendDataSource.activity(this._id).catch(() => {
+      // Swallow — fire-and-forget; server-side mutation hooks cover real work.
+    });
   }
 
   // ── Private helpers ───────────────────────────────────────────────────
@@ -448,6 +483,12 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       get entryStatus() {
         return driver.entryStatus;
       },
+      get timeTracking() {
+        return driver.timeTracking;
+      },
+      get workTimes() {
+        return driver.workTimes;
+      },
       get mode() {
         return driver.mode;
       },
@@ -483,6 +524,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       onSyncError: driver.onSyncError.bind(driver),
       getFilteredConfig: driver.getFilteredConfig.bind(driver),
       handleKeydown: driver.handleKeydown.bind(driver),
+      notifyActivity: driver.notifyActivity.bind(driver),
     };
   }
 }
@@ -498,12 +540,11 @@ import { NotesDriverAdapter } from "./adapter/notes";
 import { ToolbarDriverAdapter } from "./adapter/toolbar";
 import { StatsDriverAdapter } from "./adapter/stats";
 import { SettingsDriverAdapter } from "./adapter/settings.svelte";
-
 import { workflowsBasePath } from "@/data/model/dataset/workflows/record";
 
-export async function createIdahDriverV2(entryId: string): Promise<IIdahDriverV2> {
+export async function createIdahDriverV2(entryId: string): Promise<IdahDriverV2> {
   const latestEntryRes = await entriesBackendDataSource.get(entryId, {
-    included: ["dataset", "dataset.project"],
+    included: ["dataset", "dataset.project", "entry_work_times"],
     noCache: true,
   });
 
@@ -573,6 +614,14 @@ export async function createIdahDriverV2(entryId: string): Promise<IIdahDriverV2
     workflowName,
     allowedNoteFeed,
     entryStatus: entry.status,
+    timeTracking: entry.time_tracking ?? null,
+    workTimes: (entry.entry_work_times ?? []).map((wt) => ({
+      accountId: wt.account_id,
+      email: wt.email,
+      wfStep: wt.wf_step,
+      seconds: wt.seconds,
+      sessionStartedAt: wt.session_started_at,
+    })),
   });
 
   return driver;
