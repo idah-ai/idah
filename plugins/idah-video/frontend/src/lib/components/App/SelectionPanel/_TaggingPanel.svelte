@@ -9,7 +9,7 @@
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
 
   import { getDriver } from "$lib/state/driver.svelte";
-  import { withPropertyDefaults } from "$lib/utils/property-defaults";
+  import { createPropertyDraft, updatePropertyDraft } from "$lib/utils/property-defaults";
   import { annotation } from "$lib/state/annotation.svelte";
   import { selection } from "$lib/state/selection.svelte";
 
@@ -64,7 +64,7 @@
     if (currentFrame !== prevFrame) {
       prevFrame = currentFrame;
       frameCreateDraft = {};
-      frameDraftInput = {};
+      frameDraftInput = createPropertyDraft().input;
     }
   });
 
@@ -79,7 +79,7 @@
   });
 
   $effect(() => {
-    rootDraftInput = {};
+    rootDraftInput = createPropertyDraft().input;
     rootDraft = entryRootAnnotation
       ? { category: entryRootAnnotation.category, properties: entryRootAnnotation.properties }
       : {};
@@ -122,10 +122,9 @@
   // we only surface feedback when a change was dropped because it was incomplete.
   function onRootChange(next: IVideoAnnotationValue, propertyId?: string) {
     if (!entryRootAnnotation) {
-      if (next.properties && propertyId !== undefined) {
-        rootDraftInput = { ...rootDraftInput, [propertyId]: next.properties[propertyId] };
-      }
-      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, rootDraftInput) };
+      const draft = updatePropertyDraft(getDriver(), ENTRY_ROOT, next.category, rootDraftInput, next.properties, propertyId);
+      rootDraftInput = draft.input;
+      next = { ...next, properties: draft.properties };
     }
     rootDraft = next;
     saveError = null;
@@ -136,10 +135,9 @@
 
   function handleFrameCreate(next: IVideoAnnotationValue, propertyId?: string) {
     if (next.category && !usedFrameCategories.has(next.category)) {
-      if (next.properties && propertyId !== undefined) {
-        frameDraftInput = { ...frameDraftInput, [propertyId]: next.properties[propertyId] };
-      }
-      next = { ...next, properties: withPropertyDefaults(getDriver(), VIDEO_FRAME, next.category, frameDraftInput) };
+      const draft = updatePropertyDraft(getDriver(), VIDEO_FRAME, next.category, frameDraftInput, next.properties, propertyId);
+      frameDraftInput = draft.input;
+      next = { ...next, properties: draft.properties };
     }
     frameCreateDraft = next;
     saveError = null;
@@ -149,7 +147,7 @@
     } else {
       // Successful create (or no handler): return to the frame list view.
       frameCreateDraft = {};
-      frameDraftInput = {};
+      frameDraftInput = createPropertyDraft().input;
     }
   }
 

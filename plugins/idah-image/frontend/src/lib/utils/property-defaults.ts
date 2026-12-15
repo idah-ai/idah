@@ -47,3 +47,25 @@ export function withPropertyDefaults(
     if (seeded.size === before) return seeded.size > 0 ? properties : values;
   }
 }
+
+type PropertyDraft = {
+  input: Record<string, unknown>;
+  properties: Record<string, unknown>;
+};
+
+export function createPropertyDraft(): PropertyDraft {
+  return { input: {}, properties: {} };
+}
+
+/** Keep explicit edits separate so defaults can be recalculated for each category. */
+export function updatePropertyDraft(
+  driver: Pick<IIdahDriverV2, "getFilteredConfig">,
+  shapeType: string,
+  category: string | undefined,
+  input: PropertyDraft["input"],
+  properties?: PropertyDraft["properties"],
+  propertyId?: string,
+): PropertyDraft {
+  const nextInput = properties && propertyId !== undefined ? { ...input, [propertyId]: properties[propertyId] } : input;
+  return { input: nextInput, properties: withPropertyDefaults(driver, shapeType, category, nextInput) };
+}

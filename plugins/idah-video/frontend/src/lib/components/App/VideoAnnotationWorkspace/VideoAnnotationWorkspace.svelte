@@ -7,7 +7,7 @@
   import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/Resizable";
 
   import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
-  import { withPropertyDefaults } from "$lib/utils/property-defaults";
+  import { createPropertyDraft, updatePropertyDraft } from "$lib/utils/property-defaults";
   import { resolveEntryRoot, resolveFrame, isTaggingValueComplete } from "$lib/utils/tagging-annotations";
   import {
     findClosestAnnotationInGroup,
@@ -100,9 +100,10 @@
   }));
 
   function resetPending() {
+    const draft = createPropertyDraft();
     pendingCategory = undefined;
-    pendingValue = {};
-    pendingInput = {};
+    pendingValue = draft.properties;
+    pendingInput = draft.input;
   }
 
   /** Whether the user can confirm the current annotation creation (has category + all required properties filled). */
@@ -303,12 +304,10 @@
       selection.selectAnnotation(entryRoot.value as any);
 
     const isDraft = !selAnnotation && !selGroup;
-    if (isDraft && properties && propertyId !== undefined) {
-      pendingInput = { ...pendingInput, [propertyId]: properties[propertyId] };
-    }
-    const effectiveProperties = isDraft
-      ? withPropertyDefaults(getDriver(), valueMode, category, pendingInput)
-      : (properties ?? annotationValue.properties);
+    const draft = isDraft ? updatePropertyDraft(getDriver(), valueMode, category, pendingInput, properties, propertyId) : undefined;
+    if (draft) pendingInput = draft.input;
+
+    const effectiveProperties = draft?.properties ?? properties ?? annotationValue.properties;
     const requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,

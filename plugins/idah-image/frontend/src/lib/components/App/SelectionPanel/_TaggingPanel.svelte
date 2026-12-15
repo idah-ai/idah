@@ -8,7 +8,7 @@
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
 
   import { getDriver } from "$lib/state/driver.svelte";
-  import { withPropertyDefaults } from "$lib/utils/property-defaults";
+  import { createPropertyDraft, updatePropertyDraft } from "$lib/utils/property-defaults";
   import { annotation } from "$lib/state/annotation.svelte";
 
   import { ENTRY_ROOT, type IImageAnnotationRecord, type IImageAnnotationValue } from "$lib/types";
@@ -34,7 +34,7 @@
   // missing. The draft still shows the user's edit, but the record is unchanged.
   let saveError = $state<string | null>(null);
   $effect(() => {
-    draftInput = {};
+    draftInput = createPropertyDraft().input;
     draftValue = entryRootAnnotation
       ? { category: entryRootAnnotation.category, properties: entryRootAnnotation.properties }
       : {};
@@ -47,10 +47,9 @@
 
   function onChange(next: IImageAnnotationValue, propertyId?: string) {
     if (!entryRootAnnotation) {
-      if (next.properties && propertyId !== undefined) {
-        draftInput = { ...draftInput, [propertyId]: next.properties[propertyId] };
-      }
-      next = { ...next, properties: withPropertyDefaults(getDriver(), ENTRY_ROOT, next.category, draftInput) };
+      const draft = updatePropertyDraft(getDriver(), ENTRY_ROOT, next.category, draftInput, next.properties, propertyId);
+      draftInput = draft.input;
+      next = { ...next, properties: draft.properties };
     }
     draftValue = next;
     saveError = null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { IConfigProperty } from "$idah/v2/types";
-import { withPropertyDefaults } from "./property-defaults";
+import { createPropertyDraft, updatePropertyDraft, withPropertyDefaults } from "./property-defaults";
 
 const occlusion: IConfigProperty = {
   id: "occlusion",
@@ -108,5 +108,53 @@ describe("new annotation property defaults", () => {
     };
     const input = { detail: "explicit" };
     expect(withPropertyDefaults(driver, "box", "car", input)).toEqual(input);
+  });
+});
+
+describe("draft property input", () => {
+  const driver = {
+    getFilteredConfig: (_shape: string, draft: Record<string, unknown>) => ({
+      values: [],
+      properties: [
+        occlusion,
+        {
+          ...occlusion,
+          id: "detail",
+          format: { ...occlusion.format, default_option_id: draft.category === "car" ? "none" : "partial" },
+        },
+      ],
+    }),
+  };
+
+  it("keeps an explicitly cleared field empty when applying defaults", () => {
+    const draft = updatePropertyDraft(driver, "box", "car", createPropertyDraft().input);
+    const cleared = updatePropertyDraft(driver, "box", "car", draft.input, { detail: "none" }, "occlusion");
+
+    expect(cleared.properties).toStrictEqual({ occlusion: undefined, detail: "none" });
+  });
+
+  it("keeps an explicit pick and recalculates untouched defaults on a category change", () => {
+    const draft = updatePropertyDraft(driver, "box", "car", createPropertyDraft().input);
+    const picked = updatePropertyDraft(
+      driver,
+      "box",
+      "car",
+      draft.input,
+      { ...draft.properties, occlusion: "partial" },
+      "occlusion",
+    );
+    const recategorized = updatePropertyDraft(driver, "box", "truck", picked.input, picked.properties);
+
+    expect(recategorized.properties).toStrictEqual({ occlusion: "partial", detail: "partial" });
+  });
+
+  it("restores defaults in a fresh draft after the previous draft is discarded", () => {
+    const draft = updatePropertyDraft(driver, "box", "car", createPropertyDraft().input, {}, "occlusion");
+    const freshDraft = createPropertyDraft();
+    const restarted = updatePropertyDraft(driver, "box", "car", freshDraft.input);
+
+    expect(draft.properties).toStrictEqual({ occlusion: undefined, detail: "none" });
+    expect(freshDraft.properties).toStrictEqual({});
+    expect(restarted.properties).toStrictEqual({ occlusion: "none", detail: "none" });
   });
 });
