@@ -68,6 +68,8 @@
     const result = new Map<string, IConfigValue[]>();
 
     for (const [toolType, categories] of tools) {
+      if (view === "popover" && toolType !== mode) continue;
+
       const matching = categories.filter(
         (cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q),
       );
@@ -108,6 +110,14 @@
       categorySearch.value = value;
     }
   }
+
+  function handleSearchKeydown(event: KeyboardEvent) {
+    // Prevent Enter in the popover search input from confirming the annotation.
+    if (view === "popover" && event.key === "Enter" && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
 </script>
 
 {#if view === "sidebar" && history.open}
@@ -115,7 +125,7 @@
 {:else}
 <Sidebar variant="inset" collapsible="none" class={cn(view === "sidebar" && "w-full", className)}>
   {#if tools.has(mode) || selAnnotation}
-    <SidebarHeader>
+    <SidebarHeader onkeydown={handleSearchKeydown}>
       <InputField
         name={view === "popover" ? "input/plugin/creation-search" : "input/plugin/search"}
         placeholder="Search"
@@ -127,6 +137,7 @@
             <CircleXIcon
               class="hover:cursor-pointer"
               onclick={() => {
+                clearTimeout(debounceTimer);
                 writeQuery("");
               }}
             />
