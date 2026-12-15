@@ -46,7 +46,6 @@
 
   // Variables
   let mode = $derived(viewport.mode);
-  let selAnnotation = $derived(selection.value);
 
   let tools = $derived(
     new Map<string, IConfigValue[]>(
@@ -124,28 +123,26 @@
   <HistoryPanel />
 {:else}
 <Sidebar variant="inset" collapsible="none" class={cn(view === "sidebar" && "w-full", className)}>
-  {#if tools.has(mode) || selAnnotation}
-    <SidebarHeader onkeydown={handleSearchKeydown}>
-      <InputField
-        name={view === "popover" ? "input/plugin/creation-search" : "input/plugin/search"}
-        placeholder="Search"
-        value={query}
-        oninput={searchCategory}
-      >
-        {#snippet suffixIcon()}
-          {#if query}
-            <CircleXIcon
-              class="hover:cursor-pointer"
-              onclick={() => {
-                clearTimeout(debounceTimer);
-                writeQuery("");
-              }}
-            />
-          {/if}
-        {/snippet}
-      </InputField>
-    </SidebarHeader>
-  {/if}
+  <SidebarHeader onkeydown={handleSearchKeydown}>
+    <InputField
+      name={view === "popover" ? "input/plugin/creation-search" : "input/plugin/search"}
+      placeholder="Search"
+      value={query}
+      oninput={searchCategory}
+    >
+      {#snippet suffixIcon()}
+        {#if query}
+          <CircleXIcon
+            class="hover:cursor-pointer"
+            onclick={() => {
+              clearTimeout(debounceTimer);
+              writeQuery("");
+            }}
+          />
+        {/if}
+      {/snippet}
+    </InputField>
+  </SidebarHeader>
 
   <SidebarContent>
     {#each filteredTools as [tool, categories] (tool)}
