@@ -764,7 +764,6 @@
       if (stackChanged) {
         _hoverStack = newStack;
         _hoverStackIndex = 0;
-        _isCycling = false;
         _stackHighlightedId = newStack.length > 0 ? newStack[0] : null;
       }
     }
@@ -853,7 +852,6 @@
     if (_hoverStack.length <= 1) return;
     const newIndex = (_hoverStackIndex + direction + _hoverStack.length) % _hoverStack.length;
     _hoverStackIndex = newIndex;
-    _isCycling = true;
 
     const targetId = _hoverStack[newIndex];
     _stackHighlightedId = targetId;
@@ -1303,11 +1301,6 @@
    * Set to the same as native hover when not cycling.
    */
   let _stackHighlightedId: string | null = $state(null);
-  /** Whether the user is currently cycling (Alt+Click/Scroll) through a stack. */
-  let _isCycling: boolean = $state(false);
-
-  /** Derived: the number of annotations stacked under the cursor. */
-  let _stackCount = $derived(_hoverStack.length);
 
   /** The currently targeted annotation ID in the stack. */
   let _targetedId = $derived.by((): string | null => {
@@ -1619,39 +1612,6 @@
       already excludes hidden annotations, so their labels disappear with them.
     -->
     <AnnotationLabels annotations={visibleAnnotations} />
-
-    <!-- Stack count badge: shown when multiple annotations are stacked under cursor -->
-    {#if _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE}
-      {@const invScale = 1 / viewport.workspace.transform.scale}
-      {@const badgeSceneX = sceneMousePosition[0] + 16 * invScale}
-      {@const badgeSceneY = sceneMousePosition[1] - 16 * invScale}
-      <g pointer-events="none" transform="translate({badgeSceneX}, {badgeSceneY}) scale({invScale})" style:user-select="none">
-        <rect
-          x="-14"
-          y="-10"
-          width="28"
-          height="20"
-          rx="10"
-          fill="rgba(0,0,0,0.75)"
-          stroke="rgba(255,255,255,0.3)"
-          stroke-width="1"
-        />
-        <text
-          x="0"
-          y="4"
-          text-anchor="middle"
-          style:font-size="12px"
-          style:font-weight="bold"
-          style:fill="#fff"
-          style:font-family="system-ui, sans-serif"
-          style:paint-order="stroke"
-          style:stroke="rgba(0, 0, 0, 0.85)"
-          style:stroke-width="3px"
-          style:stroke-linecap="round"
-          style:stroke-linejoin="round"
-        >×{_hoverStack.length}</text>
-      </g>
-    {/if}
   </svg>
 
   <!-- Layer 3: Brush cursor overlay (above everything) -->
