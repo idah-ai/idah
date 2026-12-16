@@ -16,9 +16,9 @@ export class AccountSettingsManager {
   // All loaded settings, keyed by (plugin, key) → { id, value }. A composite key
   // is required because the same key can appear under several plugins.
   private settings = new SvelteMap<string, { id: string; value: AccountSettingValue }>();
-  private entrySettings = new Map<string, AccountSettingValue>();
-  private sharedSettings = new Map<string, AccountSettingValue>();
-  private pendingWrites = new Map<string, Promise<void>>();
+  private entrySettings = new SvelteMap<string, AccountSettingValue>();
+  private sharedSettings = new SvelteMap<string, AccountSettingValue>();
+  private pendingWrites = new SvelteMap<string, Promise<void>>();
 
   // Live command-name → shortcut map. SAME reactive object handed to
   // CommandManagerV2. Mutated in place so the reference never changes.
