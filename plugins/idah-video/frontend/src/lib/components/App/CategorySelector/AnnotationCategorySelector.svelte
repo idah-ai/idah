@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CircleXIcon } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
 
   import InputField from "$lib/components/ui/Forms/fields/input/InputField.svelte";
   import Sidebar from "$lib/components/ui/Sidebar/Sidebar.svelte";
@@ -48,9 +49,6 @@
 
   // Variables
   let mode = $derived(viewport.mode);
-  let selAnnotation = $derived(
-    selection.value?.type === "annotation" ? (selection.value as any).annotation : undefined,
-  );
 
   let tools = $derived(
     new Map<string, IConfigValue[]>(
@@ -60,21 +58,25 @@
     ),
   );
 
+  let popoverQuery = $state("");
+  let query = $derived(view === "popover" ? popoverQuery : categorySearch.value);
+
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
-  let filteredTools = $derived.by(() => {
-    const query = categorySearch.value;
-    if (!query) return tools;
+  onDestroy(() => clearTimeout(debounceTimer));
 
+  let filteredTools = $derived.by(() => {
     const q = query.toLowerCase();
     const result = new Map<string, IConfigValue[]>();
 
     for (const [toolType, categories] of tools) {
-      const matching = categories.filter(
-        (cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q),
-      );
+      if (tools.has(mode) && toolType !== mode) continue;
 
-      if (matching.length > 0) {
+      const matching = q
+        ? categories.filter((cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q))
+        : categories;
+
+      if (!q || matching.length > 0) {
         result.set(toolType, matching);
       }
     }
@@ -99,19 +101,24 @@
   function searchCategory(e: Event) {
     const value = (e.currentTarget as HTMLInputElement).value;
 
-    // Clear existing timer
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-
-    // Set new timer for debounced search (200ms delay)
-    debounceTimer = setTimeout(() => {
-      categorySearch.value = value;
-    }, 200);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => writeQuery(value), 200);
   }
 
-  function clearSearch() {
-    categorySearch.clear();
+  function writeQuery(value: string) {
+    if (view === "popover") {
+      popoverQuery = value;
+    } else {
+      categorySearch.value = value;
+    }
+  }
+
+  function handleSearchKeydown(event: KeyboardEvent) {
+    // Prevent Enter in the popover search input from confirming the annotation.
+    if (view === "popover" && event.key === "Enter" && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 </script>
 
@@ -119,41 +126,46 @@
   <HistoryPanel />
 {:else}
   <Sidebar variant="inset" collapsible="none" class={cn(view === "sidebar" && "w-full", className)}>
-    {#if !tools.has(mode) || selAnnotation}
-      <SidebarHeader>
-        <InputField
-          name="input/plugin/search"
-          placeholder="Search"
-          value={categorySearch.value}
-          oninput={(e) => searchCategory(e)}
-        >
-          {#snippet suffixIcon()}
-            {#if categorySearch.value}
-              <CircleXIcon class="hover:cursor-pointer" onclick={clearSearch} />
-            {/if}
-          {/snippet}
-        </InputField>
-      </SidebarHeader>
-    {/if}
+    <SidebarHeader onkeydown={handleSearchKeydown}>
+      <InputField
+        name={view === "popover" ? "input/plugin/creation-search" : "input/plugin/search"}
+        placeholder="Search"
+        value={query}
+        oninput={searchCategory}
+      >
+        {#snippet suffixIcon()}
+          {#if query}
+            <CircleXIcon
+              class="hover:cursor-pointer"
+              onclick={() => {
+                clearTimeout(debounceTimer);
+                writeQuery("");
+              }}
+            />
+          {/if}
+        {/snippet}
+      </InputField>
+    </SidebarHeader>
 
     <SidebarContent>
       {#each filteredTools as [tool, categories] (tool)}
-        {#if !filteredTools.has(mode) || (filteredTools.has(mode) && tool == mode) || mode == "entry:root"}
-          <CategoryTree
-            {view}
-            {db}
-            {items}
-            modalityShape={tool}
-            {categories}
-            selectedCategory={tool == "entry:root" && !(tool == mode)
-              ? entryRoot.value?.category
-              : annotationValue.category}
-            onSelectCategory={(selected) => categorySelection(tool, selected)}
-            {onSelectAnnotationGroup}
-            {onDeleteAnnotation}
-          />
-        {/if}
+        <CategoryTree
+          {view}
+          {db}
+          {items}
+          modalityShape={tool}
+          {categories}
+          selectedCategory={tool == "entry:root" && !(tool == mode)
+            ? entryRoot.value?.category
+            : annotationValue.category}
+          onSelectCategory={(selected) => categorySelection(tool, selected)}
+          {onSelectAnnotationGroup}
+          {onDeleteAnnotation}
+        />
       {/each}
+      {#if query && filteredTools.size === 0}
+        <p class="text-muted-foreground px-2 py-4 text-center text-sm">No categories found.</p>
+      {/if}
     </SidebarContent>
   </Sidebar>
 {/if}
