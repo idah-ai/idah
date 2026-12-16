@@ -27,7 +27,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import { isAnnotationLabelVisible, labelAnchorPx, resolveAnnotationLabel } from "$lib/utils/label";
-  import { LABEL_FONT, measureText, wrapText } from "$lib/utils/text-wrap";
+  import { LABEL_FONT, wrapText } from "$lib/utils/text-wrap";
 
   type Props = { annotations: IAnnotationRecord[] };
   let { annotations }: Props = $props();
@@ -37,8 +37,6 @@
   const FONT_SIZE = 12;
   const LINE_HEIGHT = 14;
   const MAX_WIDTH = 200;
-  const PADDING_X = 5;
-  const PADDING_Y = 3;
   const SHAPE_INSET = 5;
 
   let w = $derived(media.width);
@@ -104,7 +102,7 @@
 </script>
 
 {#each labels as label (label.id)}
-  <!-- Counter-scale so the text, background, and padding stay constant on screen. -->
+  <!-- Counter-scale so the text size and line spacing stay constant on screen. -->
   <g transform="translate({label.x} {label.y}) scale({invScale})">
     {#if label.unresolved}
       <!--
@@ -138,14 +136,6 @@
         </HoverCard.Content>
       </HoverCard.Root>
     {:else if label.lines.length}
-      {@const width = Math.max(...label.lines.map((line) => measureText(line, LABEL_FONT))) + PADDING_X * 2}
-      <rect
-        {width}
-        height={label.lines.length * LINE_HEIGHT + PADDING_Y * 2}
-        rx={3}
-        fill="rgba(0, 0, 0, 0.65)"
-        pointer-events="none"
-      />
       <!--
         paint-order:stroke draws the outline behind the glyphs, which is what
         keeps the text readable over arbitrary video content. Same treatment as
@@ -154,8 +144,8 @@
         meant for the shape beneath it.
       -->
       <text
-        x={PADDING_X}
-        y={PADDING_Y}
+        x={0}
+        y={0}
         style:font-family="sans-serif"
         style:font-size="{FONT_SIZE}px"
         style:font-weight="bold"
@@ -171,7 +161,7 @@
         style:user-select="none"
       >
         {#each label.lines as line, i (i)}
-          <tspan x={PADDING_X} dy={i === 0 ? 0 : LINE_HEIGHT}>{line}</tspan>
+          <tspan x={0} dy={i === 0 ? 0 : LINE_HEIGHT}>{line}</tspan>
         {/each}
       </text>
     {/if}
