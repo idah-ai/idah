@@ -150,15 +150,54 @@ describe("annotationLabel", () => {
     expect(result!.text).toBe("Vehicle / Commercial / Heavy Goods Vehicle");
   });
 
-  it("keeps slashes in a configured label within one hierarchy segment", () => {
-    const result = annotationLabel({ category: "vehicle/hatchback" }, () => ({
-      id: "vehicle/hatchback",
-      label: "Compact car / hatchback",
+  it("uses the configured display labels for root, intermediate, and leaf categories", () => {
+    const labels = new Map([
+      ["vehicle", "Road Vehicles"],
+      ["vehicle/commercial", "Commercial Fleet"],
+      ["vehicle/commercial/truck", "Delivery Truck / Lorry"],
+    ]);
+    const result = annotationLabel({ category: "vehicle/commercial/truck" }, (id) => ({
+      id,
+      label: labels.get(id),
     }));
 
     expect(result).toEqual({
-      text: "Vehicle / Compact car / hatchback",
-      segments: ["Vehicle", "Compact car / hatchback"],
+      text: "Road Vehicles / Commercial Fleet / Delivery Truck / Lorry",
+      segments: ["Road Vehicles", "Commercial Fleet", "Delivery Truck / Lorry"],
+      unresolved: false,
+    });
+  });
+
+  it("matches the sidebar for a synthetic parent and a configured lowercase label", () => {
+    const category = { id: "check-cate/internal-new", label: "new" };
+    const result = annotationLabel({ category: category.id }, (id) => id === category.id ? category : null);
+
+    expect(result).toEqual({
+      text: "Check Cate / New",
+      segments: ["Check Cate", "New"],
+      unresolved: false,
+    });
+  });
+
+  it("falls back independently when a hierarchy level has no display label", () => {
+    const result = annotationLabel({ category: "vehicle/commercial/truck" }, (id) => {
+      if (id === "vehicle") return { id, label: "Road Vehicles" };
+      if (id === "vehicle/commercial/truck") return { id, label: "" };
+      return null;
+    });
+
+    expect(result?.segments).toEqual(["Road Vehicles", "Commercial", "Truck"]);
+    expect(result?.unresolved).toBe(false);
+  });
+
+  it("keeps slashes in a configured label within one hierarchy segment", () => {
+    const result = annotationLabel({ category: "vehicle/hatchback" }, (id) =>
+      id === "vehicle/hatchback" ? { id, label: "Compact car / hatchback" } : null,
+    );
+
+    expect(result).toEqual({
+      text: "Vehicle / Compact Car / Hatchback",
+      segments: ["Vehicle", "Compact Car / Hatchback"],
       unresolved: false,
     });
   });

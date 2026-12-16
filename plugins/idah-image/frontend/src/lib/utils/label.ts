@@ -9,6 +9,8 @@
 import { getDriver } from "$lib/state/driver.svelte";
 import type { LabelVisibility } from "$lib/state/ui.svelte";
 import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_POLYGON } from "$lib/types";
+import { categoryForShape } from "$lib/utils/annotation";
+import { humanize } from "$lib/utils/string";
 import { centroid, rotatePoint, type Point } from "$lib/utils/math/point";
 import { pointInPolygon } from "$lib/components/App/Viewport/Shapes/Polygon/utils";
 import { polygonVisualCenter } from "$lib/utils/math/polylabel";
@@ -43,17 +45,12 @@ export function isAnnotationLabelVisible(
   return label.unresolved || (visibility !== "never" && normalVisibility);
 }
 
-/** Uppercase the first character, matching categoryValueToLabel's own segment casing. */
-function capitalize(s: string): string {
-  return s.slice(0, 1).toUpperCase() + s.slice(1);
-}
-
 /**
  * Resolve the label text for an annotation.
  *
  * Returns null when the annotation has no category at all — a floating
  * "Uncategorized" is noise on canvas. A category that IS set but missing from
- * the label config is a real data problem, so it renders the raw path with
+ * the label config is a real data problem, so it returns the display path with
  * `unresolved: true` rather than being silently hidden.
  *
  * @param getCategory Looks up a category id in the label config.
@@ -67,18 +64,22 @@ export function annotationLabel(
 
   const category = getCategory(raw);
 
-  const segments = (category?.id ?? raw).split("/").map(capitalize);
-  if (category?.label) segments[segments.length - 1] = category.label;
+  const parts = (category?.id ?? raw).split("/");
+  let path = "";
+  const segments = parts.map((part, index) => {
+    path = index === 0 ? part : `${path}/${part}`;
+    const level = index === parts.length - 1 ? category : getCategory(path);
+    return humanize(level?.label || part);
+  });
 
   return { text: segments.join(" / "), segments, unresolved: !category };
 }
 
 /** Convenience wrapper resolving the category against the driver's label config. */
 export function resolveAnnotationLabel(annotation: LabelAnnotation): AnnotationLabel | null {
-  return annotationLabel(annotation, (categoryId: string) => {
-    const config = getDriver().config[annotation?.shape_type ?? ""];
-    return config?.values?.find((v) => v.id === categoryId) ?? null;
-  });
+  return annotationLabel(annotation, (categoryId) =>
+    categoryForShape(getDriver().config, annotation.shape_type ?? "", categoryId),
+  );
 }
 
 /** Inset top-left label anchor in media pixels. */
