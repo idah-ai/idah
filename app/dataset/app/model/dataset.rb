@@ -21,6 +21,19 @@ module Dataset
     field :feedback_configuration, type: Hash, readonly: true
     field :workflow_configuration, type: Hash
 
+    # Input-only fields: the API accepts them, the repository drops them before
+    # an insert or update, and they read as null in responses. Later steps
+    # consume them (a template id or a config to move onto, and the base version
+    # an optimistic save is based on).
+    field :base_version_id, type: [String, NilClass]
+    field :label_config_template_id, type: [String, NilClass]
+    field :source_dataset_id, type: [String, NilClass]
+
+    # The version the dataset points at, and a counter bumped on every move.
+    # Both are set by the service, never by the client, so they are hidden.
+    field :label_config_version_id, type: String, readonly: true, visible: false
+    field :label_config_generation, type: Integer, readonly: true, visible: false
+
     field :status, type: String, readonly: true
     field :progress, type: Float, readonly: true
 
@@ -68,31 +81,58 @@ module Dataset
     self.table = "datasets"
     self.resource = Resource::Dataset::Datasets
 
+    # Attributes that are not columns of `datasets`: the computed config and the
+    # input-only fields the API accepts. Dropped before every insert and update.
+    NON_COLUMN_ATTRIBUTES = %i[
+      labeling_configuration
+      base_version_id
+      label_config_template_id
+      source_dataset_id
+    ].freeze
+
+    # Every read (find, index, included: [:dataset]) carries the config computed
+    # from the version the dataset points at. There is no view; the subquery is
+    # added here so every read path gets it. `update`, `delete` and `insert`
+    # ignore the added select.
+    def table
+      super.select_all(:datasets).select_append(
+        Sequel.lit(
+          "(SELECT v.labeling_configuration FROM label_config_versions v " \
+          "WHERE v.id = datasets.label_config_version_id)"
+        ).as(:labeling_configuration)
+      )
+    end
+
     def configured_categories(project_id:, dataset_ids: nil, by_dataset: false)
-      collection = scoped(:read).where(project_id:)
-      collection = collection.where(id: dataset_ids) if dataset_ids
-      expanded = collection.select(:id, :labeling_configuration).from_self(alias: :d)
-                           .cross_join(Sequel.lit(<<~SQL))
-                             LATERAL jsonb_each(
-                               CASE WHEN jsonb_typeof(d.labeling_configuration) = 'object'
-                                    THEN d.labeling_configuration ELSE '{}'::jsonb END
-                             ) AS tool(key, config)
-                           SQL
-                           .cross_join(Sequel.lit(<<~SQL))
-                             LATERAL jsonb_array_elements(
-                               CASE WHEN jsonb_typeof(tool.config->'values') = 'array'
-                                    THEN tool.config->'values' ELSE '[]'::jsonb END
-                             ) AS item(value)
-                           SQL
-                           .where(Sequel.lit(<<~SQL))
-                             jsonb_typeof(tool.config) = 'object'
-                             AND jsonb_typeof(item.value) = 'object'
-                             AND jsonb_typeof(item.value->'id') = 'string'
-                             AND item.value->>'id' <> ''
-                           SQL
-                           .select(Sequel.lit("d.id AS dataset_id"),
-                                   Sequel.lit("item.value->>'id' AS category"),
-                                   Sequel.lit("COALESCE(NULLIF(item.value->>'label', ''), item.value->>'id') AS label"))
+      collection = scoped(:read).where(Sequel[:datasets][:project_id] => project_id)
+      collection = collection.where(Sequel[:datasets][:id] => dataset_ids) if dataset_ids
+      expanded = collection
+                 .select(Sequel[:datasets][:id].as(:id),
+                         Sequel[:v][:labeling_configuration].as(:labeling_configuration))
+                 .join(Sequel[:label_config_versions].as(:v),
+                       Sequel[:v][:id] => Sequel[:datasets][:label_config_version_id])
+                 .from_self(alias: :d)
+                 .cross_join(Sequel.lit(<<~SQL))
+                   LATERAL jsonb_each(
+                     CASE WHEN jsonb_typeof(d.labeling_configuration) = 'object'
+                          THEN d.labeling_configuration ELSE '{}'::jsonb END
+                   ) AS tool(key, config)
+                 SQL
+                 .cross_join(Sequel.lit(<<~SQL))
+                   LATERAL jsonb_array_elements(
+                     CASE WHEN jsonb_typeof(tool.config->'values') = 'array'
+                          THEN tool.config->'values' ELSE '[]'::jsonb END
+                   ) AS item(value)
+                 SQL
+                 .where(Sequel.lit(<<~SQL))
+                   jsonb_typeof(tool.config) = 'object'
+                   AND jsonb_typeof(item.value) = 'object'
+                   AND jsonb_typeof(item.value->'id') = 'string'
+                   AND item.value->>'id' <> ''
+                 SQL
+                 .select(Sequel.lit("d.id AS dataset_id"),
+                         Sequel.lit("item.value->>'id' AS category"),
+                         Sequel.lit("COALESCE(NULLIF(item.value->>'label', ''), item.value->>'id') AS label"))
       columns = by_dataset ? %i[dataset_id category] : [:category]
       expanded.from_self(alias: :configured_category_rows).group(*columns)
               .select(
@@ -400,6 +440,54 @@ module Dataset
           changed_category_ids: changed_category_ids
         )
       end
+    end
+
+    protected
+
+    # Insert the dataset row and, when the caller gave no version id, its own
+    # version 1. The dataset id is generated here when a caller (a spec fixture)
+    # gives none, instead of relying on the database default. The dataset row is
+    # inserted first: the version -> dataset key is not deferred, while the
+    # dataset -> version key is.
+    def create_impl(attributes)
+      with_db_mode :rw do
+        attributes = attributes.dup
+        id = attributes[:id] || UUIDv7.generate
+        attributes[:id] = id
+
+        config = attributes.delete(:labeling_configuration)
+        attributes = drop_non_column_attributes(attributes)
+
+        insert_version = attributes[:label_config_version_id].nil?
+        if insert_version
+          attributes[:label_config_version_id] = UUIDv7.generate
+        end
+
+        table.insert(attributes)
+
+        if insert_version
+          client do |db|
+            db[:label_config_versions].insert(
+              id: attributes[:label_config_version_id],
+              dataset_id: id,
+              version: 1,
+              labeling_configuration: config || Sequel.pg_jsonb({})
+            )
+          end
+        end
+
+        id.to_s
+      end
+    end
+
+    def update_impl(id, attributes, scope:)
+      super(id, drop_non_column_attributes(attributes), scope:)
+    end
+
+    private
+
+    def drop_non_column_attributes(attributes)
+      attributes.reject { |key, _| NON_COLUMN_ATTRIBUTES.include?(key.to_sym) }
     end
   end
 end

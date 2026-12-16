@@ -147,12 +147,11 @@ RSpec.describe Entry::Service, database: true do
 
   it "ignores irregular tool and values JSON while retaining valid categories", as: :project_owner do
     id = create_dataset(project_id, "Empty")
-    datasets.update!(
+    # The config is not a column: it is written as the dataset's next version.
+    LabelConfigVersion::Service.new(system).write_dataset_version(
       id,
-      { labeling_configuration: {
-        "bad-tool" => "unexpected", "bad-values" => { values: "unexpected" },
-        "valid" => { values: [{ id: "bike", label: "Bike" }] }
-      } }
+      { "bad-tool" => "unexpected", "bad-values" => { values: "unexpected" },
+        "valid" => { values: [{ id: "bike", label: "Bike" }] } }
     )
     rows, = described_class.new(current_auth_context).category_counts({ project_id: })
     expect(rows.find { |row| row.category == "bike" }.annotation_count).to eq(0)

@@ -120,7 +120,8 @@ RSpec.describe EntryStats::Service, database: true do
     end
 
     let!(:ds_id) do
-      dataset_repo.update!(dataset_id, { labeling_configuration: config })
+      # The config is not a column: write it as the dataset's next version.
+      LabelConfigVersion::Service.new(auth_context).write_dataset_version(dataset_id, config)
       dataset_id
     end
 

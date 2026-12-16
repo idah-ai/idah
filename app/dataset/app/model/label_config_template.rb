@@ -12,17 +12,69 @@ module LabelConfigTemplate
     field :labeling_configuration, type: Hash
     field :modality, type: String
 
+    # Input-only fields: the API accepts them, the repository drops them before
+    # an insert or update, and they read as null in responses. Later steps
+    # consume them (Save as template copies a dataset's config; a save carries
+    # the base version it is based on).
+    field :base_version_id, type: [String, NilClass]
+    field :source_dataset_id, type: [String, NilClass]
+
+    # The template's highest version number, computed from `label_config_versions`
+    # (nil when the template has no version yet).
+    field :latest_version, type: [Integer, NilClass], readonly: true
+
     field :created_by_id, type: Integer, readonly: true
     field :updated_by_id, type: Integer, readonly: true
     field :created_at, type: Time, readonly: true
     field :updated_at, type: Time, readonly: true
+
+    field :archived_at, type: [Time, NilClass], readonly: true
   end
 
   class Repository < Verse::Sequel::Repository
     self.table = "label_config_templates"
     self.resource = Resource::Dataset::LabelConfigTemplates
 
+    # Attributes that are not columns of `label_config_templates`: the computed
+    # config and version number, and the input-only fields the API accepts.
+    NON_COLUMN_ATTRIBUTES = %i[
+      labeling_configuration
+      latest_version
+      base_version_id
+      source_dataset_id
+    ].freeze
+
     encoder :labeling_configuration, Verse::Sequel::JsonEncoder
+
+    # Every read carries the config computed from the template's highest
+    # version, plus that version's number. There is no view; the subqueries are
+    # added here so every read path gets them. `update`, `delete` and `insert`
+    # ignore the added select.
+    def table
+      super.select_all(:label_config_templates).select_append(
+        Sequel.lit(
+          "(SELECT MAX(v.version) FROM label_config_versions v " \
+          "WHERE v.template_id = label_config_templates.id)"
+        ).as(:latest_version),
+        Sequel.lit(
+          "(SELECT v.labeling_configuration FROM label_config_versions v " \
+          "WHERE v.template_id = label_config_templates.id " \
+          "ORDER BY v.version DESC LIMIT 1)"
+        ).as(:labeling_configuration)
+      )
+    end
+
+    # Locks the template row for update within the current transaction, then
+    # returns the hydrated record. Used to serialize version numbering.
+    def lock!(id, scope: scoped(:update))
+      with_db_mode :rw do
+        row = scope.where(self.class.primary_key => id).for_update.first
+
+        raise Verse::Error::NotFound, "Template not found" unless row
+
+        self.class.model_class.new(decode(row))
+      end
+    end
 
     def scoped(action)
       auth_context.can!(action, self.class.resource) do |scope|
@@ -67,6 +119,22 @@ module LabelConfigTemplate
         account_id:,
         roles: %w[project_owner]
       )
+    end
+
+    protected
+
+    def create_impl(attributes)
+      super(drop_non_column_attributes(attributes))
+    end
+
+    def update_impl(id, attributes, scope:)
+      super(id, drop_non_column_attributes(attributes), scope:)
+    end
+
+    private
+
+    def drop_non_column_attributes(attributes)
+      attributes.reject { |key, _| NON_COLUMN_ATTRIBUTES.include?(key.to_sym) }
     end
   end
 end

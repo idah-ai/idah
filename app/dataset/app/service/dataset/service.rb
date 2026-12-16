@@ -5,7 +5,8 @@ module Dataset
     use datasets: Dataset::Repository,
         projects: Project::Repository,
         entries: Entry::Repository,
-        annotations: Annotation::Repository
+        annotations: Annotation::Repository,
+        label_config_versions: LabelConfigVersion::Service
     use_system project_members: ProjectMember::Repository,
                note_feeds: NoteFeed::Repository,
                annotations_system: Annotation::Repository
@@ -58,9 +59,18 @@ module Dataset
       attributes[:project_id] = record.project.id
       # attributes[:created_by_email] ||= auth_context.metadata[:email]
 
+      # The dataset and its own version 1 reference each other, so both are
+      # inserted in one transaction. The version id is generated here and set on
+      # the dataset before the insert; the repository then skips writing a
+      # version of its own.
+      config = attributes[:labeling_configuration] || {}
+      version_id = UUIDv7.generate
+      attributes[:label_config_version_id] = version_id
+
       datasets.transaction do
-        id = datasets.create(attributes)
-        datasets.find(id)
+        datasets.create(attributes)
+        label_config_versions.create_dataset_version(attributes[:id], config, id: version_id)
+        datasets.find(attributes[:id])
       end
     end
 
@@ -68,6 +78,14 @@ module Dataset
       datasets.transaction do
         old_dataset = datasets.find!(record.id)
         DeliveryDate.validate!(record.attributes, old_dataset.delivery_date)
+
+        # The config is not a column: a config update writes the dataset's next
+        # version and moves the dataset onto it. The repository drops the
+        # attribute from the update below.
+        if record.attributes.key?(:labeling_configuration)
+          label_config_versions.write_dataset_version(record.id, record.attributes[:labeling_configuration])
+        end
+
         datasets.update!(record.id, record.attributes)
 
         if record.attributes.key?(:labeling_configuration)
@@ -140,9 +158,21 @@ module Dataset
       datasets.transaction do
         now = Time.now
 
+        # `duping_dataset.fields` carries the source's config and version
+        # pointer, which the new dataset must not inherit, plus sweep and
+        # submitted-count state that a fresh copy must not show.
+        fields = duping_dataset.fields.except(
+          :labeling_configuration,
+          :label_config_version_id,
+          :label_config_generation,
+          :syncing_stats,
+          :syncing_stats_at,
+          :entries_submitted_count
+        )
+
         dataset_id = datasets.create(
           {
-            **duping_dataset.fields,
+            **fields,
             delivery_date: nil,
             id: UUIDv7.generate,
             name: dataset_name || "#{duping_dataset.name} - duplicated",

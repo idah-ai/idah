@@ -189,7 +189,8 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
       it "keeps metadata and rows correct for #{total} Datasets" do
         ids = Array.new(total) { UUIDv7.generate }.sort
         datasets.client do |db|
-          db[:datasets].multi_insert(
+          insert_datasets(
+            db,
             ids.map do |id|
               { id: id, project_id: project_id, name: "Dataset", modality: "video",
                 workflow_configuration: Sequel.pg_jsonb({}), labeling_configuration: Sequel.pg_jsonb({}) }
@@ -218,14 +219,15 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
     it "returns recoverable metadata after records disappear from a later page" do
       ids = Array.new(11) { UUIDv7.generate }.sort
       datasets.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           ids.map { |id|
             { id: id, project_id: project_id, name: "Dataset", modality: "video",
               workflow_configuration: Sequel.pg_jsonb({}), labeling_configuration: Sequel.pg_jsonb({}) }
           }
         )
-        db[:datasets].where(id: ids.last).delete
       end
+      datasets.client { |db| db[:datasets].where(id: ids.last).delete }
       get "/datasets?#{Rack::Utils.build_nested_query(
         filter: { project_id: project_id }, page: { number: 2, size: 10 }, count: true
       )}"
@@ -281,7 +283,8 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
 
     it "returns exact counts above 1000 without list pagination" do
       datasets.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           Array.new(1001) do
             { id: UUIDv7.generate, project_id: project_id, modality: "video", labeling_configuration: "{}",
               workflow_configuration: "{}", delivery_date: Date.new(2026, 11, 16) }

@@ -10,6 +10,13 @@ RSpec.describe Dataset::Service, database: true do
   let(:repo) { Dataset::Repository.new(auth_context) }
   let(:project_repo) { Project::Repository.new(auth_context) }
 
+  # The dataset -> version key is DEFERRABLE INITIALLY DEFERRED, so inside the
+  # spec's rolled-back transaction it is never checked at commit. Force the
+  # pending checks now, to prove a dataset and its version were both written.
+  def check_deferred_constraints!
+    repo.client { |db| db.execute("SET CONSTRAINTS ALL IMMEDIATE") }
+  end
+
   let!(:project_id) do
     project_repo.create(
       name: "Test Project",
@@ -119,6 +126,7 @@ RSpec.describe Dataset::Service, database: true do
       dataset = subject.create(record)
       expect(dataset.modality).to eq("image_labeling")
       expect(dataset.labels).to eq(["cat", "dog"])
+      check_deferred_constraints!
     end
   end
 
@@ -386,6 +394,7 @@ RSpec.describe Dataset::Service, database: true do
       duplicated = subject.duplicate(original_dataset_id)
       expect(duplicated.delivery_date).to be_nil
       expect(repo.find!(original_dataset_id).delivery_date).to eq(date)
+      check_deferred_constraints!
     end
 
     it "duplicates the dataset with basic fields reset" do
@@ -397,6 +406,7 @@ RSpec.describe Dataset::Service, database: true do
       expect(duplicated.entries_total_count).to eq(0)
       expect(duplicated.entries_completed_count).to eq(0)
       expect(duplicated.entries_in_progress_count).to eq(0)
+      check_deferred_constraints!
     end
 
     it "calls duplicate on repository when dataset has entries" do
@@ -416,6 +426,7 @@ RSpec.describe Dataset::Service, database: true do
         entry_ids: [1, 2, 3],
         with_annotations: true
       )
+      check_deferred_constraints!
     end
 
     it "copies the feedback configuration to the duplicated dataset" do
@@ -431,6 +442,7 @@ RSpec.describe Dataset::Service, database: true do
       expect(duplicated.feedback_configuration).to eq(
         aB3kF9mN2q: { label: "Fix this", description: "Annotation is misaligned" }
       )
+      check_deferred_constraints!
     end
   end
 

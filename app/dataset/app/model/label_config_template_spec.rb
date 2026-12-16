@@ -165,5 +165,53 @@ RSpec.describe LabelConfigTemplate, database: true do
         expect(result.first.name).to eq("Org 1 Template")
       end
     end
+
+    # The config is not a column of `label_config_templates`: every read computes
+    # it, and the latest version number, from the template's highest version.
+    describe "computed labeling_configuration and latest_version" do
+      let(:versions) { LabelConfigVersion::Service.new(system_auth_context) }
+
+      it "reads a nil config and nil latest_version when the template has no version" do
+        record = template_repo.find!(template_org1)
+
+        expect(record.labeling_configuration).to be_nil
+        expect(record.latest_version).to be_nil
+      end
+
+      it "find carries the latest version's config and number" do
+        versions.create_template_version(template_org1, { "tools" => ["bbox"] })
+        versions.write_template_version(template_org1, { "tools" => ["polygon"] })
+
+        record = template_repo.find!(template_org1)
+
+        expect(record.labeling_configuration).to eq(tools: ["polygon"])
+        expect(record.latest_version).to eq(2)
+      end
+
+      it "index carries the latest version's config and number" do
+        versions.create_template_version(template_org1, { "tools" => ["bbox"] })
+
+        record = template_repo.index({ organization_id: 1 }).first
+
+        expect(record.labeling_configuration).to eq(tools: ["bbox"])
+        expect(record.latest_version).to eq(1)
+      end
+
+      it "drops computed and input-only attributes before the insert" do
+        id = template_repo.create(
+          organization_id: 1,
+          name: "With extras",
+          modality: "idah-video",
+          labeling_configuration: {},
+          created_by_id: 1,
+          updated_by_id: 1,
+          latest_version: 99,
+          base_version_id: "base",
+          source_dataset_id: "source"
+        )
+
+        expect(template_repo.find!(id).latest_version).to be_nil
+      end
+    end
   end
 end

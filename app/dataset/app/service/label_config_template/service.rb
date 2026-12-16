@@ -2,7 +2,8 @@
 
 module LabelConfigTemplate
   class Service < Verse::Service::Base
-    use templates: LabelConfigTemplate::Repository
+    use templates: LabelConfigTemplate::Repository,
+        label_config_versions: LabelConfigVersion::Service
     use_system system_project_members: ProjectMember::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
@@ -30,8 +31,12 @@ module LabelConfigTemplate
       attributes[:created_by_id] = account_id
       attributes[:updated_by_id] = account_id
 
+      # The config is not a column: it is written as the template's version 1.
+      config = attributes[:labeling_configuration] || {}
+
       templates.transaction do
         id = templates.create(attributes)
+        label_config_versions.create_template_version(id, config)
         templates.find!(id)
       end
     end
@@ -40,8 +45,16 @@ module LabelConfigTemplate
       attributes = record.attributes
       attributes[:updated_by_id] = auth_context.metadata[:id]
 
-      templates.update!(record.id, attributes)
-      templates.find!(record.id)
+      templates.transaction do
+        # A config update writes the template's next version when it differs
+        # from the latest one. The repository drops the attribute below.
+        if attributes.key?(:labeling_configuration)
+          label_config_versions.write_template_version(record.id, attributes[:labeling_configuration])
+        end
+
+        templates.update!(record.id, attributes)
+        templates.find!(record.id)
+      end
     end
 
     def delete(id)
