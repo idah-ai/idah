@@ -10,6 +10,7 @@ export const accountSettingsType = "setting:account_settings";
 @type(accountSettingsType)
 export class AccountSettingRecord extends Record {
   @field() public account_id!: string;
+  @field() public entry_id!: string | null;
   @field() public key!: string;
   @field() public plugin!: string;
   @field() public value!: AccountSettingValue;
@@ -29,13 +30,19 @@ export const accountSettingBackendDataSource = createBackendDataSource(AccountSe
   // path for every account setting — no update-by-id, and new settings need no
   // backfill since the row is created on first write. Mirrors the noteFeeds
   // custom-write shape (parse + return the record, invalidate the list cache).
-  upsert: async (key: string, value: AccountSettingRecord["value"], plugin = "") => {
+  upsert: async (
+    key: string,
+    value: AccountSettingRecord["value"],
+    plugin = "",
+    options: { entryId?: string; keepalive?: boolean } = {},
+  ) => {
     const res = await fetch(`${accountSettingsBasePath}/upsert`, {
       method: "POST",
+      keepalive: options.keepalive,
       body: JSON.stringify({
         data: {
           type: accountSettingsType,
-          attributes: { key, plugin, value },
+          attributes: { key, plugin, value, entry_id: options.entryId },
         },
       }),
       headers: { "Content-Type": "application/vnd.api+json" },

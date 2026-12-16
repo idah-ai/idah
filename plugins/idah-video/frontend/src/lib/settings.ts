@@ -2,9 +2,8 @@
 // settings.ts — Register video-specific settings with the V2 driver
 //
 // Called once on init(driver). Contributes the sliders/options shown in the
-// core topbar Settings menu. The values live here in the plugin's ui store
-// (localStorage-backed, except opacity and label visibility which are
-// session-only); core only renders the controls and calls get/set.
+// core topbar Settings menu. Sliders preview changes in the UI state and
+// persist the final value when the editor commits it.
 // ---------------------------------------------------------------------------
 import type { IIdahDriverV2 } from "$idah/v2/types";
 import type { LabelVisibility } from "./state/ui.svelte";
@@ -12,6 +11,7 @@ import { ui } from "./state/ui.svelte";
 
 // Account-settings key for the persisted category label visibility.
 const CATEGORY_LABEL_VISIBILITY_KEY = "annotation:category.label-visibility";
+const ANNOTATION_OPACITY_KEY = "annotation-opacity";
 
 export function registerSettings(driver: IIdahDriverV2): void {
   // NOTE: these descriptors are NOT type-checked here — the setting types are
@@ -28,7 +28,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             type: "slider",
             key: "video-opacity",
             label: "Opacity",
-            description: "Fade the video image. Resets to 100 each time the plugin loads.",
+            description: "Fade the video image. Saved for this entry.",
             subSection: "Video",
             default: 100,
             min: 0,
@@ -36,13 +36,14 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoOpacity,
             set: (v: number) => (ui.videoOpacity = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-opacity", v),
           },
           {
             type: "slider",
             key: "video-contrast",
             label: "Contrast",
             description:
-              "Adjust the video image contrast. 0 is normal; -100 is fully gray; +100 is double the contrast. Resets to 0 each time the plugin loads.",
+              "Adjust the video image contrast. 0 is normal; -100 is fully gray; +100 is double the contrast. Saved for this entry.",
             subSection: "Video",
             default: 0,
             min: -100,
@@ -50,13 +51,14 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoContrast,
             set: (v: number) => (ui.videoContrast = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-contrast", v),
           },
           {
             type: "slider",
             key: "video-brightness",
             label: "Brightness",
             description:
-              "Adjust the video image brightness. 0 is normal; -100 is fully black; +100 is double the brightness. Resets to 0 each time the plugin loads.",
+              "Adjust the video image brightness. 0 is normal; -100 is fully black; +100 is double the brightness. Saved for this entry.",
             subSection: "Video",
             default: 0,
             min: -100,
@@ -64,13 +66,14 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoBrightness,
             set: (v: number) => (ui.videoBrightness = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-brightness", v),
           },
           {
             type: "slider",
             key: "video-saturation",
             label: "Saturation",
             description:
-              "Adjust the video color saturation. 0 is normal; -100 is grayscale; +100 is double the saturation. Resets to 0 each time the plugin loads.",
+              "Adjust the video color saturation. 0 is normal; -100 is grayscale; +100 is double the saturation. Saved for this entry.",
             subSection: "Video",
             default: 0,
             min: -100,
@@ -78,13 +81,14 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoSaturation,
             set: (v: number) => (ui.videoSaturation = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-saturation", v),
           },
           {
             type: "slider",
             key: "video-gamma",
             label: "Gamma",
             description:
-              "Adjust the video gamma correction. 0 is normal; negative values brighten shadows; positive values deepen shadows. Resets to 0 each time the plugin loads.",
+              "Adjust the video gamma correction. 0 is normal; negative values brighten shadows; positive values deepen shadows. Saved for this entry.",
             subSection: "Video",
             default: 0,
             min: -100,
@@ -92,13 +96,14 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoGamma,
             set: (v: number) => (ui.videoGamma = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-gamma", v),
           },
           {
             type: "slider",
             key: "video-hue",
             label: "Hue",
             description:
-              "Rotate the video hue. 0 is normal; -100 shifts hues -180°; +100 shifts hues +180°. Resets to 0 each time the plugin loads.",
+              "Rotate the video hue. 0 is normal; -100 shifts hues -180°; +100 shifts hues +180°. Saved for this entry.",
             subSection: "Video",
             default: 0,
             min: -100,
@@ -106,6 +111,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             step: 1,
             get: () => ui.videoHue,
             set: (v: number) => (ui.videoHue = v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-hue", v),
           },
           {
             type: "options",
@@ -177,16 +183,17 @@ export function registerSettings(driver: IIdahDriverV2): void {
           // ── Annotations ──────────────────────────────────────────────
           {
             type: "slider",
-            key: "annotation-opacity",
+            key: ANNOTATION_OPACITY_KEY,
             label: "Opacity",
             description:
-              "Fade the fill of annotations — the border stroke stays fully visible. Resets to 100 each time the plugin loads.",
+              "Fade the fill of annotations — the border stroke stays fully visible. Shared across image and video entries.",
             subSection: "Annotations",
             min: 0,
             max: 100,
             step: 1,
             get: () => ui.annotationOpacity,
             set: (v: number) => (ui.annotationOpacity = v),
+            persist: (v: number) => driver.accountSettings.upsertShared(ANNOTATION_OPACITY_KEY, v),
           },
           {
             type: "options",
@@ -229,13 +236,24 @@ export function registerSettings(driver: IIdahDriverV2): void {
   });
 }
 
-// Seed ui.labelVisibility from the persisted account setting. Called once from
-// init(), after core has awaited accountSettings.load(), so the value is present.
-// Plugin and core live in separate Svelte runtimes, so this is a one-time read
-// rather than a reactive subscription.
+// Core loads preferences before init. Always apply defaults so a prior entry
+// cannot leave values behind when the plugin is reused.
 export function hydrateSettings(driver: IIdahDriverV2): void {
+  const settings = driver.accountSettings;
+  ui.videoOpacity = savedSlider(settings.getForEntry?.("video-opacity"), 100, 0);
+  ui.videoContrast = savedSlider(settings.getForEntry?.("video-contrast"), 0, -100);
+  ui.videoBrightness = savedSlider(settings.getForEntry?.("video-brightness"), 0, -100);
+  ui.videoSaturation = savedSlider(settings.getForEntry?.("video-saturation"), 0, -100);
+  ui.videoGamma = savedSlider(settings.getForEntry?.("video-gamma"), 0, -100);
+  ui.videoHue = savedSlider(settings.getForEntry?.("video-hue"), 0, -100);
+  ui.annotationOpacity = savedSlider(settings.getShared?.(ANNOTATION_OPACITY_KEY), 100, 0);
+
   const v = driver.accountSettings.get<LabelVisibility>(CATEGORY_LABEL_VISIBILITY_KEY);
-  if (v === "always" || v === "hover" || v === "never") {
-    ui.labelVisibility = v;
-  }
+  ui.labelVisibility = v === "always" || v === "hover" ? v : "never";
+}
+
+function savedSlider(value: unknown, fallback: number, min: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= 100
+    ? value
+    : fallback;
 }

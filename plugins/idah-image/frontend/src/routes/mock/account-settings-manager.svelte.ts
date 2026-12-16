@@ -30,6 +30,18 @@ export class AccountSettingsManager implements IAccountSettingsDriverV2 {
   // Mock: no backend, so nothing is persisted.
   async upsert(_key: string, _value: AccountSettingValue): Promise<void> {}
 
+  getForEntry<T extends AccountSettingValue>(_key: string): T | undefined {
+    return undefined;
+  }
+
+  async upsertForEntry(_key: string, _value: AccountSettingValue): Promise<void> {}
+
+  getShared<T extends AccountSettingValue>(_key: string): T | undefined {
+    return undefined;
+  }
+
+  async upsertShared(_key: string, _value: AccountSettingValue): Promise<void> {}
+
   // Mock: nothing to load — overrides start empty and live only in memory.
   async load(_accountId: string): Promise<void> {}
 

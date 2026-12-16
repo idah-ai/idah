@@ -16,12 +16,18 @@ export class AccountSettingsManager {
   // All loaded settings, keyed by (plugin, key) → { id, value }. A composite key
   // is required because the same key can appear under several plugins.
   private settings = new SvelteMap<string, { id: string; value: AccountSettingValue }>();
+  private entrySettings = new Map<string, AccountSettingValue>();
+  private sharedSettings = new Map<string, AccountSettingValue>();
+  private pendingWrites = new Map<string, Promise<void>>();
 
   // Live command-name → shortcut map. SAME reactive object handed to
   // CommandManagerV2. Mutated in place so the reference never changes.
   private overrides = $state<Record<string, string>>({});
 
-  constructor(private readonly plugin: string) {}
+  constructor(
+    private readonly plugin: string,
+    private readonly entryId?: string,
+  ) {}
 
   getShortcutOverrides(): Record<string, string> {
     return this.overrides;
@@ -42,20 +48,73 @@ export class AccountSettingsManager {
     this.settings.set(this.#mapKey(key), { id: data.id, value: data.value });
   }
 
+  getForEntry<T extends AccountSettingValue>(key: string): T | undefined {
+    return this.entrySettings.get(key) as T | undefined;
+  }
+
+  getShared<T extends AccountSettingValue>(key: string): T | undefined {
+    return this.sharedSettings.get(key) as T | undefined;
+  }
+
+  async upsertForEntry(key: string, value: AccountSettingValue): Promise<void> {
+    if (!this.entryId) throw new Error("Entry settings require an active entry");
+    const entryId = this.entryId;
+    await this.#orderedWrite(`entry:${key}`, async () => {
+      const { data } = await accountSettingBackendDataSource.upsert(key, value, this.plugin, { entryId, keepalive: true });
+      this.entrySettings.set(key, data.value);
+    });
+  }
+
+  async upsertShared(key: string, value: AccountSettingValue): Promise<void> {
+    await this.#orderedWrite(`shared:${key}`, async () => {
+      const { data } = await accountSettingBackendDataSource.upsert(key, value, "", { keepalive: true });
+      this.sharedSettings.set(key, data.value);
+    });
+  }
+
+  // Preserve commit order when repeated changes to one slider overlap.
+  async #orderedWrite(key: string, write: () => Promise<void>): Promise<void> {
+    const previous = this.pendingWrites.get(key);
+    const pending = previous ? previous.catch(() => {}).then(write) : write();
+    this.pendingWrites.set(key, pending);
+    try {
+      await pending;
+    } finally {
+      if (this.pendingWrites.get(key) === pending) this.pendingWrites.delete(key);
+    }
+  }
+
   async load(accountId: string): Promise<void> {
     if (!accountId) return;
 
-    const res = await accountSettingBackendDataSource.list({
-      filters: { account_id: accountId },
-    });
+    const [account, entry] = await Promise.allSettled([
+      accountSettingBackendDataSource.list({ filters: { account_id: accountId }, noCache: true }),
+      this.entryId
+        ? accountSettingBackendDataSource.list({
+            filters: { account_id: accountId, entry_id: this.entryId },
+            noCache: true,
+          })
+        : undefined,
+    ]);
 
     this.settings.clear();
-    for (const rec of res.data) {
-      if (rec.plugin !== this.plugin) continue;
-      this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
+    this.sharedSettings.clear();
+    this.entrySettings.clear();
+    if (account.status === "fulfilled") {
+      for (const rec of account.value.data) {
+        if (rec.plugin === "") this.sharedSettings.set(rec.key, rec.value);
+        if (rec.plugin === this.plugin) this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
+      }
+    }
+    if (entry.status === "fulfilled") {
+      for (const rec of entry.value?.data ?? []) {
+        if (rec.plugin === this.plugin) this.entrySettings.set(rec.key, rec.value);
+      }
     }
 
     this.#syncOverridesFromStore();
+    if (account.status === "rejected") throw account.reason;
+    if (entry.status === "rejected") throw entry.reason;
   }
 
   async setShortcut(name: string, shortcut: string): Promise<void> {

@@ -53,10 +53,7 @@ class UIState {
   #renderMode = createLocalStorageStore<RenderMode>("idah-image:settings:render-mode", "bilinear");
   #timeDisplay = createLocalStorageStore<TimeDisplay>("idah-image:settings:time-display", "frames");
 
-  // Opacity and filters are intentionally session-only (in-memory): they reset
-  // to the default on every plugin load/registration instead of persisting to
-  // localStorage. Plain reactive fields — no getter/setter needed since nothing
-  // is saved.
+  // The settings descriptors hydrate and save these reactive fields.
   annotationOpacity = $state(100);
   imageOpacity = $state(100);
   imageContrast = $state(0);

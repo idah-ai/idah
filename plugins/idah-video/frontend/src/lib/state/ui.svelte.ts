@@ -51,10 +51,7 @@ class UIState {
   #renderMode = createLocalStorageStore<RenderMode>("idah-video:settings:render-mode", "bilinear");
   #timeDisplay = createLocalStorageStore<TimeDisplay>("idah-video:settings:time-display", "frames");
 
-  // Opacity and contrast are intentionally session-only (in-memory): they reset
-  // to the default on every plugin load/registration instead of persisting to
-  // localStorage. Plain reactive fields — no getter/setter needed since nothing
-  // is saved.
+  // The settings descriptors hydrate and save these reactive fields.
   annotationOpacity = $state(100);
   videoOpacity = $state(100);
   videoContrast = $state(0);

@@ -44,6 +44,7 @@
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
   import { NoteFeedRecord, noteFeedsBackendDataSource } from "@/data/model/dataset/notes/feeds/record";
   import { refetches } from "@/utils/refetch";
+  import { showActionFailedToast } from "@/utils/error/error.toasts";
 
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
   import type { EntryWorkflowStep } from "@/data/model/dataset/entries/constants";
@@ -178,6 +179,9 @@
     for (const item of items) {
       if (item.default !== undefined && item.get() !== item.default) {
         item.set(item.default as never);
+        if (item.type === "slider") {
+          void item.persist?.(item.default).catch(showActionFailedToast);
+        }
         changed = true;
       }
     }
@@ -493,6 +497,7 @@
                         step={item.step}
                         value={settingValues[key] as number}
                         onValueChange={(v) => commitSetting(() => item.set(v))}
+                        onValueCommit={() => void item.persist?.(item.get()).catch(showActionFailedToast)}
                         class={item.key.endsWith("-hue") ? "hue-slider flex-1" : "flex-1"}
                         disabled={disabledMap[key]}
                       />
