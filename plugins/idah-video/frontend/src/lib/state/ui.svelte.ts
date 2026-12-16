@@ -68,10 +68,10 @@ class UIState {
   gridEnabled = $state(false);
   #gridSize = createLocalStorageStore("idah-video:settings:grid-size", 100);
   #gridOpacity = createLocalStorageStore("idah-video:settings:grid-opacity", 100);
-  /** Grid line hue in degrees (0–360). Default 0 (red). */
-  #gridColorHue = createLocalStorageStore("idah-video:settings:grid-color-hue", 0);
+  /** Grid line hue in degrees (0–360). Default 210 (blue). */
+  #gridColorHue = createLocalStorageStore("idah-video:settings:grid-color-hue", 210);
   /** Grid line brightness: 0 = very dark, 50 = pure hue, 100 = light tint. */
-  #gridBrightness = createLocalStorageStore("idah-video:settings:grid-brightness", 25);
+  #gridBrightness = createLocalStorageStore("idah-video:settings:grid-brightness", 50);
 
   get gridSize() { return this.#gridSize.value; }
   set gridSize(v: number) { this.#gridSize.value = v; }
