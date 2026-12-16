@@ -590,7 +590,7 @@
               )}
             disabled={false}
           />
-        {:else}
+        {:else if showPopOver}
           <AnnotationSidebar
             view="popover"
             class="rounded-t-lg"
