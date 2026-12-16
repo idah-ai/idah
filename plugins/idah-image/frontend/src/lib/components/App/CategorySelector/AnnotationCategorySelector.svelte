@@ -64,19 +64,17 @@
   onDestroy(() => clearTimeout(debounceTimer));
 
   let filteredTools = $derived.by(() => {
-    if (!query) return tools;
-
     const q = query.toLowerCase();
     const result = new Map<string, IConfigValue[]>();
 
     for (const [toolType, categories] of tools) {
       if (tools.has(mode) && toolType !== mode) continue;
 
-      const matching = categories.filter(
-        (cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q),
-      );
+      const matching = q
+        ? categories.filter((cat) => cat.id.toLowerCase().includes(q) || cat.label?.toLowerCase().includes(q))
+        : categories;
 
-      if (matching.length > 0) {
+      if (!q || matching.length > 0) {
         result.set(toolType, matching);
       }
     }
@@ -149,20 +147,18 @@
 
   <SidebarContent>
     {#each filteredTools as [tool, categories] (tool)}
-      {#if !filteredTools.has(mode) || (filteredTools.has(mode) && tool == mode) || mode == "entry:root"}
-        <CategoryTree
-          {view}
-          {db}
-          {items}
-          modalityShape={tool}
-          {categories}
-          selectedCategory={tool == "entry:root" && !(tool == mode)
-            ? entryRoot.value?.category
-            : annotationValue.category}
-          onSelectCategory={(selected) => categorySelection(tool, selected)}
-          {onDeleteAnnotation}
-        />
-      {/if}
+      <CategoryTree
+        {view}
+        {db}
+        {items}
+        modalityShape={tool}
+        {categories}
+        selectedCategory={tool == "entry:root" && !(tool == mode)
+          ? entryRoot.value?.category
+          : annotationValue.category}
+        onSelectCategory={(selected) => categorySelection(tool, selected)}
+        {onDeleteAnnotation}
+      />
     {/each}
     {#if query && filteredTools.size === 0}
       <p class="text-muted-foreground px-2 py-4 text-center text-sm">No categories found.</p>
