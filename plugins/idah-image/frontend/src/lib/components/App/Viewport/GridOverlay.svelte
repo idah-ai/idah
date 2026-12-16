@@ -3,7 +3,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
 
-  let invScale = $derived(1 / viewport.workspace.transform.scale);
+  let invScale = $derived(3 / viewport.workspace.transform.scale);
 
   function hsla(hue: number, saturation: number, lightness: number, alpha: number): string {
     let h = ((hue % 360) + 360) % 360;
