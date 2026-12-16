@@ -60,7 +60,10 @@ export class AccountSettingsManager {
     if (!this.entryId) throw new Error("Entry settings require an active entry");
     const entryId = this.entryId;
     await this.#orderedWrite(`entry:${key}`, async () => {
-      const { data } = await accountSettingBackendDataSource.upsert(key, value, this.plugin, { entryId, keepalive: true });
+      const { data } = await accountSettingBackendDataSource.upsert(key, value, this.plugin, {
+        entryId,
+        keepalive: true,
+      });
       this.entrySettings.set(key, data.value);
     });
   }

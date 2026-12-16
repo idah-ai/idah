@@ -86,7 +86,9 @@ describe("AccountSettingsManager", () => {
 
     await Promise.all([video.load("account-1"), image.load("account-1")]);
 
-    expect(list).toHaveBeenCalledWith(expect.objectContaining({ filters: { account_id: "account-1", entry_id: "video-entry" } }));
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ filters: { account_id: "account-1", entry_id: "video-entry" } }),
+    );
     expect(video.getForEntry<number>("video-opacity")).toBe(35);
     expect(image.getForEntry<number>("video-opacity")).toBeUndefined();
     expect(video.getShared<number>("annotation-opacity")).toBe(0);
