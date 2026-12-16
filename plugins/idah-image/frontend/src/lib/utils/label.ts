@@ -9,8 +9,8 @@
 import { getDriver } from "$lib/state/driver.svelte";
 import type { LabelVisibility } from "$lib/state/ui.svelte";
 import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_POLYGON } from "$lib/types";
-import { categoryValueToLabel } from "$lib/utils/annotation";
-import { centroid, type Point } from "$lib/utils/math/point";
+import { centroid, rotatePoint, type Point } from "$lib/utils/math/point";
+import { pointInPolygon } from "$lib/components/App/Viewport/Shapes/Polygon/utils";
 import { polygonVisualCenter } from "$lib/utils/math/polylabel";
 
 /** Minimal structural view of an annotation — avoids coupling to the full record type. */
@@ -24,6 +24,7 @@ type LabelAnnotation = {
 /** A resolved category label. `unresolved` means the id is not in the label config. */
 export interface AnnotationLabel {
   text: string;
+  segments: string[];
   unresolved: boolean;
 }
 
@@ -47,11 +48,6 @@ function capitalize(s: string): string {
   return s.slice(0, 1).toUpperCase() + s.slice(1);
 }
 
-/** Last segment of a category path ("vehicle/commercial/truck" → "truck"). */
-function leafOf(categoryId: string): string {
-  return categoryId.split("/").pop() ?? categoryId;
-}
-
 /**
  * Resolve the label text for an annotation.
  *
@@ -71,18 +67,10 @@ export function annotationLabel(
 
   const category = getCategory(raw);
 
-  // NOTE: categoryValueToLabel(value) with ONE argument POPS the leaf segment —
-  // it is a parent-path helper. The second argument replaces the leaf instead,
-  // which is what yields the full path. Dropping it silently truncates every
-  // label; see the regression test in label.spec.ts.
-  if (category) {
-    return {
-      text: categoryValueToLabel(category.id, category.label || capitalize(leafOf(category.id))),
-      unresolved: false,
-    };
-  }
+  const segments = (category?.id ?? raw).split("/").map(capitalize);
+  if (category?.label) segments[segments.length - 1] = category.label;
 
-  return { text: categoryValueToLabel(raw, capitalize(leafOf(raw))), unresolved: true };
+  return { text: segments.join(" / "), segments, unresolved: !category };
 }
 
 /** Convenience wrapper resolving the category against the driver's label config. */
@@ -93,58 +81,67 @@ export function resolveAnnotationLabel(annotation: LabelAnnotation): AnnotationL
   });
 }
 
-/**
- * Centre point of the annotation, in media pixels. The label is rendered
- * horizontally centred and just below this point.
- *
- * The centre is rotation-invariant for every shape here — a box/ellipse rotates
- * about its own centre — so, unlike the old corner anchor, no explicit rotation
- * is needed. A polygon uses its visual centre (pole of inaccessibility) rather
- * than the vertex average, so the label sits inside even concave shapes.
- *
- * Returns null for masks (drawn to canvas, excluded from labelling) and for any
- * shape whose points are missing or malformed.
- */
-export function labelCenterPx(annotation: LabelAnnotation, w: number, h: number): Point | null {
-  const shape = annotation?.shape_args;
-  const points = (shape?.points ?? []) as Point[];
+/** Inset top-left label anchor in media pixels. */
+export function labelAnchorPx(annotation: LabelAnnotation, w: number, h: number, inset: number): Point | null {
+  const shape = annotation.shape_args;
+  const points = (shape?.points ?? []).map(([x, y]): Point => [x * w, y * h]);
 
-  switch (annotation?.shape_type) {
-    case IMAGE_BOUNDING_BOX: {
-      // Stored as 4 unrotated AABB corners plus a separate `angle`. Rotation is
-      // about the centroid, so the box centre is the corner centroid either way.
-      if (points.length < 4) return null;
-      return centroid(points.map(([x, y]): Point => [x * w, y * h]));
-    }
+  switch (annotation.shape_type) {
+    case IMAGE_BOUNDING_BOX:
+      return boxAnchor(points, shape?.angle ?? 0, inset);
 
     case IMAGE_ELLIPSE: {
-      // Stored as [[cx, cy], [rx, ry]] + angle — centroid and radii. The centre
-      // is (cx, cy); a rotation of the ellipse leaves it unchanged.
       if (points.length < 2) return null;
-      const [cx, cy] = points[0];
-      return [cx * w, cy * h];
+      const [center, [rx, ry]] = points;
+      const anchor: Point = [
+        center[0] - Math.max(0, rx - inset) * Math.SQRT1_2,
+        center[1] - Math.max(0, ry - inset) * Math.SQRT1_2,
+      ];
+      return rotatePoint(anchor, center, shape?.angle ?? 0);
     }
 
     case IMAGE_CIRCLE: {
-      // points = [[cx, cy]]; the centre is the point itself.
-      if (points.length < 1) return null;
-      const [cx, cy] = points[0];
-      return [cx * w, cy * h];
+      if (!points.length) return null;
+      const [x, y] = points[0];
+      const radius = (shape?.radius ?? 0.1) * Math.min(w, h);
+      const offset = Math.max(0, radius - inset) * Math.SQRT1_2;
+      return [x - offset, y - offset];
     }
 
-    case IMAGE_POLYGON: {
-      if (points.length < 2) return null;
-      return polygonVisualCenter(points.map(([x, y]): Point => [x * w, y * h]));
-    }
+    case IMAGE_POLYGON:
+      return polygonAnchor(points, inset);
 
-    case IMAGE_LINE: {
-      // A line has no interior; its centre is the midpoint of the endpoints.
-      if (points.length < 2) return null;
-      return centroid(points.map(([x, y]): Point => [x * w, y * h]));
-    }
+    case IMAGE_LINE:
+      // A line has no interior. Keep its label attached to the upper-left end.
+      return points.length < 2 ? null : towardCenter(topLeft(points), centroid(points), inset);
 
-    // IMAGE_MASK and anything unrecognised are not labelled.
     default:
       return null;
   }
+}
+
+function boxAnchor(points: Point[], angle: number, inset: number): Point | null {
+  if (points.length < 4) return null;
+  const center = centroid(points);
+  const x = Math.min(...points.map(([x]) => x));
+  const y = Math.min(...points.map(([, y]) => y));
+  return rotatePoint([Math.min(x + inset, center[0]), Math.min(y + inset, center[1])], center, angle);
+}
+
+function topLeft(points: Point[]): Point {
+  return points.reduce((best, point) => (point[0] + point[1] < best[0] + best[1] ? point : best));
+}
+
+function towardCenter([x, y]: Point, [cx, cy]: Point, inset: number): Point {
+  const distance = Math.hypot(cx - x, cy - y);
+  const fraction = distance ? Math.min(1, inset / distance) : 0;
+  return [x + (cx - x) * fraction, y + (cy - y) * fraction];
+}
+
+function polygonAnchor(points: Point[], inset: number): Point | null {
+  if (points.length < 2) return null;
+  const center = polygonVisualCenter(points);
+  const anchor = towardCenter(topLeft(points), center, inset);
+  // A concave outline can put the inset point outside the polygon.
+  return pointInPolygon(anchor, points) ? anchor : center;
 }
