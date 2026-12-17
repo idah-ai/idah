@@ -13,6 +13,7 @@ Verse.on_boot do
     NoteCommentsExpo,
     EntryStatsExpo,
     LabelConfigTemplatesExpo,
+    LabelConfigVersionsExpo,
     FeedbackConfigTemplatesExpo
   ].each(&:register)
 end

@@ -100,6 +100,11 @@ RSpec.configure do |config|
   )
   Verse::Spec.add_user(:annotator, "user", user_data: { id: 4, email: "annotator@example.com", name: "Annotator User" })
   Verse::Spec.add_user(:reviewer, "user", user_data: { id: 5, email: "reviewer@example.com", name: "Reviewer User" })
+  Verse::Spec.add_user(
+    :foreign_owner,
+    "user",
+    user_data: { id: 6, email: "foreign@example.com", name: "Foreign Owner User" }
+  )
   Verse::Spec.add_user(:anonymous, "anonymous")
 
   config.example_status_persistence_file_path = ".rspec_status"

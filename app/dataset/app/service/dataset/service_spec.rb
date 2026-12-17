@@ -9,6 +9,28 @@ RSpec.describe Dataset::Service, database: true do
 
   let(:repo) { Dataset::Repository.new(auth_context) }
   let(:project_repo) { Project::Repository.new(auth_context) }
+  let(:system) { Verse::Auth::Context[:system] }
+
+  # A config that passes the schema (each tool needs `values` and `properties`).
+  # `valid_config` is the input form (string keys); `valid_config_sym` is the
+  # decoded form the JSON encoder returns.
+  let(:valid_config) { { "tool" => { "values" => [{ "id" => "cat" }], "properties" => [] } } }
+  let(:valid_config_sym) { { tool: { values: [{ id: "cat" }], properties: [] } } }
+
+  # A template in the given organization/modality with a version 1 holding
+  # `valid_config`. Returns the template id.
+  def create_template(modality: "image_labeling", organization_id: 1)
+    template_id = LabelConfigTemplate::Repository.new(system).create(
+      organization_id: organization_id,
+      name: "Template",
+      modality: modality,
+      labeling_configuration: {},
+      created_by_id: 1,
+      updated_by_id: 1
+    ).to_i
+    LabelConfigVersion::Service.new(system).create_template_version(template_id, valid_config)
+    template_id
+  end
 
   # The dataset -> version key is DEFERRABLE INITIALLY DEFERRED, so inside the
   # spec's rolled-back transaction it is never checked at commit. Force the
@@ -128,6 +150,94 @@ RSpec.describe Dataset::Service, database: true do
       expect(dataset.labels).to eq(["cat", "dog"])
       check_deferred_constraints!
     end
+
+    it "points at a template's latest version when given a template id" do
+      template_id = create_template
+      version_id = LabelConfigVersion::Repository.new(system).latest_for_template(template_id).id
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          attributes: attributes.except(:labeling_configuration).merge(label_config_template_id: template_id),
+          relationships: { project: { data: { type: "projects", id: project_id } } }
+        }
+      )
+
+      dataset = subject.create(record)
+
+      expect(dataset.label_config_version_id).to eq(version_id)
+      expect(dataset.labeling_configuration).to eq(valid_config_sym)
+      check_deferred_constraints!
+    end
+
+    it "writes an own version 1 holding the given config" do
+      record = deserialize(
+        data: {
+          type: "datasets",
+          attributes: attributes.merge(labeling_configuration: valid_config),
+          relationships: { project: { data: { type: "projects", id: project_id } } }
+        }
+      )
+
+      dataset = subject.create(record)
+
+      expect(dataset.label_config_version_number).to eq(1)
+      expect(dataset.labeling_configuration).to eq(valid_config_sym)
+      check_deferred_constraints!
+    end
+
+    it "writes an empty own version 1 when given neither" do
+      record = deserialize(
+        data: {
+          type: "datasets",
+          attributes: attributes.except(:labeling_configuration),
+          relationships: { project: { data: { type: "projects", id: project_id } } }
+        }
+      )
+
+      dataset = subject.create(record)
+
+      expect(dataset.label_config_version_number).to eq(1)
+      expect(dataset.labeling_configuration).to eq({})
+      check_deferred_constraints!
+    end
+
+    it "rejects both a template id and a config" do
+      template_id = create_template
+      record = deserialize(
+        data: {
+          type: "datasets",
+          attributes: attributes.merge(label_config_template_id: template_id),
+          relationships: { project: { data: { type: "projects", id: project_id } } }
+        }
+      )
+
+      expect { subject.create(record) }.to raise_error(Verse::Error::ValidationFailed, /not both/)
+    end
+
+    it "ignores a client-sent version id" do
+      other_project = project_repo.create(
+        name: "Other", description: "x", created_by_email: "user@example.com", organization_id: 2
+      )
+      foreign_dataset_id = repo.create(attributes.merge(project_id: other_project))
+      foreign_version_id = repo.find!(foreign_dataset_id).label_config_version_id
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          attributes: attributes.except(:labeling_configuration).merge(
+            label_config_version_id: foreign_version_id, label_config_generation: 99
+          ),
+          relationships: { project: { data: { type: "projects", id: project_id } } }
+        }
+      )
+
+      dataset = subject.create(record)
+
+      expect(dataset.label_config_version_id).not_to eq(foreign_version_id)
+      expect(dataset.label_config_generation).to eq(0)
+      check_deferred_constraints!
+    end
   end
 
   describe "#show" do
@@ -161,96 +271,108 @@ RSpec.describe Dataset::Service, database: true do
       expect(updated_dataset.labels).to eq(["cat", "dog", "bird"])
     end
 
-    it "sets syncing_stats and fires event when labeling_configuration changes" do
-      dataset_id = repo.create(
-        attributes.merge(
-          labeling_configuration: {
-            "tool" => { values: [{ id: "cat" }, { id: "dog" }] }
-          }
-        )
-      )
+    it "moves the dataset onto a template's latest version" do
+      dataset_id = repo.create(attributes)
+      template_id = create_template
+      version_id = LabelConfigVersion::Repository.new(system).latest_for_template(template_id).id
 
       record = deserialize(
-        {
-          data: {
-            type: "datasets",
-            id: dataset_id,
-            attributes: {
-              labeling_configuration: {
-                "tool" => { values: [{ id: "cat" }] }
-              }
-            }
+        data: {
+          type: "datasets",
+          id: dataset_id,
+          attributes: {
+            label_config_template_id: template_id,
+            base_version_id: repo.find!(dataset_id).label_config_version_id
           }
         }
       )
-
-      allow(subject.send(:datasets)).to receive(:labeling_configuration_updated)
-
-      result = subject.update(record)
-
-      updated = repo.find!(dataset_id)
-      expect(updated.labeling_configuration).to eq(tool: { values: [{ id: "cat" }] })
-      expect(updated.syncing_stats).to be(true)
-      expect(updated.syncing_stats_at).to be_within(5).of(Time.now)
-      expect(result.syncing_stats).to be(true)
-      expect(subject.send(:datasets)).to have_received(:labeling_configuration_updated)
-    end
-
-    it "does not set syncing_stats when only a new category is added" do
-      dataset_id = repo.create(
-        attributes.merge(
-          labeling_configuration: {
-            "tool" => { values: [{ id: "cat" }] }
-          }
-        )
-      )
-
-      record = deserialize(
-        {
-          data: {
-            type: "datasets",
-            id: dataset_id,
-            attributes: {
-              labeling_configuration: {
-                "tool" => { values: [{ id: "cat" }, { id: "dog" }] }
-              }
-            }
-          }
-        }
-      )
-
-      allow(subject.send(:datasets)).to receive(:labeling_configuration_updated)
-
-      result = subject.update(record)
-
-      expect(result.syncing_stats).to be(false)
-      expect(subject.send(:datasets)).not_to have_received(:labeling_configuration_updated)
-    end
-
-    it "does not fire event when labeling_configuration is unchanged" do
-      dataset_id = repo.create(
-        attributes.merge(
-          labeling_configuration: {
-            "tool" => { values: [{ id: "cat" }, { id: "dog" }] }
-          }
-        )
-      )
-
-      record = deserialize(
-        {
-          data: {
-            type: "datasets",
-            id: dataset_id,
-            attributes: { name: "Renamed" }
-          }
-        }
-      )
-
-      allow(subject.send(:datasets)).to receive(:labeling_configuration_updated)
 
       subject.update(record)
 
-      expect(subject.send(:datasets)).not_to have_received(:labeling_configuration_updated)
+      expect(repo.find!(dataset_id).label_config_version_id).to eq(version_id)
+    end
+
+    it "writes the dataset's own next version from a config" do
+      dataset_id = repo.create(attributes)
+      base = repo.find!(dataset_id).label_config_version_id
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          id: dataset_id,
+          attributes: { labeling_configuration: valid_config, base_version_id: base }
+        }
+      )
+
+      subject.update(record)
+
+      updated = repo.find!(dataset_id)
+      expect(updated.label_config_version_id).not_to eq(base)
+      expect(updated.label_config_version_number).to eq(2)
+      expect(updated.labeling_configuration).to eq(valid_config_sym)
+    end
+
+    it "writes no version for a plain edit" do
+      dataset_id = repo.create(attributes)
+      base = repo.find!(dataset_id).label_config_version_id
+
+      record = deserialize(
+        data: { type: "datasets", id: dataset_id, attributes: { name: "Renamed" } }
+      )
+
+      subject.update(record)
+
+      expect(repo.find!(dataset_id).label_config_version_id).to eq(base)
+    end
+
+    it "rejects both a template id and a config" do
+      dataset_id = repo.create(attributes)
+      template_id = create_template
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          id: dataset_id,
+          attributes: {
+            label_config_template_id: template_id,
+            labeling_configuration: valid_config,
+            base_version_id: repo.find!(dataset_id).label_config_version_id
+          }
+        }
+      )
+
+      expect { subject.update(record) }.to raise_error(Verse::Error::ValidationFailed, /not both/)
+    end
+
+    it "rejects a config without base_version_id" do
+      dataset_id = repo.create(attributes)
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          id: dataset_id,
+          attributes: { labeling_configuration: valid_config }
+        }
+      )
+
+      expect { subject.update(record) }.to raise_error(Verse::Error::ValidationFailed, /base_version_id/)
+    end
+
+    it "rejects a stale base" do
+      dataset_id = repo.create(attributes)
+      stale = repo.find!(dataset_id).label_config_version_id
+      # Move the dataset so the base is stale.
+      LabelConfigVersion::Service.new(system).save_dataset_version(dataset_id, stale, valid_config)
+
+      record = deserialize(
+        data: {
+          type: "datasets",
+          id: dataset_id,
+          attributes: { labeling_configuration: valid_config, base_version_id: stale }
+        }
+      )
+
+      expect { subject.update(record) }.to raise_error(Verse::Error::ValidationFailed, /moved/)
     end
   end
 
@@ -407,6 +529,53 @@ RSpec.describe Dataset::Service, database: true do
       expect(duplicated.entries_completed_count).to eq(0)
       expect(duplicated.entries_in_progress_count).to eq(0)
       check_deferred_constraints!
+    end
+
+    it "points at the source's template version when it is on the latest version" do
+      template_id = create_template
+      version_id = LabelConfigVersion::Repository.new(system).latest_for_template(template_id).id
+      repo.update!(original_dataset_id, { label_config_version_id: version_id })
+
+      duplicated = subject.duplicate(original_dataset_id, with_labels: true)
+
+      expect(duplicated.label_config_version_id).to eq(version_id)
+      check_deferred_constraints!
+    end
+
+    it "copies the source's own config when it is not on a template" do
+      duplicated = subject.duplicate(original_dataset_id, with_labels: true)
+
+      expect(duplicated.label_config_version_id)
+        .not_to eq(repo.find!(original_dataset_id).label_config_version_id)
+      expect(duplicated.label_config_version_number).to eq(1)
+      expect(duplicated.labeling_configuration).to eq({})
+      check_deferred_constraints!
+    end
+
+    it "copies the source's config when its template is archived" do
+      template_id = create_template
+      version_id = LabelConfigVersion::Repository.new(system).latest_for_template(template_id).id
+      repo.update!(original_dataset_id, { label_config_version_id: version_id })
+      LabelConfigTemplate::Repository.new(system).update!(template_id, { archived_at: Time.now })
+
+      duplicated = subject.duplicate(original_dataset_id, with_labels: true)
+
+      expect(duplicated.label_config_version_id).not_to eq(version_id)
+      expect(duplicated.labeling_configuration).to eq(valid_config_sym)
+      check_deferred_constraints!
+    end
+
+    it "rejects a duplicate with labels from an invalid config" do
+      versions = LabelConfigVersion::Repository.new(system)
+      invalid_id = versions.create(
+        dataset_id: original_dataset_id,
+        version: versions.next_version(dataset_id: original_dataset_id),
+        labeling_configuration: { "tool" => { "values" => "nope" } }
+      )
+      repo.update!(original_dataset_id, { label_config_version_id: invalid_id })
+
+      expect { subject.duplicate(original_dataset_id, with_labels: true) }
+        .to raise_error(Verse::Error::ValidationFailed, "fix the config first")
     end
 
     it "calls duplicate on repository when dataset has entries" do

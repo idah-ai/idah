@@ -115,13 +115,15 @@ RSpec.describe EntryStats::Service, database: true do
   describe "#recompute_from_annotation" do
     let(:config) do
       {
-        "tool" => { values: [{ id: "cat" }, { id: "dog" }] }
+        "tool" => { "values" => [{ "id" => "cat" }, { "id" => "dog" }], "properties" => [] }
       }
     end
 
     let!(:ds_id) do
       # The config is not a column: write it as the dataset's next version.
-      LabelConfigVersion::Service.new(auth_context).write_dataset_version(dataset_id, config)
+      LabelConfigVersion::Service.new(auth_context).save_dataset_version(
+        dataset_id, dataset_repo.find!(dataset_id).label_config_version_id, config
+      )
       dataset_id
     end
 

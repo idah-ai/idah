@@ -15,6 +15,7 @@ api/project_rw_all:
     - "dataset:note_feeds.*.*"
     - "dataset:note_comments.*.*"
     - "dataset:label_config_templates.*.*"
+    - "dataset:label_config_versions.*.*"
     - "dataset:feedback_config_templates.*.*"
     - "dataset:entry_stats.read.*"
     - "dataset:entry_work_times.read.*"

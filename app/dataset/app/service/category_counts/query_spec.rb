@@ -35,6 +35,18 @@ RSpec.describe Entry::Service, database: true do
     )
   end
 
+  # Write a dataset's next version directly (bypassing the schema check), as a
+  # backfilled config would be, and move the dataset onto it.
+  def write_dataset_config(dataset_id, config)
+    versions = LabelConfigVersion::Repository.new(system)
+    version_id = versions.create(
+      dataset_id: dataset_id,
+      version: versions.next_version(dataset_id: dataset_id),
+      labeling_configuration: config
+    )
+    datasets.update!(dataset_id, { label_config_version_id: version_id })
+  end
+
   def annotate(entry_id, dataset_id, category, shape_type: "image:box")
     annotations.create(
       project_id:,
@@ -148,7 +160,7 @@ RSpec.describe Entry::Service, database: true do
   it "ignores irregular tool and values JSON while retaining valid categories", as: :project_owner do
     id = create_dataset(project_id, "Empty")
     # The config is not a column: it is written as the dataset's next version.
-    LabelConfigVersion::Service.new(system).write_dataset_version(
+    write_dataset_config(
       id,
       { "bad-tool" => "unexpected", "bad-values" => { values: "unexpected" },
         "valid" => { values: [{ id: "bike", label: "Bike" }] } }

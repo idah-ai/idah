@@ -26,7 +26,7 @@ class DatasetsExpo < BaseExpo
   end
 
   json_api Dataset::Record do
-    allowed_included "entries", "project"
+    allowed_included "entries", "project", "label_config_version"
 
     index do
       allowed_filters :name__match,
@@ -42,6 +42,14 @@ class DatasetsExpo < BaseExpo
                       :delivery_date__gte,
                       :delivery_date__lte,
                       :category_counts
+      blacklist_filters :labeling_configuration,
+                        :base_version_id,
+                        :label_config_template_id,
+                        :source_dataset_id,
+                        :label_config_version_number,
+                        :label_config_version_owner,
+                        :label_config_schema_errors,
+                        :label_config_newer_version_available
     end
 
     show

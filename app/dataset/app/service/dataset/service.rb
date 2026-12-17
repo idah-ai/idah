@@ -57,19 +57,40 @@ module Dataset
       DeliveryDate.validate!(attributes)
       attributes[:id] = record.id || UUIDv7.generate
       attributes[:project_id] = record.project.id
-      # attributes[:created_by_email] ||= auth_context.metadata[:email]
+
+      template_id = attributes[:label_config_template_id]
+      config = attributes[:labeling_configuration]
+
+      if template_id && config
+        raise Verse::Error::ValidationFailed,
+              "provide either label_config_template_id or labeling_configuration, not both"
+      end
 
       # The dataset and its own version 1 reference each other, so both are
-      # inserted in one transaction. The version id is generated here and set on
-      # the dataset before the insert; the repository then skips writing a
-      # version of its own.
-      config = attributes[:labeling_configuration] || {}
-      version_id = UUIDv7.generate
-      attributes[:label_config_version_id] = version_id
-
+      # inserted in one transaction. A template id points the dataset at the
+      # template's latest version; otherwise the dataset gets its own version 1
+      # (`{}` when no config was given). The version id is set on the dataset
+      # before the insert, so the repository skips writing a version of its own.
       datasets.transaction do
+        version_id, own_config = label_config_versions.resolve_new_dataset_config(
+          template_id: template_id,
+          config: config,
+          project_id: attributes[:project_id],
+          modality: attributes[:modality]
+        )
+
+        # The version pointer and the generation counter are set here, never by
+        # the client (the create schema accepts read-only fields).
+        attributes[:label_config_version_id] = version_id || UUIDv7.generate
+        attributes[:label_config_generation] = 0
         datasets.create(attributes)
-        label_config_versions.create_dataset_version(attributes[:id], config, id: version_id)
+
+        if own_config
+          label_config_versions.create_dataset_version(
+            attributes[:id], own_config, id: attributes[:label_config_version_id]
+          )
+        end
+
         datasets.find(attributes[:id])
       end
     end
@@ -79,14 +100,34 @@ module Dataset
         old_dataset = datasets.find!(record.id)
         DeliveryDate.validate!(record.attributes, old_dataset.delivery_date)
 
-        # The config is not a column: a config update writes the dataset's next
-        # version and moves the dataset onto it. The repository drops the
-        # attribute from the update below.
-        if record.attributes.key?(:labeling_configuration)
-          label_config_versions.write_dataset_version(record.id, record.attributes[:labeling_configuration])
+        attributes = record.attributes
+        template_id = attributes[:label_config_template_id]
+        config = attributes[:labeling_configuration]
+        base_version_id = attributes[:base_version_id]
+
+        if template_id && config
+          raise Verse::Error::ValidationFailed,
+                "provide either label_config_template_id or labeling_configuration, not both"
         end
 
-        datasets.update!(record.id, record.attributes)
+        # A config input writes a version and moves the dataset onto it. A plain
+        # edit (rename) sends neither and writes no version.
+        if template_id || config
+          raise Verse::Error::ValidationFailed, "base_version_id is required" if base_version_id.nil?
+
+          label_config_versions.apply_dataset_config_input(
+            record.id, template_id: template_id, config: config, base_version_id: base_version_id
+          )
+        end
+
+        # The config is written as a version above, so it never reaches this
+        # update. The category-diff block below is therefore unreachable; step 6
+        # removes it.
+        attributes.delete(:labeling_configuration)
+        attributes.delete(:label_config_template_id)
+        attributes.delete(:base_version_id)
+
+        datasets.update!(record.id, attributes)
 
         if record.attributes.key?(:labeling_configuration)
           old_ids = old_dataset.configured_category_ids
@@ -158,6 +199,21 @@ module Dataset
       datasets.transaction do
         now = Time.now
 
+        # With labels, the copy rule decides whether the new dataset points at
+        # the source's template version or gets its own version holding a copy
+        # of the source's config. Without labels, it gets its own version 1 `{}`.
+        version_id = nil
+        config = {}
+
+        if with_labels
+          plan = label_config_versions.copy_rule(duping_dataset, target_modality: duping_dataset.modality)
+          if plan[:point]
+            version_id = plan[:point]
+          else
+            config = plan[:copy]
+          end
+        end
+
         # `duping_dataset.fields` carries the source's config and version
         # pointer, which the new dataset must not inherit, plus sweep and
         # submitted-count state that a fresh copy must not show.
@@ -177,7 +233,8 @@ module Dataset
             id: UUIDv7.generate,
             name: dataset_name || "#{duping_dataset.name} - duplicated",
             status: "pending",
-            labeling_configuration: with_labels ? duping_dataset.labeling_configuration : {},
+            labeling_configuration: config,
+            label_config_version_id: version_id,
             feedback_configuration: duping_dataset.feedback_configuration,
             entries_total_count: 0,
             entries_completed_count: 0,

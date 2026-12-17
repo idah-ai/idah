@@ -71,6 +71,13 @@ RSpec.describe DatasetsExpo, type: :exposition, as: :system do
     expect(record.modality).to eq "image_labeling"
   end
 
+  it "allows the label_config_version include" do
+    expect(service).to receive(:show).with(uuid, included: ["label_config_version"]).and_return(dataset_record)
+    get "/datasets/#{uuid}?included[]=label_config_version"
+
+    expect(last_response.status).to eq 200
+  end
+
   it "create" do
     expect(service).to receive(:create).and_return(dataset_record)
     post "/datasets", dataset_data

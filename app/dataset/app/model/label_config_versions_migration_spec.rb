@@ -31,10 +31,14 @@ RSpec.describe "label config versions backfill migration", database: true do
       modality: "video",
       labels: [],
       workflow_configuration: {},
-      labeling_configuration: { "tool" => { values: [{ id: "cat" }] } }
+      labeling_configuration: { "tool" => { "values" => [{ "id" => "cat" }], "properties" => [] } }
     )
     # A later edit writes the dataset's next version and moves it onto it.
-    versions.write_dataset_version(dataset_id, { "tool" => { values: [{ id: "dog" }] } })
+    versions.save_dataset_version(
+      dataset_id,
+      datasets.find!(dataset_id).label_config_version_id,
+      { "tool" => { "values" => [{ "id" => "dog" }], "properties" => [] } }
+    )
 
     template_id = templates.create(
       organization_id: 1,
@@ -44,8 +48,10 @@ RSpec.describe "label config versions backfill migration", database: true do
       created_by_id: 1,
       updated_by_id: 1
     )
-    versions.create_template_version(template_id, { "tools" => ["bbox"] })
-    versions.write_template_version(template_id, { "tools" => ["polygon"] })
+    base = versions.create_template_version(template_id, { "tool" => { "values" => [], "properties" => [] } })
+    versions.save_template_version(
+      template_id, base, { "tool" => { "values" => [{ "id" => "polygon" }], "properties" => [] } }
+    )
 
     datasets.client do |db|
       # The spec's writes left AFTER-trigger events pending on `datasets`; a
@@ -56,9 +62,9 @@ RSpec.describe "label config versions backfill migration", database: true do
 
       # The old columns are back and hold the current configs.
       expect(db[:datasets].where(id: dataset_id).get(:labeling_configuration))
-        .to eq("tool" => { "values" => [{ "id" => "dog" }] })
+        .to eq("tool" => { "values" => [{ "id" => "dog" }], "properties" => [] })
       expect(db[:label_config_templates].where(id: template_id).get(:labeling_configuration))
-        .to eq("tools" => ["polygon"])
+        .to eq("tool" => { "values" => [{ "id" => "polygon" }], "properties" => [] })
 
       dataset_columns = db.schema(:datasets).map(&:first)
       expect(dataset_columns).to include(:labeling_configuration)

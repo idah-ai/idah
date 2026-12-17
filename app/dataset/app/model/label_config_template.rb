@@ -20,8 +20,14 @@ module LabelConfigTemplate
     field :source_dataset_id, type: [String, NilClass]
 
     # The template's highest version number, computed from `label_config_versions`
-    # (nil when the template has no version yet).
+    # (nil when the template has no version yet), and that version's id.
     field :latest_version, type: [Integer, NilClass], readonly: true
+    field :latest_version_id, type: [String, NilClass], readonly: true
+
+    # The schema errors of the latest version's config (empty when it passes).
+    field :label_config_schema_errors, type: Array, readonly: true do
+      LabelConfigVersion::SchemaCache.errors(latest_version_id, labeling_configuration || {})
+    end
 
     field :created_by_id, type: Integer, readonly: true
     field :updated_by_id, type: Integer, readonly: true
@@ -29,6 +35,12 @@ module LabelConfigTemplate
     field :updated_at, type: Time, readonly: true
 
     field :archived_at, type: [Time, NilClass], readonly: true
+
+    has_many :versions, repository: "LabelConfigVersion::Repository", foreign_key: :template_id
+
+    def archived?
+      !archived_at.nil?
+    end
   end
 
   class Repository < Verse::Sequel::Repository
@@ -36,15 +48,27 @@ module LabelConfigTemplate
     self.resource = Resource::Dataset::LabelConfigTemplates
 
     # Attributes that are not columns of `label_config_templates`: the computed
-    # config and version number, and the input-only fields the API accepts.
+    # config, version number/id and schema errors, and the input-only fields the
+    # API accepts.
     NON_COLUMN_ATTRIBUTES = %i[
       labeling_configuration
       latest_version
+      latest_version_id
+      label_config_schema_errors
       base_version_id
       source_dataset_id
     ].freeze
 
     encoder :labeling_configuration, Verse::Sequel::JsonEncoder
+
+    # Archived templates are hidden by default; `archived: true` lists them.
+    custom_filter :archived do |collection, value|
+      if value.to_s.downcase == "true"
+        collection.where(Sequel.~(archived_at: nil))
+      else
+        collection.where(archived_at: nil)
+      end
+    end
 
     # Every read carries the config computed from the template's highest
     # version, plus that version's number. There is no view; the subqueries are
@@ -56,6 +80,11 @@ module LabelConfigTemplate
           "(SELECT MAX(v.version) FROM label_config_versions v " \
           "WHERE v.template_id = label_config_templates.id)"
         ).as(:latest_version),
+        Sequel.lit(
+          "(SELECT v.id FROM label_config_versions v " \
+          "WHERE v.template_id = label_config_templates.id " \
+          "ORDER BY v.version DESC LIMIT 1)"
+        ).as(:latest_version_id),
         Sequel.lit(
           "(SELECT v.labeling_configuration FROM label_config_versions v " \
           "WHERE v.template_id = label_config_templates.id " \
@@ -69,6 +98,20 @@ module LabelConfigTemplate
     def lock!(id, scope: scoped(:update))
       with_db_mode :rw do
         row = scope.where(self.class.primary_key => id).for_update.first
+
+        raise Verse::Error::NotFound, "Template not found" unless row
+
+        self.class.model_class.new(decode(row))
+      end
+    end
+
+    # Locks the template row FOR SHARE within the current transaction, then
+    # returns the hydrated record. Used before a dataset is pointed at the
+    # template, so a template save or archive can't land between the checks and
+    # the move.
+    def lock_for_share!(id, scope: scoped(:read))
+      with_db_mode :rw do
+        row = scope.where(self.class.primary_key => id).for_share.first
 
         raise Verse::Error::NotFound, "Template not found" unless row
 

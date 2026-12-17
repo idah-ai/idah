@@ -30,9 +30,21 @@ module Dataset
     field :source_dataset_id, type: [String, NilClass]
 
     # The version the dataset points at, and a counter bumped on every move.
-    # Both are set by the service, never by the client, so they are hidden.
-    field :label_config_version_id, type: String, readonly: true, visible: false
-    field :label_config_generation, type: Integer, readonly: true, visible: false
+    # Both are set by the service, never by the client, so they are read-only
+    # (the create schema still accepts read-only fields; the service overwrites
+    # them).
+    field :label_config_version_id, type: String, readonly: true
+    field :label_config_generation, type: Integer, readonly: true
+
+    # Computed from the version the dataset points at: its number, its owner
+    # ("template" or "dataset"), the schema errors of its config, and whether
+    # the template it uses has a newer version (false when archived).
+    field :label_config_version_number, type: [Integer, NilClass], readonly: true
+    field :label_config_version_owner, type: [String, NilClass], readonly: true
+    field :label_config_schema_errors, type: Array, readonly: true do
+      LabelConfigVersion::SchemaCache.errors(label_config_version_id, labeling_configuration || {})
+    end
+    field :label_config_newer_version_available, type: [TrueClass, FalseClass], readonly: true
 
     field :status, type: String, readonly: true
     field :progress, type: Float, readonly: true
@@ -54,6 +66,10 @@ module Dataset
     field :updated_at, type: Time, readonly: true
 
     belongs_to :project, repository: "Project::Repository", foreign_key: :project_id
+
+    belongs_to :label_config_version,
+               repository: "LabelConfigVersion::Repository",
+               foreign_key: :label_config_version_id
 
     has_many :entries, repository: "Entry::Repository", foreign_key: :dataset_id
     has_many :annotations, repository: "Annotation::Repository", foreign_key: :dataset_id
@@ -81,13 +97,18 @@ module Dataset
     self.table = "datasets"
     self.resource = Resource::Dataset::Datasets
 
-    # Attributes that are not columns of `datasets`: the computed config and the
-    # input-only fields the API accepts. Dropped before every insert and update.
+    # Attributes that are not columns of `datasets`: the computed config and
+    # version fields, and the input-only fields the API accepts. Dropped before
+    # every insert and update.
     NON_COLUMN_ATTRIBUTES = %i[
       labeling_configuration
       base_version_id
       label_config_template_id
       source_dataset_id
+      label_config_version_number
+      label_config_version_owner
+      label_config_schema_errors
+      label_config_newer_version_available
     ].freeze
 
     # Every read (find, index, included: [:dataset]) carries the config computed
@@ -99,7 +120,21 @@ module Dataset
         Sequel.lit(
           "(SELECT v.labeling_configuration FROM label_config_versions v " \
           "WHERE v.id = datasets.label_config_version_id)"
-        ).as(:labeling_configuration)
+        ).as(:labeling_configuration),
+        Sequel.lit(
+          "(SELECT v.version FROM label_config_versions v " \
+          "WHERE v.id = datasets.label_config_version_id)"
+        ).as(:label_config_version_number),
+        Sequel.lit(
+          "(SELECT CASE WHEN v.template_id IS NOT NULL THEN 'template' ELSE 'dataset' END " \
+          "FROM label_config_versions v WHERE v.id = datasets.label_config_version_id)"
+        ).as(:label_config_version_owner),
+        Sequel.lit(
+          "COALESCE((SELECT (t.archived_at IS NULL AND v.version < " \
+          "(SELECT MAX(v2.version) FROM label_config_versions v2 WHERE v2.template_id = v.template_id)) " \
+          "FROM label_config_versions v JOIN label_config_templates t ON t.id = v.template_id " \
+          "WHERE v.id = datasets.label_config_version_id), false)"
+        ).as(:label_config_newer_version_available)
       )
     end
 
@@ -390,6 +425,23 @@ module Dataset
         raise Verse::Error::NotFound, "Dataset not found" unless row
 
         self.class.model_class.new(decode(row))
+      end
+    end
+
+    # Locks every given dataset row FOR UPDATE in id order, then returns the
+    # hydrated records. An apply locks all its targets before writing any of
+    # them: locking and moving one at a time deadlocks with a save, because each
+    # dataset write touches the project row through the triggers. Rows the
+    # caller cannot update are not returned, so the caller can reject the whole
+    # apply. Must be called inside a transaction.
+    def lock_all!(ids, scope: scoped(:update))
+      with_db_mode :rw do
+        rows = scope.where(self.class.primary_key => ids)
+                    .order(self.class.primary_key)
+                    .for_update
+                    .all
+
+        rows.map { |row| self.class.model_class.new(decode(row)) }
       end
     end
 

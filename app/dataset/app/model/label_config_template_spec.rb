@@ -179,12 +179,16 @@ RSpec.describe LabelConfigTemplate, database: true do
       end
 
       it "find carries the latest version's config and number" do
-        versions.create_template_version(template_org1, { "tools" => ["bbox"] })
-        versions.write_template_version(template_org1, { "tools" => ["polygon"] })
+        base = versions.create_template_version(
+          template_org1, { "tool" => { "values" => [], "properties" => [] } }
+        )
+        versions.save_template_version(
+          template_org1, base, { "tool" => { "values" => [{ "id" => "polygon" }], "properties" => [] } }
+        )
 
         record = template_repo.find!(template_org1)
 
-        expect(record.labeling_configuration).to eq(tools: ["polygon"])
+        expect(record.labeling_configuration).to eq(tool: { values: [{ id: "polygon" }], properties: [] })
         expect(record.latest_version).to eq(2)
       end
 
