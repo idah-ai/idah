@@ -334,7 +334,7 @@ RSpec.describe Log::Service, database: true do
       expect(log.event_timestamp.to_i).to eq(now.to_i)
     end
 
-    it "increments metadata.update_count on second call in same window, keeping event_timestamp at the first update's real time" do
+    it "increments metadata.update_count, keeping event_timestamp at the first update's real time" do
       # Fixed time 1 minute into its 5-minute bucket (12:00-12:05), so the
       # +30s offset below stays within the same window regardless of wall
       # clock — this must not depend on where `Time.now` happens to fall
