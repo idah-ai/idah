@@ -149,7 +149,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             type: "slider",
             key: "grid-opacity",
             label: "Opacity",
-            description: "Grid line opacity. Lines are ~1.5px visible (3px stroke clipped at tile edges).",
+            description: "Grid line opacity.",
             subSection: "Grid",
             default: 50,
             min: 0,
