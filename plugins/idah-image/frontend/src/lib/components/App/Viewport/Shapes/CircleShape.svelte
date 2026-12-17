@@ -26,6 +26,7 @@
   import CircleHandler from "./Circle/_CircleHandler.svelte";
   import CircleScaleHandler from "./Circle/_CircleScaleHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
   import { pointInCircle } from "./Circle/utils";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
@@ -208,17 +209,16 @@
 {#if baseCenter && baseRadius > 0}
   <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
   {#if stackHighlighted}
-    <circle
-      cx={baseCenter[0] * w}
-      cy={baseCenter[1] * h}
-      r={displayRadiusPx}
-      fill="none"
-      stroke="white"
-      stroke-width={3}
-      stroke-dasharray="6, 4"
-      vector-effect="non-scaling-stroke"
-      pointer-events="none"
-    />
+    <StackHighlight>
+      <circle
+        cx={baseCenter[0] * w}
+        cy={baseCenter[1] * h}
+        r={displayRadiusPx}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+      />
+    </StackHighlight>
   {/if}
 
   <!-- Invisible wide hit area for the body (for selection ease) -->

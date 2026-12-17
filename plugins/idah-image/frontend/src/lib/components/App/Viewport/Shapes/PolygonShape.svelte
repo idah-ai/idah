@@ -11,6 +11,7 @@
 
   import PolygonHandler from "./Polygon/_PolygonHandler.svelte";
   import PolygonScaleHandler from "./Polygon/_PolygonScaleHandler.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
   import { type Point } from "$lib/utils/math/point";
@@ -269,16 +270,9 @@
 {#if pathD}
   <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
   {#if stackHighlighted}
-    <path
-      d={pathD}
-      fill="none"
-      stroke="white"
-      stroke-width={3}
-      stroke-dasharray="6, 4"
-      vector-effect="non-scaling-stroke"
-      style:outline="none"
-      pointer-events="none"
-    />
+    <StackHighlight>
+      <path d={pathD} fill="none" stroke-width={3} vector-effect="non-scaling-stroke" />
+    </StackHighlight>
   {/if}
 
   <!-- svelte-ignore a11y_click_events_have_key_events -->

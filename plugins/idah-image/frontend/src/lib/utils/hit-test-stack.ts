@@ -14,6 +14,7 @@ import { hitTestLine, LINE_HIT_RADIUS_PX } from "$lib/components/App/Viewport/Sh
 import { rotatePointN } from "$lib/components/App/Viewport/Shapes/BoundingBox/utils";
 
 import type { Point } from "$lib/utils/math/point";
+import { centroid } from "$lib/utils/math/point";
 import type { IAnnotationRecord } from "$idah/v2/types";
 import type { IImageAnnotationShape } from "$lib/types";
 
@@ -24,42 +25,6 @@ import {
   IMAGE_ELLIPSE,
   IMAGE_LINE,
 } from "$lib/types";
-
-/**
- * Resolve the outline points for a given shape, accounting for rotation.
- * Returns null if the shape has no renderable geometry.
- */
-function getShapeTestPoints(
-  shape: IImageAnnotationShape | undefined,
-  shapeType: string | undefined,
-  mediaWidth: number,
-  mediaHeight: number,
-): Point[] | null {
-  if (!shape?.points?.length) return null;
-
-  const points = shape.points as Point[];
-  const angle = (shape.angle as number | undefined) ?? 0;
-
-  let outline: Point[] | null = null;
-
-  if (shapeType === IMAGE_BOUNDING_BOX || shapeType === IMAGE_POLYGON) {
-    outline = points;
-  } else if (shapeType === IMAGE_CIRCLE) {
-    // Circle uses center + radius — we return center for the caller to handle specially
-    outline = [points[0]];
-  } else if (shapeType === IMAGE_ELLIPSE) {
-    // Ellipse: points = [[cx, cy], [rx, ry]]
-    outline = [points[0]];
-  } else if (shapeType === IMAGE_LINE) {
-    outline = points;
-  } else {
-    return null; // Unsupported shape type (mask, etc.)
-  }
-
-  if (!outline || outline.length === 0) return null;
-
-  return outline;
-}
 
 /**
  * Check if a normalized cursor point is inside a given annotation's shape.
@@ -85,7 +50,7 @@ function pointInAnnotation(
     // BBox: 4 corner points, possibly rotated
     if (points.length < 4) return false;
     const testPts = angle !== 0
-      ? points.map((p) => rotatePointN(p, centroidOf(points), angle, w, h))
+      ? points.map((p) => rotatePointN(p, centroid(points), angle, w, h))
       : points;
     return pointInPolygon(cursor, testPts);
   }
@@ -113,13 +78,6 @@ function pointInAnnotation(
 
   // Masks and other types: not supported for hit-test stacking
   return false;
-}
-
-/** Compute the centroid of a set of points. */
-function centroidOf(pts: Point[]): Point {
-  if (pts.length === 0) return [0, 0];
-  const sum = pts.reduce((acc, p) => [acc[0] + p[0], acc[1] + p[1]], [0, 0]);
-  return [sum[0] / pts.length, sum[1] / pts.length];
 }
 
 /**

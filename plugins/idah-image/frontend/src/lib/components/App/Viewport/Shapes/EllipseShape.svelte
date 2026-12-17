@@ -25,6 +25,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import EllipseHandler from "./Ellipse/_EllipseHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
   import {
     ellipseAABB,
     inverseRotatePointN,
@@ -366,20 +367,19 @@
 {#if points.length >= 4}
   <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
   {#if stackHighlighted}
-    <ellipse
-      cx={displayCentroid[0] * w}
-      cy={displayCentroid[1] * h}
-      rx={displayRadii[0] * w}
-      ry={displayRadii[1] * h}
-      fill="none"
-      stroke="white"
-      stroke-width={3}
-      stroke-dasharray="6, 4"
-      style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
-      style:transform="rotate({currentAngle()}rad)"
-      vector-effect="non-scaling-stroke"
-      pointer-events="none"
-    />
+    <StackHighlight>
+      <ellipse
+        cx={displayCentroid[0] * w}
+        cy={displayCentroid[1] * h}
+        rx={displayRadii[0] * w}
+        ry={displayRadii[1] * h}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+        style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
+        style:transform="rotate({currentAngle()}rad)"
+      />
+    </StackHighlight>
   {/if}
 
   <!-- svelte-ignore a11y_click_events_have_key_events -->

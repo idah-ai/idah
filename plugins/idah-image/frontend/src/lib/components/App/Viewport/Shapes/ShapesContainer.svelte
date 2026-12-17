@@ -236,11 +236,16 @@
 
   // Clear the hover stack when visible annotations change (e.g. hide, delete),
   // so a stale dashed outline doesn't persist on a no-longer-visible shape.
+  // Only clears when the SET of IDs changes (selection reorder alone is ignored).
+  let _lastAnnIdSet: Set<string> = $state(new Set());
   $effect(() => {
-    // Access visibleAnnotations to subscribe to changes
-    const _ = visibleAnnotations;
-    _hoverStack = [];
-    _hoverStackIndex = 0;
+    const ids = new Set(visibleAnnotations.map((a) => a.id));
+    // Check if the set of IDs actually differs
+    if (ids.size !== _lastAnnIdSet.size || !_lastAnnIdSet || ![...ids].every((id) => _lastAnnIdSet.has(id))) {
+      _lastAnnIdSet = ids;
+      _hoverStack = [];
+      _hoverStackIndex = 0;
+    }
   });
 
   // Re-render the toolbar when the entry gains or loses its Done Area, so the Done Area
@@ -770,10 +775,11 @@
 
   function onWheel(e: WheelEvent) {
     // ── Alt+Scroll: cycle through stacked annotations ────────────────
+    // Always goes +1 (deeper) regardless of scroll direction, matching
+    // Alt+Click behavior so the dashed preview is always consistent.
     if (e.altKey && _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE) {
       e.preventDefault();
-      const direction = e.deltaY > 0 ? 1 : -1;
-      cycleStack(direction);
+      cycleStack(1);
       return;
     }
 
@@ -850,7 +856,7 @@
     // Find the annotation record and select it
     const targetAnn = visibleAnnotations.find((a) => a.id === targetId);
     if (targetAnn) {
-      selection.selectAnnotation(targetAnn as any);
+      selection.selectAnnotation(targetAnn);
       hover.setHovered(targetId);
     }
   }
