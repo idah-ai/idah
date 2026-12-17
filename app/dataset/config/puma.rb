@@ -13,6 +13,8 @@ else
   end
 
   before_worker_boot do
+    ::SCHEDULER.start
+    ::EXECUTOR.start
     # Reconnect to the event manager
     Verse.event_manager.restart
   end

@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 module Jobs
+  # Abstract base class for background jobs, shared by every service that runs
+  # the job system (media, sync, dataset).
+  #
+  # Subclasses implement {#run_impl} and use {#update_progress}, {#reschedule}
+  # and {#error} to talk back to the scheduler.
   class Base
     @max_retries = 0
 

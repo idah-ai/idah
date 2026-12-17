@@ -17,6 +17,7 @@ module Resource
     TotalCategoryCounts = "dataset:total_category_counts"
     LabelConfigTemplates = "dataset:label_config_templates"
     LabelConfigVersions = "dataset:label_config_versions"
+    Jobs = "dataset:jobs"
     EntryTimeSlots = "dataset:entry_time_slots"
     EntryWorkTimes = "dataset:entry_work_times"
     FeedbackConfigTemplates = "dataset:feedback_config_templates"

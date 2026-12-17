@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module Jobs
+  # Thin CRUD wrapper over the service's `Jobs::Repository`, shared by every
+  # service that runs the job system.
   class Service < Verse::Service::Base
     use Jobs::Repository
 

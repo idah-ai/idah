@@ -1,8 +1,8 @@
-# Job System (Media/Sync)
+# Job System
 
 ## Overview
 
-Both the Media and Sync services share an identical job processing infrastructure with different concrete implementations. The infrastructure consists of three core classes — `Jobs::Base`, `Jobs::Scheduler`, and `Jobs::Record` — plus a `Jobs::Service` for CRUD operations. This is a prime candidate for extraction to `common/` to eliminate duplication.
+The Media, Sync and Dataset services share a job processing infrastructure. The shared code lives in `common/lib/jobs/` (see "Shared Infrastructure"); each service keeps its own `Jobs::Record` / `Jobs::Repository` with its resource type and `scoped`.
 
 The job system provides:
 
@@ -37,7 +37,7 @@ Export Request (HTTP) → Exports::Service#create
 
 ## Jobs::Record Schema
 
-Both services define an identical `Jobs::Record` class (scoped to different resource constants).
+Each service defines its own `Jobs::Record` class (scoped to its resource constant).
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -58,6 +58,8 @@ Both services define an identical `Jobs::Record` class (scoped to different reso
 
 **Sync-specific difference**: The Sync `Jobs::Record` is typed with `Resource::Sync::Jobs` and has a `has_many :exports` association linking to the exports table.
 
+**Dataset-specific difference**: The Dataset `Jobs::Record` is typed with `Resource::Dataset::Jobs`. It has no associations and no API.
+
 ### Resource Constants
 
 ```ruby
@@ -66,13 +68,16 @@ type Resource::Media::Jobs
 
 # Sync
 type Resource::Sync::Jobs
+
+# Dataset
+type Resource::Dataset::Jobs
 ```
 
 ---
 
 ## Jobs::Record / Repository (Media)
 
-The Media Service's scoping is based on resource access via the arguments JSONB field:
+`Jobs::Repository < Jobs::RepositoryBase` sets the media resource type and scoping. The scoping is based on resource access via the arguments JSONB field:
 
 ```ruby
 # Media scoping — filtered by arguments->>'resource'
@@ -90,6 +95,8 @@ This ensures a user can only see jobs for media resources they have access to.
 
 ### Repository Methods
 
+These methods are defined once in `Jobs::RepositoryBase` (`common/lib/jobs/repository_base.rb`) and inherited by each service's `Jobs::Repository`:
+
 | Method | SQL | Description |
 |--------|-----|-------------|
 | `lock_available(count)` | `SELECT ... FOR UPDATE SKIP LOCKED` | Locks pending jobs and sets status → `running` |
@@ -105,7 +112,7 @@ All mutation methods use `no_event` blocks internally to avoid double-dispatch o
 
 ## Jobs::Record / Repository (Sync)
 
-The Sync Service's scoping is more complex, validating access through the `exports` relationship:
+`Jobs::Repository < Jobs::RepositoryBase` sets the sync resource type and scoping. The scoping is more complex, validating access through the `exports` relationship:
 
 ```ruby
 # Org owner scoping — exports for projects in user's orgs
@@ -275,8 +282,10 @@ The scheduler is a singleton in each service, initialized at boot time and store
 
 ### Initialization
 
+Each service defines `SCHEDULER = Jobs::Scheduler.new` (and, where it runs external processes, `EXECUTOR = Executor.new(4)`) in `config/initializers/scheduler.rb`, stops them in `Verse.on_stop`, and starts them at boot. The boot policy is per service: it must start them only in the process that should run jobs — not in `:task`/`:test`, and not in the puma master when there are several workers (puma's `before_worker_boot` starts them per worker instead).
+
 ```ruby
-# config/initializers/scheduler.rb (Media and Sync — identical)
+# config/initializers/scheduler.rb
 SCHEDULER = Jobs::Scheduler.new
 
 Verse.on_stop do
@@ -1048,21 +1057,24 @@ end
 
 ---
 
-## Shared Infrastructure (Duplicated)
+## Shared Infrastructure (`common/`)
 
-The following files are **identical** between Media and Sync (candidates for extraction to `common/`):
+The shared job code lives in `common/lib/`:
 
-| File | Media | Sync |
-|------|-------|------|
-| `Jobs::Base` | `app/service/jobs/base.rb` | `app/service/jobs/base.rb` |
-| `Jobs::Scheduler` | `app/service/jobs/scheduler.rb` | `app/service/jobs/scheduler.rb` |
-| `Jobs::Service` | `app/service/jobs/service.rb` | `app/service/jobs/service.rb` |
-| Scheduler initializer | `config/initializers/scheduler.rb` | `config/initializers/scheduler.rb` |
+| File | Constant | Purpose |
+|------|----------|---------|
+| `common/lib/jobs/base.rb` | `Jobs::Base` | Abstract job class |
+| `common/lib/jobs/scheduler.rb` | `Jobs::Scheduler` | Polls, locks and dispatches jobs |
+| `common/lib/jobs/service.rb` | `Jobs::Service` | CRUD over the repository |
+| `common/lib/jobs/repository_base.rb` | `Jobs::RepositoryBase` | Shared repository methods and the `arguments` encoder |
+| `common/lib/executor.rb` | `Executor` | Runs commands in separate processes |
 
-The `Jobs::Record` and `Jobs::Repository` files are **near-identical**, differing only in:
+Each service keeps its own `Jobs::Record` and `Jobs::Repository < Jobs::RepositoryBase`, differing only in:
 
-1. The resource type constant (`Resource::Media::Jobs` vs `Resource::Sync::Jobs`)
-2. The `scoped` method implementation (media resource access vs export project membership)
+1. The resource type constant (`Resource::Media::Jobs`, `Resource::Sync::Jobs`, `Resource::Dataset::Jobs`)
+2. The `scoped` method (media resource access, sync export project membership, dataset system only)
+
+Each service also has its own `config/initializers/scheduler.rb` (the `SCHEDULER` / `EXECUTOR` constants and the boot policy).
 
 ---
 
@@ -1078,7 +1090,7 @@ The `Jobs::Record` and `Jobs::Repository` files are **near-identical**, differin
 
 ### Scheduling Tests
 
-Both services share an identical scheduler spec pattern using test job classes:
+Each service has an identical scheduler spec pattern using test job classes:
 
 ```ruby
 module Spec
@@ -1123,9 +1135,13 @@ end
 
 These test jobs exercise every code path in the scheduler: completion, progress updates, rescheduling, error handling with max retries exhausted, and error handling with retries remaining.
 
+The scheduler specs also run a reschedule and an error against a **real** `Jobs::Repository` (not a mock), so a wrong repository call fails there instead of being swallowed as a job error.
+
 ### Service and Repository Tests
 
 - **Jobs::Service specs** verify creation with correct default attributes
 - **Jobs::Repository specs** verify scoping, locking, and status transitions
+- **Jobs::Scheduler specs** verify dispatch, retries and the real-repository calls
 - **Processor::Service specs** verify event-driven job creation with proper modality lookup
 - **Exports::Service specs** verify authorization filtering, exporter validation, and transactional creation
+- **Dataset jobs specs** verify a job runs end to end, that creating a job signals the scheduler, and that a `:task` boot does not start the scheduler

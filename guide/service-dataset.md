@@ -890,6 +890,34 @@ The Dataset Service has 7 migrations:
 
 ---
 
+## Jobs
+
+The Dataset Service runs the shared job system (see [`guide/job-system.md`](job-system.md)) for the label-config check sweep and its follow-ups. It has:
+
+- A `jobs` table (migration `20261217000000_create_jobs.rb`, same shape as Sync's).
+- `Jobs::Record` / `Jobs::Repository < Jobs::RepositoryBase` with **system scope only** (`scope.all? { table }`) and no API.
+- `Resource::Dataset::Jobs` (`dataset:jobs`).
+- A listener-only `JobsExpo` (`app/expo/jobs_expo.rb`) that signals the scheduler on `created` and `rescheduled`, so a new job runs without waiting for the 60 s poll.
+- `config/initializers/scheduler.rb` with `SCHEDULER` / `EXECUTOR` and `JobsBoot.start!`.
+
+`JobsBoot.start!` (`app/util/jobs_boot.rb`) starts the scheduler and executor only in `:server` mode and for a single worker:
+
+```ruby
+module JobsBoot
+  def self.start!
+    return unless Verse.mode == :server
+    return if ENV.fetch("PUMA_WORKERS", 1).to_i > 1
+
+    SCHEDULER.start
+    EXECUTOR.start
+  end
+end
+```
+
+`Verse.on_boot` also runs in `:task` and `:test`, and the one-off label-config check is a rake task that must not run the sweeps it queues. In multi-worker mode puma's `before_worker_boot` starts them per worker instead (and keeps the existing `Verse.event_manager.restart`).
+
+---
+
 ## Event Flow Summary
 
 ```

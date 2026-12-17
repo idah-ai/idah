@@ -3,6 +3,9 @@
 require "monitor"
 
 module Jobs
+  # Polls the `jobs` table, locks available jobs and dispatches them to a thread
+  # pool. Shared by every service that runs the job system; each service defines
+  # its own `Jobs::Repository`.
   class Scheduler < Verse::Service::Base
     class << self
       attr_accessor :instance
@@ -98,7 +101,7 @@ module Jobs
               jobs.update_progress(job.id, opts[:value])
             when :reschedule
               reschedule_in = Time.now + opts.fetch(:after, 10) # Default to 10 seconds if not provided
-              jobs.reschedule(job.id, "pending", scheduled_at: reschedule_in)
+              jobs.reschedule(job.id, scheduled_at: reschedule_in)
               throw :stop # Stop processing this job, it will be retried
             when :error
               error = opts[:error]
@@ -125,7 +128,7 @@ module Jobs
                   error: error_message
                 )
               else
-                jobs.error(job.id, error: error_message)
+                jobs.error(job.id, error_message)
                 Verse.logger&.error{
                   "Job #{job.id} failed with error: #{error_message}. " \
                   "Max retries (#{klass.max_retries}) reached, marking as failed."
@@ -141,7 +144,7 @@ module Jobs
           Verse.logger&.debug "Job #{job.id} processed successfully"
         end
       rescue StandardError => e
-        jobs.error(job.id, error: [e.class.name, e.message].join(": "))
+        jobs.error(job.id, [e.class.name, e.message].join(": "))
         raise e
       end
     end
