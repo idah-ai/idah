@@ -166,7 +166,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             label: "Opacity",
             description: "Grid line opacity.",
             subSection: "Grid",
-            default: 100,
+            default: 50,
             min: 0,
             max: 100,
             step: 1,

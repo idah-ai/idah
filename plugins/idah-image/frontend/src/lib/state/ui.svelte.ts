@@ -69,7 +69,7 @@ class UIState {
   /** Show/hide is intentionally session-only — grid starts hidden on every load. */
   gridEnabled = $state(false);
   #gridSize = createLocalStorageStore("idah-image:settings:grid-size", 100);
-  #gridOpacity = createLocalStorageStore("idah-image:settings:grid-opacity", 100);
+  #gridOpacity = createLocalStorageStore("idah-image:settings:grid-opacity", 50);
   /** Grid line hue in degrees (0–360). Default 210 (blue). */
   #gridColorHue = createLocalStorageStore("idah-image:settings:grid-color-hue", 210);
   /** Grid line brightness: 0 = very dark, 50 = pure hue, 100 = light tint. */
