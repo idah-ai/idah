@@ -64,8 +64,8 @@ class UIState {
   videoHue = $state(0);
 
   // ── Grid ──────────────────────────────────────────────────────────────
-  /** Show/hide is session-only — grid starts hidden on every load. */
-  gridEnabled = $state(false);
+  /** Grid show/hide persists to localStorage. */
+  #gridEnabled = createLocalStorageStore("idah-video:settings:grid-enabled", false);
   #gridSize = createLocalStorageStore("idah-video:settings:grid-size", 100);
   #gridOpacity = createLocalStorageStore("idah-video:settings:grid-opacity", 50);
   /** Grid line hue in degrees (0–360). Default 210 (blue). */
@@ -73,6 +73,8 @@ class UIState {
   /** Grid line brightness: 0 = very dark, 50 = pure hue, 100 = light tint. */
   #gridBrightness = createLocalStorageStore("idah-video:settings:grid-brightness", 50);
 
+  get gridEnabled() { return this.#gridEnabled.value; }
+  set gridEnabled(v: boolean) { this.#gridEnabled.value = v; }
   get gridSize() { return this.#gridSize.value; }
   set gridSize(v: number) { this.#gridSize.value = v; }
   get gridOpacity() { return this.#gridOpacity.value; }
