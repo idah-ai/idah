@@ -234,6 +234,15 @@
     }
   });
 
+  // Clear the hover stack when visible annotations change (e.g. hide, delete),
+  // so a stale dashed outline doesn't persist on a no-longer-visible shape.
+  $effect(() => {
+    // Access visibleAnnotations to subscribe to changes
+    const _ = visibleAnnotations;
+    _hoverStack = [];
+    _hoverStackIndex = 0;
+  });
+
   // Re-render the toolbar when the entry gains or loses its Done Area, so the Done Area
   // button's light-green accent follows (core can't observe plugin state on its own).
   let _hadDoneArea: boolean | undefined;
@@ -744,28 +753,11 @@
       scheduleHoverHitTest();
     }
 
-    // ── Stack detection: find all annotations under the cursor ─────────
-    // Run every mousemove in default mode (when shapes are interactive).
-    // When the stack changes (cursor moved to a different position), reset
-    // the cycle index so the user starts from the top again.
+    // ── Stack detection (throttled via RAF) ───────────────────────────
+    // We defer to scheduleStackHitTest which runs once per animation frame
+    // and skips while the user is panning, dragging, or rectangle-selecting.
     if (viewport.mode === DEFAULT_MODE && !fromDocument) {
-      const newStack = hitTestStack(
-        sceneNormalizedCursor,
-        visibleAnnotations,
-        media.width,
-        media.height,
-      );
-
-      // Check if the stack contents changed (cursor moved to a new position)
-      const stackChanged =
-        newStack.length !== _hoverStack.length ||
-        newStack.some((id, i) => id !== _hoverStack[i]);
-
-      if (stackChanged) {
-        _hoverStack = newStack;
-        _hoverStackIndex = 0;
-        _stackHighlightedId = newStack.length > 0 ? newStack[0] : null;
-      }
+      scheduleStackHitTest();
     }
 
     // Only pan in default mode. Never forward a document-sourced event: its
@@ -854,7 +846,6 @@
     _hoverStackIndex = newIndex;
 
     const targetId = _hoverStack[newIndex];
-    _stackHighlightedId = targetId;
 
     // Find the annotation record and select it
     const targetAnn = visibleAnnotations.find((a) => a.id === targetId);
@@ -1289,24 +1280,24 @@
   let _hoveringMask = $state(false);
   let _noteHandledByClick = $state(false);
   let _hoverHitTestPending = false;
+  let _stackHitTestPending = false;
 
   // ── Stack cycling state ────────────────────────────────────────────────
   /** Ordered list of annotation IDs under the cursor, topmost first. */
   let _hoverStack: string[] = $state([]);
   /** Current index in the hover stack (0 = topmost). */
   let _hoverStackIndex: number = $state(0);
-  /**
-   * The annotation ID currently targeted by stack cycling (may differ from
-   * native hover when the user has cycled away from the topmost annotation).
-   * Set to the same as native hover when not cycling.
-   */
-  let _stackHighlightedId: string | null = $state(null);
 
-  /** The currently targeted annotation ID in the stack. */
-  let _targetedId = $derived.by((): string | null => {
-    if (_hoverStack.length === 0) return null;
-    if (_hoverStackIndex >= _hoverStack.length) return null;
-    return _hoverStack[_hoverStackIndex];
+  /**
+   * Preview of the "next" annotation in the stack — the one that will be
+   * selected if the user Alt+clicks. Only non-null when 2+ are stacked.
+   * This provides a visual hint (dashed outline) without clashing with the
+   * selection highlight (which already marks the currently selected target).
+   */
+  let _stackPreviewId = $derived.by((): string | null => {
+    if (_hoverStack.length <= 1) return null;
+    const nextIndex = (_hoverStackIndex + 1) % _hoverStack.length;
+    return _hoverStack[nextIndex];
   });
 
   function scheduleHoverHitTest(): void {
@@ -1328,6 +1319,39 @@
         resolveColorForAnnotation,
       );
       _hoveringMask = hit.annotationId !== null;
+    });
+  }
+
+  /**
+   * Throttled stack hit-test — runs once per animation frame and skips
+   * while the user is actively panning, dragging, or rectangle-selecting,
+   * since the stack is only relevant when hovering idle.
+   */
+  function scheduleStackHitTest(): void {
+    // Skip while gestures are in progress
+    if (isPanning || isEditingShape || isRectSelecting || coverageMaskDrawing) return;
+
+    if (_stackHitTestPending) return;
+    _stackHitTestPending = true;
+    requestAnimationFrame(() => {
+      _stackHitTestPending = false;
+
+      const newStack = hitTestStack(
+        sceneNormalizedCursor,
+        visibleAnnotations,
+        media.width,
+        media.height,
+      );
+
+      // Check if the stack contents changed (cursor moved to a new position)
+      const stackChanged =
+        newStack.length !== _hoverStack.length ||
+        newStack.some((id, i) => id !== _hoverStack[i]);
+
+      if (stackChanged) {
+        _hoverStack = newStack;
+        _hoverStackIndex = 0;
+      }
     });
   }
 
@@ -1398,6 +1422,10 @@
     onmousemove={onMouseMove}
     onwheel={onWheel}
     onclick={onSvgClick}
+    onmouseleave={() => {
+      _hoverStack = [];
+      _hoverStackIndex = 0;
+    }}
   >
     <!-- Crosshair (for build modes) -->
     <Crosshair cursor={sceneMousePosition} visible={showCrosshair} />
@@ -1418,7 +1446,7 @@
           cursor={snappedCursor}
           multiDragDelta={_multiDragDelta}
           mode={viewport.mode}
-          stackHighlighted={_stackHighlightedId === ann.id && !selection.isAnnotationSelected(ann.id)}
+          stackHighlighted={_stackPreviewId === ann.id}
           onClick={(e: MouseEvent) => handleClick(ann, e)}
           onEditComplete={(aabb: Point[], extraProps: Record<string, unknown> = {}) =>
             handleEditComplete(ann.id, aabb, extraProps)}
