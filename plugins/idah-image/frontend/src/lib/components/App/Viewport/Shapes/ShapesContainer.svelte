@@ -39,6 +39,7 @@
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { marqueeSelectionIds } from "$lib/utils/marquee-selection";
   import { hitTestStack } from "$lib/utils/hit-test-stack";
+  import { resolveInitialIndex, cycleNext, computePreviewId } from "$lib/utils/stack-cycle";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
@@ -847,17 +848,15 @@
    * Selects the newly targeted annotation and updates the hover/stackHighlightedId.
    */
   function cycleStack(direction: number) {
-    if (_hoverStack.length <= 1) return;
-    const newIndex = (_hoverStackIndex + direction + _hoverStack.length) % _hoverStack.length;
-    _hoverStackIndex = newIndex;
-
-    const targetId = _hoverStack[newIndex];
+    const next = cycleNext(_hoverStack, _hoverStackIndex, direction);
+    if (!next) return;
+    _hoverStackIndex = next.nextIndex;
 
     // Find the annotation record and select it
-    const targetAnn = visibleAnnotations.find((a) => a.id === targetId);
+    const targetAnn = visibleAnnotations.find((a) => a.id === next.targetId);
     if (targetAnn) {
       selection.selectAnnotation(targetAnn);
-      hover.setHovered(targetId);
+      hover.setHovered(next.targetId);
     }
   }
 
@@ -1300,11 +1299,7 @@
    * This provides a visual hint (dashed outline) without clashing with the
    * selection highlight (which already marks the currently selected target).
    */
-  let _stackPreviewId = $derived.by((): string | null => {
-    if (_hoverStack.length <= 1) return null;
-    const nextIndex = (_hoverStackIndex + 1) % _hoverStack.length;
-    return _hoverStack[nextIndex];
-  });
+  let _stackPreviewId = $derived(computePreviewId(_hoverStack, _hoverStackIndex));
 
   function scheduleHoverHitTest(): void {
     if (_hoverHitTestPending) return;
@@ -1342,22 +1337,34 @@
     requestAnimationFrame(() => {
       _stackHitTestPending = false;
 
+      // Sort by creation order (ignoring selection state) so the stack
+      // order stays stable when the user cycles — selection changes must
+      // not reorder the stack or reset the cycle index.
+      const sortedAnns = [...visibleAnnotations].sort((a, b) => {
+        const aTime = a.created_at ? Date.parse(a.created_at) : 0;
+        const bTime = b.created_at ? Date.parse(b.created_at) : 0;
+        return aTime - bTime;
+      });
+
       const newStack = hitTestStack(
         sceneNormalizedCursor,
-        visibleAnnotations,
+        sortedAnns,
         media.width,
         media.height,
         viewport.workspace.transform.scale,
       );
 
-      // Check if the stack contents changed (cursor moved to a new position)
+      // Compare only the SET of IDs — reordering or cursor leave/return
+      // must NOT reset the cycle index.
+      const newSet = new Set(newStack);
+      const oldSet = new Set(_hoverStack);
       const stackChanged =
-        newStack.length !== _hoverStack.length ||
-        newStack.some((id, i) => id !== _hoverStack[i]);
+        newSet.size !== oldSet.size ||
+        ![...newSet].every((id) => oldSet.has(id));
 
       if (stackChanged) {
         _hoverStack = newStack;
-        _hoverStackIndex = 0;
+        _hoverStackIndex = resolveInitialIndex(newStack, selection.value?.id);
       }
     });
   }

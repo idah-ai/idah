@@ -96,6 +96,41 @@ describe("hitTestStack", () => {
     expect(hitTestStack([0.9, 0.9], anns, W, H, SCALE)).toEqual([]);
   });
 
+  it("detects a rotated bounding box", () => {
+    // A bbox centered at 0.5,0.5 rotated 45° — its AABB covers most of the image
+    const angle = Math.PI / 4;
+    const cx = 0.5, cy = 0.5;
+    const hw = 0.2, hh = 0.1; // half-width, half-height
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const pts: [number, number][] = [
+      [cx - hw * cos + hh * sin, cy - hw * sin - hh * cos],
+      [cx + hw * cos + hh * sin, cy + hw * sin - hh * cos],
+      [cx + hw * cos - hh * sin, cy + hw * sin + hh * cos],
+      [cx - hw * cos - hh * sin, cy - hw * sin + hh * cos],
+    ];
+    const anns = [makeAnn("r1", "idah-image:bounding-box", pts, { angle })];
+    // Center should be inside the rotated box
+    expect(hitTestStack([0.5, 0.5], anns, W, H, SCALE)).toEqual(["r1"]);
+    // Far corner should be outside
+    expect(hitTestStack([0.05, 0.05], anns, W, H, SCALE)).toEqual([]);
+  });
+
+  it("detects a rotated ellipse", () => {
+    const angle = Math.PI / 4;
+    const anns = [makeAnn("re1", "idah-image:ellipse", [[0.5, 0.5], [0.3, 0.1]], { angle })];
+    // Center should be inside
+    expect(hitTestStack([0.5, 0.5], anns, W, H, SCALE)).toEqual(["re1"]);
+    // Far outside
+    expect(hitTestStack([0.95, 0.95], anns, W, H, SCALE)).toEqual([]);
+  });
+
+  it("misses a line when cursor is far from it", () => {
+    // A line from (0.1, 0.1) to (0.2, 0.2) — small line in top-left
+    const anns = [makeAnn("l1", "idah-image:line", [[0.1, 0.1], [0.2, 0.2]])];
+    // Cursor at bottom-right — far from the line
+    expect(hitTestStack([0.9, 0.9], anns, W, H, SCALE)).toEqual([]);
+  });
+
   it("detects lines correctly", () => {
     // A line from top-left to bottom-right
     const anns = [makeAnn("l1", "idah-image:line", [[0.1, 0.1], [0.9, 0.9]])];
