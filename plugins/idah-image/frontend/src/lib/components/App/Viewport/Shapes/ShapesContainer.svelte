@@ -1341,6 +1341,7 @@
         visibleAnnotations,
         media.width,
         media.height,
+        viewport.workspace.transform.scale,
       );
 
       // Check if the stack contents changed (cursor moved to a new position)

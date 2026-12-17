@@ -28,9 +28,10 @@ function makeAnn(
 describe("hitTestStack", () => {
   const W = 1920;
   const H = 1080;
+  const SCALE = 1; // default viewport scale for tests
 
   it("returns empty array for empty annotations", () => {
-    const result = hitTestStack([0.5, 0.5], [], W, H);
+    const result = hitTestStack([0.5, 0.5], [], W, H, SCALE);
     expect(result).toEqual([]);
   });
 
@@ -39,7 +40,7 @@ describe("hitTestStack", () => {
     const anns = [makeAnn("a1", "idah-image:bounding-box", [
       [0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9],
     ])];
-    const result = hitTestStack([0.5, 0.5], anns, W, H);
+    const result = hitTestStack([0.5, 0.5], anns, W, H, SCALE);
     expect(result).toEqual(["a1"]);
   });
 
@@ -47,7 +48,7 @@ describe("hitTestStack", () => {
     const anns = [makeAnn("a1", "idah-image:bounding-box", [
       [0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.1, 0.3],
     ])];
-    const result = hitTestStack([0.8, 0.8], anns, W, H);
+    const result = hitTestStack([0.8, 0.8], anns, W, H, SCALE);
     expect(result).toEqual([]);
   });
 
@@ -62,7 +63,7 @@ describe("hitTestStack", () => {
       ]),
     ];
     // Cursor is inside both — topmost (a2) should come first
-    const result = hitTestStack([0.5, 0.5], anns, W, H);
+    const result = hitTestStack([0.5, 0.5], anns, W, H, SCALE);
     expect(result).toEqual(["a2", "a1"]);
   });
 
@@ -75,31 +76,31 @@ describe("hitTestStack", () => {
         [0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8],
       ]),
     ];
-    const result = hitTestStack([0.5, 0.5], anns, W, H);
+    const result = hitTestStack([0.5, 0.5], anns, W, H, SCALE);
     expect(result).toEqual(["p2", "p1"]);
   });
 
   it("detects circles correctly", () => {
     const anns = [makeAnn("c1", "idah-image:circle", [[0.5, 0.5]], { radius: 0.3 })];
     // Inside circle
-    expect(hitTestStack([0.5, 0.5], anns, W, H)).toEqual(["c1"]);
+    expect(hitTestStack([0.5, 0.5], anns, W, H, SCALE)).toEqual(["c1"]);
     // Outside circle
-    expect(hitTestStack([0.9, 0.9], anns, W, H)).toEqual([]);
+    expect(hitTestStack([0.9, 0.9], anns, W, H, SCALE)).toEqual([]);
   });
 
   it("detects ellipses correctly", () => {
     const anns = [makeAnn("e1", "idah-image:ellipse", [[0.5, 0.5], [0.3, 0.2]])];
     // Inside ellipse
-    expect(hitTestStack([0.5, 0.5], anns, W, H)).toEqual(["e1"]);
+    expect(hitTestStack([0.5, 0.5], anns, W, H, SCALE)).toEqual(["e1"]);
     // Outside ellipse
-    expect(hitTestStack([0.9, 0.9], anns, W, H)).toEqual([]);
+    expect(hitTestStack([0.9, 0.9], anns, W, H, SCALE)).toEqual([]);
   });
 
   it("detects lines correctly", () => {
     // A line from top-left to bottom-right
     const anns = [makeAnn("l1", "idah-image:line", [[0.1, 0.1], [0.9, 0.9]])];
     // Near the line
-    expect(hitTestStack([0.3, 0.3], anns, W, H)).toEqual(["l1"]);
+    expect(hitTestStack([0.3, 0.3], anns, W, H, SCALE)).toEqual(["l1"]);
   });
 
   it("ignores mask annotations (not supported for stacking)", () => {
@@ -109,7 +110,7 @@ describe("hitTestStack", () => {
         [0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9],
       ]),
     ];
-    const result = hitTestStack([0.5, 0.5], anns, W, H);
+    const result = hitTestStack([0.5, 0.5], anns, W, H, SCALE);
     expect(result).toEqual(["b1"]); // Mask should be ignored
   });
 
@@ -117,7 +118,7 @@ describe("hitTestStack", () => {
     const anns = [makeAnn("a1", "idah-image:bounding-box", [
       [0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9],
     ])];
-    expect(hitTestStack([0.5, 0.5], anns, 0, 100)).toEqual([]);
-    expect(hitTestStack([0.5, 0.5], anns, 100, 0)).toEqual([]);
+    expect(hitTestStack([0.5, 0.5], anns, 0, 100, SCALE)).toEqual([]);
+    expect(hitTestStack([0.5, 0.5], anns, 100, 0, SCALE)).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@
 import { pointInPolygon } from "$lib/components/App/Viewport/Shapes/Polygon/utils";
 import { pointInCircle } from "$lib/components/App/Viewport/Shapes/Circle/utils";
 import { pointInEllipse } from "$lib/components/App/Viewport/Shapes/Ellipse/utils";
-import { hitTestLine } from "$lib/components/App/Viewport/Shapes/Line/utils";
+import { hitTestLine, LINE_HIT_RADIUS_PX } from "$lib/components/App/Viewport/Shapes/Line/utils";
 import { rotatePointN } from "$lib/components/App/Viewport/Shapes/BoundingBox/utils";
 
 import type { Point } from "$lib/utils/math/point";
@@ -23,11 +23,7 @@ import {
   IMAGE_CIRCLE,
   IMAGE_ELLIPSE,
   IMAGE_LINE,
-  IMAGE_MASK,
 } from "$lib/types";
-
-/** Hit-test radius for lines (in pixels) — generous so thin lines are easy to hit. */
-const LINE_HIT_RADIUS_PX = 12;
 
 /**
  * Resolve the outline points for a given shape, accounting for rotation.
@@ -73,6 +69,7 @@ function pointInAnnotation(
   ann: IAnnotationRecord,
   mediaWidth: number,
   mediaHeight: number,
+  viewportScale: number,
 ): boolean {
   const shape = (ann.shape_args ?? {}) as IImageAnnotationShape | undefined;
   if (!shape?.points?.length) return false;
@@ -111,7 +108,7 @@ function pointInAnnotation(
 
   if (shapeType === IMAGE_LINE) {
     if (points.length < 2) return false;
-    return hitTestLine(cursor, points, w, h, LINE_HIT_RADIUS_PX, 1);
+    return hitTestLine(cursor, points, w, h, LINE_HIT_RADIUS_PX, viewportScale);
   }
 
   // Masks and other types: not supported for hit-test stacking
@@ -141,6 +138,7 @@ export function hitTestStack(
   visibleAnnotations: IAnnotationRecord[],
   mediaWidth: number,
   mediaHeight: number,
+  viewportScale: number,
 ): string[] {
   if (mediaWidth <= 0 || mediaHeight <= 0) return [];
   if (visibleAnnotations.length === 0) return [];
@@ -150,7 +148,7 @@ export function hitTestStack(
 
   for (let i = visibleAnnotations.length - 1; i >= 0; i--) {
     const ann = visibleAnnotations[i];
-    if (pointInAnnotation(cursor, ann, mediaWidth, mediaHeight)) {
+    if (pointInAnnotation(cursor, ann, mediaWidth, mediaHeight, viewportScale)) {
       stack.push(ann.id);
     }
   }

@@ -18,7 +18,7 @@
   import { resolveShapeStyles } from "$lib/utils/styles";
   import { type Point } from "$lib/utils/math/point";
   import LineHandler from "./Line/_LineHandler.svelte";
-  import { hitTestLine } from "./Line/utils";
+  import { hitTestLine, LINE_HIT_RADIUS_PX } from "./Line/utils";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
 
@@ -116,15 +116,12 @@
     onEditComplete?.(pts as Point[], {});
   }
 
-  // ── Constants for hit testing ─────────────────────────────────────────
-  const HIT_RADIUS_PX = 12; // Wide invisible hit zone for easier line selection
-
   // ── Selection API ─────────────────────────────────────────────────────
   export function startSelection(start: Point, _altKey?: boolean): boolean {
     if (!editable || points.length < 2) return false;
 
     // Check if cursor is within hit radius of the line
-    if (!hitTestLine(start, points, w, h, HIT_RADIUS_PX, viewport.workspace.transform.scale)) {
+    if (!hitTestLine(start, points, w, h, LINE_HIT_RADIUS_PX, viewport.workspace.transform.scale)) {
       return false;
     }
 
