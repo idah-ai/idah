@@ -18,17 +18,13 @@ class LogsExpo < BaseExpo
       allowed_filters :action__in,
                       :actor_account_id__eq,
                       :actor_account_id__in,
-                      :annotation_id__eq,
                       :event__in,
                       :event_timestamp__gte,
                       :event_timestamp__lte,
-                      :project_id__null,
+                      :project_id__exists,
                       :resource_type__in,
                       :resource_id__match,
-                      :actor_account_role_name__nin,
-                      :project_id__in,
-                      :dataset_id__in,
-                      :entry_id__in
+                      :actor_account_role_name__nin
       meta nodoc: true
     end
   end
