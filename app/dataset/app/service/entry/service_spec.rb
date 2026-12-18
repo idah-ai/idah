@@ -1525,6 +1525,74 @@ RSpec.describe Entry::Service, database: true do
         expect(changes).to include(["+", "deleted_by_email", nil, "user@example.com"])
         expect(changes.any? { |c| c[1] == "deleted_at" && c[0] == "+" }).to be(true)
       end
+
+      it "checks a duplicated annotation against the target dataset's config, not the source's" do
+        # The source config (`{"width" => 100, "height" => 100}`) makes the
+        # annotation invalid (unknown_tool); the target's config makes it valid,
+        # so the copy is stamped with the target's current version.
+        target_id = dataset_repo.create(
+          modality: "video",
+          labels: [],
+          labeling_configuration: {
+            "bounding-box" => {
+              "values" => [{ "id" => "cat" }],
+              "properties" => [{ "id" => "label", "type" => "text", "format" => {} }]
+            }
+          },
+          workflow_configuration: {},
+          project_id: project_id
+        )
+
+        subject.duplicate_entries(
+          target_id,
+          duping_dataset_id: dataset_id,
+          entry_ids: [entry_processed],
+          with_annotations: true
+        )
+
+        duplicated_entry = repo.index({ dataset_id: target_id }).first
+        duplicated_annotation = annotation_repo.index({ entry_id: duplicated_entry.id }).first
+        target_version = dataset_repo.find!(target_id).label_config_version_id
+
+        expect(duplicated_annotation.label_config_checked_version_id).to eq(target_version)
+        expect(duplicated_annotation.label_config_version_id).to eq(target_version)
+        expect(duplicated_annotation.label_config_has_errors).to be(false)
+      end
+
+      it "copies every entry and annotation when duplicating with annotations" do
+        # A create that fails would be swallowed by `duplicate_entries`' rescue,
+        # silently skipping the entry — so assert every entry and its annotation
+        # is copied, not just some.
+        second_entry = repo.create(
+          project_id: project_id,
+          dataset_id: dataset_id,
+          resource: "http://example.com/second.mp4",
+          status: "pending",
+          wf_step: "annotate"
+        )
+        annotation_repo.create(
+          project_id: project_id,
+          dataset_id: dataset_id,
+          entry_id: second_entry,
+          shape_type: "bounding-box",
+          shape_args: { x: 1, y: 2, width: 3, height: 4 },
+          category: "cat",
+          properties: { label: "cat" },
+          created_by_email: "user@example.com"
+        )
+
+        subject.duplicate_entries(
+          new_dataset_id,
+          duping_dataset_id: dataset_id,
+          entry_ids: [entry_processed, second_entry],
+          with_annotations: true
+        )
+
+        duplicated_entries = repo.index({ dataset_id: new_dataset_id })
+        expect(duplicated_entries.count).to eq(2)
+        annotation_counts = duplicated_entries.map { |entry| annotation_repo.index({ entry_id: entry.id }).count }
+        expect(annotation_counts).to eq([1, 1])
+      end
     end
   end
 

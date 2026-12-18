@@ -18,6 +18,7 @@ class AnnotationsExpo < BaseExpo
     show
     index do
       allowed_filters :updated_at__gt, :deleted
+      blacklist_filters :dataset_label_config_version_id
     end
     create do
       authorized_relationships entry: [:link]

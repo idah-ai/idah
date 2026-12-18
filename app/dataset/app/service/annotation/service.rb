@@ -75,6 +75,7 @@ module Annotation
           id = annotations.create(attributes)
           record = annotations.find!(id)
           touch_time_tracking(entry)
+          mark_dataset_version(record)
           record
         end
       # Rescue Verse::Error::CannotCreateRecord to catch a retry create from a
@@ -88,6 +89,7 @@ module Annotation
         sliced_annotation = annotation_h.except(*(annotation_h.keys - attributes.keys))
         raise e unless sliced_annotation == attributes
 
+        mark_dataset_version(annotation)
         annotation
       end
     end
@@ -100,7 +102,7 @@ module Annotation
 
         annotations.update!(record.id, record.attributes)
         touch_time_tracking(annotation.entry)
-        annotations.find!(record.id)
+        mark_dataset_version(annotations.find!(record.id))
       end
     end
 
@@ -112,7 +114,7 @@ module Annotation
 
         annotations.update!(id, attributes)
         touch_time_tracking(annotation.entry)
-        annotations.find!(id)
+        mark_dataset_version(annotations.find!(id))
       end
     end
 
@@ -206,6 +208,15 @@ module Annotation
     end
 
     private
+
+    # Carry the dataset's current version on write responses (create/update),
+    # so the tool can show a reload notice when its loaded version is outdated.
+    # The repository wrote the check against that version, so the annotation's
+    # checked version is it.
+    def mark_dataset_version(record)
+      record.dataset_label_config_version_id = record.label_config_checked_version_id
+      record
+    end
 
     # Fire-and-forget time tracking: records the current user's activity on the
     # entry. Never raises (safe_touch uses a savepoint + rescues).

@@ -31,6 +31,20 @@ module LabelConfigVersion
         @mutex.synchronize { @entries[version_id]&.[](:config) }
       end
 
+      # Cache a version's config (loading it once) along with its schema errors.
+      # A no-op when the version is already cached, so a concurrent loader's
+      # entry wins.
+      def store(version_id, config)
+        return if version_id.nil?
+
+        @mutex.synchronize do
+          @entries[version_id] ||= {
+            config: config,
+            errors: LabelingConfigSchema.errors(config)
+          }
+        end
+      end
+
       def reset!
         @mutex.synchronize { @entries = {} }
       end

@@ -796,6 +796,39 @@ RSpec.describe Annotation::Service, database: true do
       end
     end
 
+    describe "write responses carry the dataset's current version" do
+      let!(:annotation_id) { repo.create(attributes) }
+
+      it "sets dataset_label_config_version_id on create" do
+        record = deserialize(
+          {
+            data: {
+              type: "dataset:annotations",
+              attributes:,
+              relationships: { entry: { data: { type: "dataset:entries", id: entry_id } } }
+            }
+          }
+        )
+
+        annotation = subject.create(record)
+        expect(annotation.dataset_label_config_version_id)
+          .to eq(dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+
+      it "sets dataset_label_config_version_id on update" do
+        updated = subject.update(
+          deserialize(data: { type: "annotations", id: annotation_id, attributes: { category: "dog" } })
+        )
+        expect(updated.dataset_label_config_version_id)
+          .to eq(dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+
+      it "returns dataset_label_config_version_id from write_shapes" do
+        result = subject.write_shapes(annotation_id, [{ key: "tile-0x0", value: { rle: "A" } }])
+        expect(result).to eq(dataset_label_config_version_id: dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+    end
+
     describe "#show with annotation_shape aggregation" do
       let!(:annotation_id) { repo.create(attributes) }
 
