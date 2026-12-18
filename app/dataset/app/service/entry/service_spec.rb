@@ -1465,6 +1465,29 @@ RSpec.describe Entry::Service, database: true do
         expect(duplicated_annotations.first.created_by_email).to eq("user@example.com")
       end
 
+      it "remaps a deleted group founder and preserves references on the independent copy" do
+        attrs = { project_id:, dataset_id:, entry_id: entry_processed, shape_type: "idah-video:polygon",
+                  category: "car", shape_args: {}, created_by_email: "user@example.com" }
+        root = annotation_repo.create(attrs.merge(metadata: { "display_group_active" => true }))
+        annotation_repo.create(attrs.merge(metadata: { "group_id" => root }))
+        annotation_repo.soft_delete(root, deleted_by_email: "user@example.com")
+
+        subject.duplicate_entries(new_dataset_id, duping_dataset_id: dataset_id,
+                                  entry_ids: [entry_processed], with_annotations: true)
+        copy = repo.index({ dataset_id: new_dataset_id }).first
+        annotation_repo.client do |db|
+          rows = db[:annotations].where(entry_id: copy.id, shape_type: attrs[:shape_type])
+          founder = rows.exclude(deleted_at: nil).first
+          child = rows.where(deleted_at: nil).first
+          expect(founder[:id]).not_to eq(root)
+          expect(child[:metadata]["group_id"]).to eq(founder[:id])
+          expect(child[:metadata]["display_group_numbers"]).to eq("car" => 1)
+          expect(child[:metadata]["display_numbers"]).to eq("car" => 2)
+          new_id = annotation_repo.create(attrs.merge(entry_id: copy.id, dataset_id: new_dataset_id))
+          expect(rows.where(id: new_id).get(:metadata)["display_numbers"]).to eq("car" => 3)
+        end
+      end
+
       it "does not duplicate annotations when with_annotations is false" do
         subject.duplicate_entries(
           new_dataset_id,

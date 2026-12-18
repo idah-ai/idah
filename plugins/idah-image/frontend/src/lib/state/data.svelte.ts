@@ -9,6 +9,7 @@
 // collection grows beyond a threshold.
 // ---------------------------------------------------------------------------
 import { selection } from "$lib/state/selection.svelte";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { uuidv7 } from "uuidv7";
 import { markOccupancyDirty } from "$lib/mask/occupancy";
 
@@ -121,13 +122,7 @@ export type AnnotationItem = {
   shape_args: Record<string, unknown>;
   category: string;
   properties?: Record<string, unknown>;
-  metadata?: {
-    id: string;
-    createdAt: Date;
-    updatedAt: Date;
-    metadata?: Record<string, unknown>;
-    [key: string]: unknown;
-  };
+  metadata?: IAnnotationMetadata;
   synced?: boolean;
   [key: string]: unknown;
 };
@@ -157,7 +152,7 @@ function syncSelectionOnUpdate(updatedId: string): void {
     const store = data.annotations;
     if (!store) return;
     const fresh = store.items.find((i) => i.id === updatedId);
-    if (fresh){
+    if (fresh) {
       // Re-select the annotation to refresh the reference in the set
       // (the ID stays the same, but we need to ensure the derived
       //  selectedAnnotations getter picks up the fresh object)
@@ -307,7 +302,7 @@ export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataS
         // Use store.upsert to update the local record, then force reactivity
         // by replacing the entire items array (store.upsert mutates in-place
         // which Svelte 5 $state doesn't track).
-        originalUpsert({ ...record, shape_args: shape as any });
+        originalUpsert({ ...record, shape_args: shape });
         // Force a new array reference for Svelte 5 reactivity
         const all = [...store.items];
         store.reset(all, store.loadedRange ?? [0, 0]);
@@ -319,7 +314,7 @@ export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataS
       } catch (e) {
         // Rollback optimistic update on failure
         if (record && originalShape) {
-          originalUpsert({ ...record, shape_args: originalShape as any });
+          originalUpsert({ ...record, shape_args: originalShape });
           const all = [...store.items];
           store.reset(all, store.loadedRange ?? [0, 0]);
         }
@@ -343,19 +338,22 @@ export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataS
             shape[key] = value;
           }
         }
-        originalUpsert({ ...record, shape_args: shape as any });
+        originalUpsert({ ...record, shape_args: shape });
         // Single store reset for the entire batch, not one per tile
         const all = [...store.items];
         store.reset(all, store.loadedRange ?? [0, 0]);
       }
 
       try {
-        await driver.setShapes(annotationId, entries.map((e) => ({ key: e.key, value: $state.snapshot(e.value) })));
+        await driver.setShapes(
+          annotationId,
+          entries.map((e) => ({ key: e.key, value: $state.snapshot(e.value) })),
+        );
         markOccupancyDirty();
       } catch (e) {
         // Rollback all tile mutations on failure
         if (record && originalShape) {
-          originalUpsert({ ...record, shape_args: originalShape as any });
+          originalUpsert({ ...record, shape_args: originalShape });
           const all = [...store.items];
           store.reset(all, store.loadedRange ?? [0, 0]);
         }
@@ -398,12 +396,14 @@ export function setPendingNoteScene(pos: PendingNoteScene): void {
 }
 
 export const pendingNoteScene = {
-  get value(): PendingNoteScene { return _pendingNoteScene; },
+  get value(): PendingNoteScene {
+    return _pendingNoteScene;
+  },
 };
 
 export function createDataStore<T extends DataItem>(fetchFn: RangeFetchFn<T>): DataStore<T> {
   // ── Internal state ──────────────────────────────────────────────────
-  let items = $state<T[]>([]);
+  const items = $state<T[]>([]);
   let loadedRange: [number, number] | null = $state(null);
   let pending = $state(false);
   let maxItems = 1000;
@@ -467,7 +467,7 @@ export function createDataStore<T extends DataItem>(fetchFn: RangeFetchFn<T>): D
 
         if (newItems.length > 0) {
           // Merge new items into the existing collection (dedup by id)
-          const existingIds = new Set(items.map((i) => i.id));
+          const existingIds = new SvelteSet(items.map((i) => i.id));
           for (const item of newItems) {
             if (!existingIds.has(item.id)) {
               items.push(item);
@@ -544,7 +544,7 @@ export function createDataStore<T extends DataItem>(fetchFn: RangeFetchFn<T>): D
       throw new Error("update not implemented — use createAnnotationStore or createNoteStore");
     },
 
-    async create(data: Partial<T> & { id?: string }): Promise<T> {
+    async create(_data: Partial<T> & { id?: string }): Promise<T> {
       throw new Error("create not implemented — use createAnnotationStore or createNoteStore");
     },
 
@@ -582,11 +582,12 @@ export function createDataStore<T extends DataItem>(fetchFn: RangeFetchFn<T>): D
 
 import { getDriver } from "$lib/state/driver.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
-import type { INoteRecord } from "$idah/v2/types";
+import type { IAnnotationMetadata, INoteRecord } from "$idah/v2/types";
 
 let _annotations: AnnotationDataStore | null = $state(null);
 
 let _noteList: INoteRecord[] = $state([]);
+let unsubscribeDisplayNumbers: (() => void) | undefined;
 let _unsubNotes: (() => void) | null = null;
 
 // ── Deleted-annotation map ────────────────────────────────────────────────
@@ -601,7 +602,7 @@ export async function loadDeletedAnnotations(): Promise<void> {
   const driver = getDriver();
   try {
     const toms = await driver.annotations.fetch({ deleted: "true" });
-    _deletedAnnotations = new Map(toms.map((t) => [t.id, t as AnnotationItem]));
+    _deletedAnnotations = new SvelteMap(toms.map((t) => [t.id, t as AnnotationItem]));
   } catch {
     // Offline: keep whatever we have.
   }
@@ -614,7 +615,7 @@ export function getDeletedAnnotation(id: string): AnnotationItem | undefined {
 
 /** Record a soft-deleted annotation (called when this tab deletes one). */
 export function setDeletedAnnotation(item: AnnotationItem): void {
-  const next = new Map(_deletedAnnotations);
+  const next = new SvelteMap(_deletedAnnotations);
   next.set(item.id, item);
   _deletedAnnotations = next;
 }
@@ -622,7 +623,7 @@ export function setDeletedAnnotation(item: AnnotationItem): void {
 /** Forget a soft-deleted annotation (called when this tab restores one). */
 export function removeDeletedAnnotation(id: string): void {
   if (!_deletedAnnotations.has(id)) return;
-  const next = new Map(_deletedAnnotations);
+  const next = new SvelteMap(_deletedAnnotations);
   next.delete(id);
   _deletedAnnotations = next;
 }
@@ -632,6 +633,11 @@ export function initDataStores(): void {
   const d = getDriver();
   if (!d) throw new Error("Driver not initialized — call initDriver() first");
   _annotations = createAnnotationStore(d.annotations);
+  unsubscribeDisplayNumbers = d.annotations.onDisplayNumbers?.((id, numbers) => {
+    const item = _annotations?.items.find((row) => row.id === id);
+    if (!item || !_annotations) return;
+    _annotations.upsert({ ...item, metadata: { ...item.metadata, ...numbers } });
+  });
   _annotations.preloadRange(-Infinity, Infinity);
 
   _unsubNotes = d.notes.onNotesChange((notes: INoteRecord[]) => {
@@ -647,6 +653,8 @@ export function initDataStores(): void {
 
 /** Cleanup note subscriptions — call from plugin.close(). */
 export function destroyDataStores(): void {
+  unsubscribeDisplayNumbers?.();
+  unsubscribeDisplayNumbers = undefined;
   _unsubNotes?.();
   _unsubNotes = null;
   _annotations = null;
@@ -658,7 +666,9 @@ export function destroyDataStores(): void {
  * Read-only accessor for the plugin's NoteMarkers component.
  */
 export const notes = {
-  get list(): INoteRecord[] { return _noteList; },
+  get list(): INoteRecord[] {
+    return _noteList;
+  },
 };
 
 let _activeNoteId: string | null = $state(null);
@@ -669,8 +679,12 @@ let _activeNoteId: string | null = $state(null);
  * NoteMarkers uses this to trigger the position-reporting rAF loop.
  */
 export const activeNoteId = {
-  get value(): string | null { return _activeNoteId; },
-  set value(id: string | null) { _activeNoteId = id; },
+  get value(): string | null {
+    return _activeNoteId;
+  },
+  set value(id: string | null) {
+    _activeNoteId = id;
+  },
 };
 
 /** Global stores — auto-initialised from the V2 driver. */
@@ -690,7 +704,7 @@ export function focusNote(note: INoteRecord): void {
 
   // 1. Select & center annotation if annotation-anchored
   if (note.anchor.anchor_type === "annotation" && note.anchor.annotation_id) {
-    const ann = data.annotations?.items?.find(a => a.id === note.anchor.annotation_id);
+    const ann = data.annotations?.items?.find((a) => a.id === note.anchor.annotation_id);
     if (ann) {
       selection.selectAnnotation(ann);
       driver.command.call("idah-image:selection.center");
@@ -698,7 +712,7 @@ export function focusNote(note: INoteRecord): void {
       // Annotations not loaded yet — defer until they are
       const stop = $effect.root(() => {
         $effect(() => {
-          const found = data.annotations?.items?.find(a => a.id === note.anchor.annotation_id);
+          const found = data.annotations?.items?.find((a) => a.id === note.anchor.annotation_id);
           if (!found) return;
           selection.selectAnnotation(found);
           driver.command.call("idah-image:selection.center");

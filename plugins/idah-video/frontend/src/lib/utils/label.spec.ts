@@ -2,7 +2,7 @@
 // label.spec.ts — Unit tests for category label text and centre geometry
 // ---------------------------------------------------------------------------
 import { describe, it, expect } from "vitest";
-import { annotationLabel, isAnnotationLabelVisible, labelCenterPx } from "./label";
+import { annotationLabel, isAnnotationLabelVisible, labelCenterPx, trackReference } from "./label";
 import { VIDEO_BOUNDING_BOX, VIDEO_POLYGON } from "$lib/types";
 
 const W = 1000;
@@ -23,16 +23,52 @@ const shape = (type: string, frames: { frame: number; points: number[][]; angle?
   frames,
 });
 
+it("distinguishes a persistent group from an undone first split", () => {
+  const piece = {
+    id: "founder",
+    category: "vehicles/car",
+    metadata: { display_numbers: { "vehicles/car": 9 }, display_group_numbers: { "vehicles/car": 1 } },
+  };
+  expect(trackReference({ ...piece, metadata: { ...piece.metadata, display_group_active: true } }, "Car")).toBe(
+    "Car-Group-1",
+  );
+  expect(trackReference({ ...piece, metadata: { ...piece.metadata, display_group_active: false } })).toBe(
+    "vehicles/car-9",
+  );
+  expect(trackReference({ ...piece, id: "child", metadata: { ...piece.metadata, group_id: "founder" } })).toBe(
+    "vehicles/car-Group-1",
+  );
+});
+
+it("uses the number issued for the exact current category", () => {
+  const category = "vehicles/car";
+  const metadata = { display_numbers: { vehicles: 1, [category]: 9 } };
+  expect(annotationLabel({ category, metadata }, () => ({ id: category, label: "Car" }))?.text).toBe(
+    "Vehicles / Car-9",
+  );
+});
+
 describe("labelCenterPx", () => {
   describe("bounding box", () => {
     it("returns the box centre at an exact keyframe", () => {
-      const ann = { shape_type: VIDEO_BOUNDING_BOX, shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: box(0.2, 0.4, 0.6, 0.8) }]) };
+      const ann = {
+        shape_type: VIDEO_BOUNDING_BOX,
+        shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: box(0.2, 0.4, 0.6, 0.8) }]),
+      };
       expect(labelCenterPx(ann, W, H, 0)).toEqual([400, 300]);
     });
 
     it("is unaffected by corner ordering", () => {
-      const pts = [[0.6, 0.8], [0.2, 0.8], [0.2, 0.4], [0.6, 0.4]];
-      const ann = { shape_type: VIDEO_BOUNDING_BOX, shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: pts }]) };
+      const pts = [
+        [0.6, 0.8],
+        [0.2, 0.8],
+        [0.2, 0.4],
+        [0.6, 0.4],
+      ];
+      const ann = {
+        shape_type: VIDEO_BOUNDING_BOX,
+        shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: pts }]),
+      };
       expect(labelCenterPx(ann, W, H, 0)).toEqual([400, 300]);
     });
 
@@ -81,7 +117,10 @@ describe("labelCenterPx", () => {
       const without = { shape_type: VIDEO_BOUNDING_BOX, shape_args: shape(VIDEO_BOUNDING_BOX, [squareFrame]) };
       expect(labelCenterPx(without, W, H, 0)!).toEqual([400, 250]);
       for (const angle of [0, Math.PI / 4, Math.PI / 2, Math.PI]) {
-        const ann = { shape_type: VIDEO_BOUNDING_BOX, shape_args: shape(VIDEO_BOUNDING_BOX, [{ ...squareFrame, angle }]) };
+        const ann = {
+          shape_type: VIDEO_BOUNDING_BOX,
+          shape_args: shape(VIDEO_BOUNDING_BOX, [{ ...squareFrame, angle }]),
+        };
         const rotated = labelCenterPx(ann, W, H, 0)!;
         expect(rotated[0]).toBeCloseTo(400, 6);
         expect(rotated[1]).toBeCloseTo(250, 6);
@@ -89,7 +128,10 @@ describe("labelCenterPx", () => {
     });
 
     it("returns null for an incomplete corner set", () => {
-      const ann = { shape_type: VIDEO_BOUNDING_BOX, shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: [[0.1, 0.1]] }]) };
+      const ann = {
+        shape_type: VIDEO_BOUNDING_BOX,
+        shape_args: shape(VIDEO_BOUNDING_BOX, [{ frame: 0, points: [[0.1, 0.1]] }]),
+      };
       expect(labelCenterPx(ann, W, H, 0)).toBeNull();
     });
   });
@@ -99,7 +141,17 @@ describe("labelCenterPx", () => {
       // A square polygon — its visual centre is its geometric centre (400, 250).
       const ann = {
         shape_type: VIDEO_POLYGON,
-        shape_args: shape(VIDEO_POLYGON, [{ frame: 0, points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.7], [0.3, 0.7]] }]),
+        shape_args: shape(VIDEO_POLYGON, [
+          {
+            frame: 0,
+            points: [
+              [0.3, 0.3],
+              [0.5, 0.3],
+              [0.5, 0.7],
+              [0.3, 0.7],
+            ],
+          },
+        ]),
       };
       const center = labelCenterPx(ann, W, H, 0)!;
       expect(Math.hypot(center[0] - 400, center[1] - 250)).toBeLessThan(2);
@@ -113,7 +165,9 @@ describe("labelCenterPx", () => {
 
   describe("missing geometry and unknown shapes", () => {
     it("returns null when there are no keyframes", () => {
-      expect(labelCenterPx({ shape_type: VIDEO_BOUNDING_BOX, shape_args: { start: 0, end: 10, frames: [] } }, W, H, 0)).toBeNull();
+      expect(
+        labelCenterPx({ shape_type: VIDEO_BOUNDING_BOX, shape_args: { start: 0, end: 10, frames: [] } }, W, H, 0),
+      ).toBeNull();
     });
 
     it("returns null when there is no shape at all", () => {
@@ -121,7 +175,10 @@ describe("labelCenterPx", () => {
     });
 
     it("returns null for an unrecognised shape type", () => {
-      const ann = { shape_type: "idah-video:something-new", shape_args: shape("idah-video:something-new", [{ frame: 0, points: box(0.1, 0.1, 0.2, 0.2) }]) };
+      const ann = {
+        shape_type: "idah-video:something-new",
+        shape_args: shape("idah-video:something-new", [{ frame: 0, points: box(0.1, 0.1, 0.2, 0.2) }]),
+      };
       expect(labelCenterPx(ann, W, H, 0)).toBeNull();
     });
   });

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { SvelteMap } from "svelte/reactivity";
+  import { resolveAnnotationLabel, trackReference } from "$lib/utils/label";
   import AnnotationsList from "$lib/components/App/SelectionPanel/_AnnotationsList.svelte";
   import SelectedAnnotationsList from "$lib/components/App/SelectionPanel/_SelectedAnnotationsList.svelte";
   import CreateMode from "$lib/components/App/SelectionPanel/_CreateMode.svelte";
@@ -30,6 +32,7 @@
 
   let {
     selectedCategory,
+    annotationId: _annotationId,
     annotationValue,
     onSelectCategory,
     onReSelectCategory,
@@ -67,7 +70,7 @@
   // in the Annotations tab — it's edited through the Tagging tab instead. Treat it
   // as no selection here so the annotations list renders rather than the tagging form.
   let isTaggingAnnotation = $derived(
-    sel?.type === "annotation" && NON_DRAWABLE_SHAPE_TYPES.has((sel.annotation as any)?.shape_type ?? ""),
+    sel?.type === "annotation" && NON_DRAWABLE_SHAPE_TYPES.has(sel.annotation.shape_type ?? ""),
   );
 
   // The active shape type: from annotation, from group (via first annotation), from
@@ -108,12 +111,12 @@
   // Display name for the selected single annotation or group (edit mode)
   let annotationDisplayName = $derived.by<string | undefined>(() => {
     if (sel?.type === "group") {
-      return selectedGroupCategory?.label ?? sel.groupId;
+      return selectedGroupAnnotation
+        ? trackReference(selectedGroupAnnotation, selectedGroupCategory?.label)
+        : sel.groupId;
     }
     if (sel?.type !== "annotation") return undefined;
-    const groupId = sel.annotation.metadata?.group_id ?? sel.annotation.id;
-    const lastPart = groupId.split("-").pop();
-    return category ? `${category.label}-${lastPart}` : undefined;
+    return resolveAnnotationLabel(sel.annotation)?.text;
   });
 
   // -----------------------------------------------------------------------
@@ -128,13 +131,11 @@
 
     const onFrame = items.filter(
       (ann) =>
-        ann.shape_args.start <= frame &&
-        ann.shape_args.end >= frame &&
-        !NON_DRAWABLE_SHAPE_TYPES.has((ann as any)?.shape_type),
+        ann.shape_args.start <= frame && ann.shape_args.end >= frame && !NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type),
     );
 
     // Group by groupId for sorting (same as timeline's groupAnnotations + compareGroups)
-    const map = new Map<string, IVideoAnnotationRecord[]>();
+    const map = new SvelteMap<string, IVideoAnnotationRecord[]>();
     for (const ann of onFrame) {
       const gid = ann.metadata?.group_id ?? ann.id;
       if (!map.has(gid)) map.set(gid, []);

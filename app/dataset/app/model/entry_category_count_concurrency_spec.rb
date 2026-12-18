@@ -41,22 +41,34 @@ RSpec.describe "entry category count concurrency" do
     release_first = Queue.new
     attributes = {
       project_id: @project_id, dataset_id: @dataset_id, entry_id: @entry_id,
-      category: "car", shape_type: "image:box", shape_args: Sequel.pg_jsonb({}),
+      category: "car", shape_type: "idah-image:bounding-box", shape_args: {},
       created_by_email: "system@example.com"
     }
 
     first = Thread.new do
       annotations.client do |db|
         db.transaction do
-          db[:annotations].insert(attributes)
+          Annotation::Repository.new(system).create(attributes)
           first_inserted << true
           Timeout.timeout(5) { release_first.pop }
         end
       end
     end
     Timeout.timeout(5) { first_inserted.pop }
+    second_pid = Queue.new
     second = Thread.new do
-      annotations.client { |db| db[:annotations].insert(attributes) }
+      annotations.client do |db|
+        db.transaction do
+          second_pid << db.get(Sequel.lit("pg_backend_pid()"))
+          Annotation::Repository.new(system).create(attributes)
+        end
+      end
+    end
+    pid = Timeout.timeout(5) { second_pid.pop }
+    Timeout.timeout(5) do
+      until annotations.client { |db| db[:pg_stat_activity].where(pid:).get(:wait_event) } == "advisory"
+        sleep 0.01
+      end
     end
     release_first << true
     first.value
@@ -66,6 +78,11 @@ RSpec.describe "entry category count concurrency" do
       db[:entry_category_counts].where(entry_id: @entry_id, category: "car").all
     end
     expect(rows.map { |row| row[:count] }).to eq([2])
+    numbers = annotations.client do |db|
+      db[:annotations].where(entry_id: @entry_id).select_map(:metadata)
+        .map { |meta| meta.fetch("display_numbers").fetch("car") }
+    end
+    expect(numbers).to contain_exactly(1, 2)
   ensure
     release_first << true if release_first
     first&.join
