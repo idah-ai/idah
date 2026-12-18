@@ -1,6 +1,6 @@
 import { writable, type Writable } from "svelte/store";
 
-import { Record } from "@/data/model/Record";
+import type { Record } from "@/data/model/Record";
 
 import type { TableData, TablePreferences, TableState } from "@/components/app/datasource-table/types";
 
@@ -46,10 +46,6 @@ export function getTableState<T extends Record>(dataTableId: string): TableState
   });
 
   const tablePreferences = getTablePreferences(dataTableId);
-
-  tablePreferences.subscribe((value) => {
-    sessionStorage.setItem(`${DATA_TABLE_PREFIX}:${dataTableId}`, JSON.stringify(value));
-  });
 
   return {
     tableData,
