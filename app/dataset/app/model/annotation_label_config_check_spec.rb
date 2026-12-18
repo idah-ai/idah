@@ -75,6 +75,12 @@ RSpec.describe "annotation label config check", database: true do
     versions.save_dataset_version(dataset_id, base, config_hash)
   end
 
+  def issue_stats(entry_id)
+    annotations.client do |db|
+      db[:entry_stats].where(entry_id: entry_id).select_map(%i[key value]).to_h
+    end
+  end
+
   # Per issue code: the config, a valid starting state (`valid`), and the change
   # that introduces the issue (`invalid`). `unknown_tool` has no valid state, so
   # its update case just needs a content change.
@@ -138,6 +144,71 @@ RSpec.describe "annotation label config check", database: true do
 
         expect(issue_codes(id)).to include(code)
       end
+    end
+  end
+
+  describe "issue stats on saves" do
+    it "updates the entry's issue stats on a soft delete" do
+      dataset_id = create_dataset(config(values: [{ "id" => "cat" }]))
+      entry_id = create_entry(dataset_id)
+      id = create_annotation(dataset_id, entry_id, category: "bird")
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("1")
+      expect(issue_stats(entry_id)["orphan_category.count"]).to eq("1")
+
+      annotations.soft_delete(id, deleted_by_email: "system@example.com")
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("0")
+      expect(issue_stats(entry_id)["orphan_category.count"]).to eq("0")
+    end
+
+    it "keeps orphan_category.count following unknown_category on a pending entry" do
+      dataset_id = create_dataset(config(values: [{ "id" => "cat" }]))
+      entry_id = create_entry(dataset_id)
+      id = create_annotation(dataset_id, entry_id, category: "cat")
+
+      expect(issue_stats(entry_id)["orphan_category.count"]).to eq("0")
+
+      annotations.update(id, { category: "bird" })
+      expect(issue_stats(entry_id)["orphan_category.count"]).to eq("1")
+      expect(issue_stats(entry_id)["label_config_issue.unknown_category.count"]).to eq("1")
+
+      annotations.update(id, { category: "cat" })
+      expect(issue_stats(entry_id)["orphan_category.count"]).to eq("0")
+    end
+
+    it "updates the entry's issue stats on a property-only edit" do
+      dataset_id = create_dataset(
+        config(
+          values: [{ "id" => "cat" }],
+          properties: [{ "id" => "n", "type" => "integer", "format" => { "minimum" => 0, "maximum" => 10 } }]
+        )
+      )
+      entry_id = create_entry(dataset_id)
+      id = create_annotation(dataset_id, entry_id, properties: { "n" => 5 })
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("0")
+
+      annotations.update(id, { properties: { "n" => 50 } })
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("1")
+      expect(issue_stats(entry_id)["label_config_issue.out_of_range.count"]).to eq("1")
+    end
+
+    it "updates the entry's issue stats on a write_shapes re-check" do
+      dataset_id = create_dataset(config(values: [{ "id" => "cat" }]))
+      entry_id = create_entry(dataset_id)
+      id = create_annotation(dataset_id, entry_id, category: "cat")
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("0")
+
+      # Move the dataset to a config where the annotation's category is unknown.
+      move_dataset(dataset_id, config(values: [{ "id" => "dog" }]))
+
+      annotations.write_shapes(id, [{ key: "tile", value: { "x" => 1 } }])
+
+      expect(issue_stats(entry_id)["label_config_issue.count"]).to eq("1")
+      expect(issue_stats(entry_id)["label_config_issue.unknown_category.count"]).to eq("1")
     end
   end
 

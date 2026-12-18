@@ -15,6 +15,7 @@ module LabelConfigVersion
         datasets: Dataset::Repository,
         templates: LabelConfigTemplate::Repository,
         projects: Project::Repository
+    use_system jobs: Jobs::Service
 
     # ── API ──────────────────────────────────────────────────────────────────
 
@@ -210,8 +211,8 @@ module LabelConfigVersion
     end
 
     # Moves a dataset onto a version: the pointer and the generation counter, in
-    # the caller's transaction. Step 6 adds `syncing_stats` and the sweep job in
-    # `after_dataset_move`.
+    # the caller's transaction. Then `after_dataset_move` sets `syncing_stats`
+    # and queues the sweep job, also in that transaction.
     def move_dataset(dataset_id, version_id)
       datasets.no_event do
         datasets.update!(
@@ -223,12 +224,27 @@ module LabelConfigVersion
         )
       end
 
-      after_dataset_move(dataset_id, version_id)
+      generation = datasets.label_config_generation(dataset_id)
+      after_dataset_move(dataset_id, version_id, generation)
     end
 
-    # Hook for step 6: sets `syncing_stats`/`syncing_stats_at` and queues the
-    # sweep job. Does nothing yet.
-    def after_dataset_move(dataset_id, version_id); end
+    # Every move is the same: set `syncing_stats`/`syncing_stats_at` and queue a
+    # sweep job for the new generation, in the move's transaction. The job is
+    # queued through `Jobs::Service#create` in the system context (the jobs table
+    # is system-only and moves run as the user), which fills `status`,
+    # `retry_count` and `scheduled_at`. Verse repositories share the thread's
+    # connection, so the insert is part of the move's transaction, and the
+    # `created` event that wakes the scheduler is published after commit.
+    def after_dataset_move(dataset_id, version_id, generation)
+      datasets.no_event do
+        datasets.update!(dataset_id, { syncing_stats: true, syncing_stats_at: Time.now })
+      end
+
+      jobs.create(
+        "LabelConfig::SweepJob",
+        arguments: { dataset_id: dataset_id, version_id: version_id, generation: generation }
+      )
+    end
 
     # Raises unless the config passes the schema. A config that fails it (a
     # backfilled one) can't be copied, applied or used to create a dataset.

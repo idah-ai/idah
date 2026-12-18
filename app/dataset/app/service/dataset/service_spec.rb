@@ -247,6 +247,52 @@ RSpec.describe Dataset::Service, database: true do
       found_dataset = subject.show(dataset_id)
       expect(found_dataset.id).to eq(dataset_id)
     end
+
+    def create_entry_and_annotations(dataset_id, categories)
+      entry_id = Entry::Repository.new(system).create(
+        project_id: project_id, dataset_id: dataset_id, status: "pending", wf_step: "start"
+      )
+      annotation_repo = Annotation::Repository.new(system)
+      categories.each do |category|
+        annotation_repo.create(
+          project_id: project_id,
+          dataset_id: dataset_id,
+          entry_id: entry_id,
+          shape_type: "tool",
+          category: category,
+          properties: {},
+          shape_args: {},
+          created_by_email: "system@example.com"
+        )
+      end
+    end
+
+    it "returns the live valid / invalid / unchecked annotation counts" do
+      dataset_id = repo.create(attributes.merge(labeling_configuration: valid_config))
+      create_entry_and_annotations(dataset_id, %w[cat bird])
+
+      found = subject.show(dataset_id)
+      expect(found.label_config_valid_count).to eq(1)
+      expect(found.label_config_invalid_count).to eq(1)
+      expect(found.label_config_unchecked_count).to eq(0)
+    end
+
+    it "raises the unchecked count right after a move" do
+      dataset_id = repo.create(attributes.merge(labeling_configuration: valid_config))
+      create_entry_and_annotations(dataset_id, %w[cat])
+
+      expect(subject.show(dataset_id).label_config_unchecked_count).to eq(0)
+
+      # A move (a new version) makes the annotation unchecked until the sweep
+      # reaches it.
+      LabelConfigVersion::Service.new(system).save_dataset_version(
+        dataset_id, repo.find!(dataset_id).label_config_version_id, valid_config
+      )
+
+      found = subject.show(dataset_id)
+      expect(found.label_config_unchecked_count).to eq(1)
+      expect(found.label_config_valid_count).to eq(0)
+    end
   end
 
   describe "#update" do

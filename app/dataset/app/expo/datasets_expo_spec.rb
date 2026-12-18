@@ -71,6 +71,23 @@ RSpec.describe DatasetsExpo, type: :exposition, as: :system do
     expect(record.modality).to eq "image_labeling"
   end
 
+  it "returns the label config counts on show" do
+    record = dataset_record
+    record.label_config_counts = {
+      label_config_valid_count: 1,
+      label_config_invalid_count: 2,
+      label_config_unchecked_count: 3
+    }
+    expect(service).to receive(:show).with(uuid, included: []).and_return(record)
+    get "/datasets/#{uuid}"
+
+    expect(last_response.status).to eq 200
+    attributes = JSON.parse(last_response.body, symbolize_names: true)[:data][:attributes]
+    expect(attributes[:label_config_valid_count]).to eq(1)
+    expect(attributes[:label_config_invalid_count]).to eq(2)
+    expect(attributes[:label_config_unchecked_count]).to eq(3)
+  end
+
   it "allows the label_config_version include" do
     expect(service).to receive(:show).with(uuid, included: ["label_config_version"]).and_return(dataset_record)
     get "/datasets/#{uuid}?included[]=label_config_version"

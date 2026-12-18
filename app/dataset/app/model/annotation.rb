@@ -72,6 +72,54 @@ module Annotation
       end
     end
 
+    # The dataset's current version, as a correlated subquery over the
+    # annotation's dataset. A live annotation is valid when it was checked
+    # against that version and has no errors, invalid when it was checked
+    # against it and has errors, and unchecked otherwise (checked against
+    # another version, or never checked).
+    CURRENT_VERSION_SQL = "(SELECT d.label_config_version_id FROM datasets d WHERE d.id = annotations.dataset_id)"
+
+    # The three status filters are declared separately because Verse matches a
+    # custom filter by its whole key (`label_config_status__in` would otherwise
+    # fall through to the generic `in` operator on a non-existent column).
+    custom_filter :label_config_status do |collection, value|
+      collection.where(label_config_status_condition(value))
+    end
+
+    custom_filter :label_config_status__in do |collection, value|
+      conditions = Array(value).map { |status| label_config_status_condition(status) }
+      next collection.where(Sequel.lit("false")) if conditions.empty?
+
+      collection.where(Sequel.|(*conditions))
+    end
+
+    custom_filter :label_config_status__neq do |collection, value|
+      collection.where(Sequel.~(label_config_status_condition(value)))
+    end
+
+    def label_config_status_condition(status)
+      current = CURRENT_VERSION_SQL
+      case status.to_s
+      when "valid"
+        Sequel.lit(
+          "annotations.label_config_checked_version_id = #{current} " \
+          "AND annotations.label_config_has_errors = false"
+        )
+      when "invalid"
+        Sequel.lit(
+          "annotations.label_config_checked_version_id = #{current} " \
+          "AND annotations.label_config_has_errors = true"
+        )
+      when "unchecked"
+        Sequel.lit(
+          "(annotations.label_config_checked_version_id IS DISTINCT FROM #{current} " \
+          "OR annotations.label_config_has_errors IS NULL)"
+        )
+      else
+        raise Verse::Error::ValidationFailed, "unknown label_config_status: #{status}"
+      end
+    end
+
     def scoped(action)
       auth_context.can!(action, self.class.resource) do |scope|
         scope.all? { table }
@@ -126,6 +174,11 @@ module Annotation
               attributes = attributes.merge(final)
             end
           end
+
+          # A new annotation always changes the entry's issue stats (it is a new
+          # live row, or a copy of a soft-deleted one). Written inside this
+          # transaction, so a concurrent full recompute can't overwrite it.
+          update_issue_stats(attributes[:entry_id])
 
           record_create_change!(id, attributes)
           id
@@ -208,6 +261,12 @@ module Annotation
           has_tracked = changes.any? || stamp_changed?(row, checked)
           return true if !has_tracked && (checked.nil? || !check_columns_changed?(row, checked))
 
+          # Whether this write changes the entry's issue stats: the check columns
+          # changed, or the annotation was soft-deleted / restored. A write that
+          # only touches a tracked field the check doesn't read (shape_args) does
+          # not.
+          stats_changed = attributes.key?(:deleted_at) || (checked && check_columns_changed?(row, checked))
+
           write_attrs = attributes.dup
           write_attrs.merge!(checked) if checked
           version = row[:version]
@@ -245,6 +304,8 @@ module Annotation
               version = extra[:version] if extra.key?(:version)
             end
           end
+
+          update_issue_stats(row[:entry_id]) if stats_changed || final
 
           tracked = changes.dup
           tracked << stamp_change(row, checked) if stamp_changed?(row, checked)
@@ -421,6 +482,11 @@ module Annotation
             write_check_columns(annotation_id, checked)
           end
 
+          # write_shapes publishes no event, so the entry's issue stats are
+          # updated here, inside the write's transaction, when the re-check
+          # changed the check columns.
+          update_issue_stats(row[:entry_id]) if checked
+
           tracked = changes.dup
           tracked << stamp_change(row, checked) if stamp_changed?(row, checked)
 
@@ -448,7 +514,111 @@ module Annotation
            .select_map(:category)
     end
 
+    # ── Label configuration sweep ─────────────────────────────────────────────
+
+    # The next batch of a dataset's live annotations, locked FOR UPDATE in id
+    # order. `cursor` is the last id of the previous batch (nil for the first).
+    # Runs under the caller's `SET LOCAL lock_timeout`, so a row a save holds
+    # longer than that raises instead of blocking the sweep forever. No
+    # SKIP LOCKED: the sweep must visit every row, so it waits for a row being
+    # saved, like any writer.
+    def sweep_batch(dataset_id:, cursor:, limit:)
+      with_db_mode :rw do
+        scope = table.where(dataset_id: dataset_id, deleted_at: nil).order(:id).limit(limit).for_update
+        scope = scope.where { id > cursor } if cursor
+        scope.select(
+          :id,
+          :version,
+          :entry_id,
+          :project_id,
+          :shape_type,
+          :category,
+          :properties,
+          :label_config_version_id,
+          :label_config_checked_version_id,
+          :label_config_issues,
+          :label_config_has_errors
+        ).all
+      end
+    end
+
+    # Write a batch of check results set-based: one UPDATE for the check columns
+    # (and the version bump for rows whose stamp changes), plus one INSERT ...
+    # SELECT into annotation_changes for those rows. `changes` is a list of
+    # `{ id:, version:, old_stamp:, stamp:, checked_version:, issues:,
+    # has_errors:, bump: }`. Every write is guarded by `version = <version
+    # read>`. No statement contains the text `updated_at`, so the trigger moves
+    # it for written rows (the tool re-syncs them).
+    def sweep_write(changes)
+      return if changes.empty?
+
+      with_db_mode :rw do
+        client do |db|
+          values = sweep_values_clause(changes.size)
+          args = changes.flat_map do |change|
+            [
+              change[:id], change[:version], change[:old_stamp], change[:stamp],
+              change[:checked_version], Verse::Sequel::JsonEncoder.encode(change[:issues]),
+              change[:has_errors], change[:bump]
+            ]
+          end
+
+          update = <<~SQL
+            UPDATE annotations AS a
+            SET label_config_version_id = v.stamp,
+                label_config_checked_version_id = v.checked_version,
+                label_config_issues = v.issues,
+                label_config_has_errors = v.has_errors,
+                version = a.version + v.bump
+            FROM #{values}
+            WHERE a.id = v.id AND a.version = v.version
+          SQL
+
+          insert = <<~SQL
+            INSERT INTO annotation_changes
+              (id, annotation_id, entry_id, project_id, account_id, account_email, op, version, changes, changed_at)
+            SELECT uuid_generate_v7(), a.id, a.entry_id, a.project_id, NULL, NULL, 'updated', a.version,
+                   jsonb_build_array('~', 'label_config_version_id', v.old_stamp::text, v.stamp::text),
+                   now()
+            FROM annotations a
+            JOIN #{values} ON a.id = v.id
+            WHERE v.bump = 1
+          SQL
+
+          db.run(Sequel.lit(update, *args))
+          db.run(Sequel.lit(insert, *args))
+        end
+      end
+    end
+
+    # Lock the rows a cascading delete will remove, in id order, so a delete
+    # takes locks bottom-up (annotation -> entry -> dataset -> project) like a
+    # save and a sweep batch, and can't deadlock with either. `conditions`
+    # selects the rows (by entry, dataset or project); `scope` is the delete
+    # scope.
+    def lock_for_delete(conditions, scope: scoped(:delete))
+      with_db_mode :rw do
+        scope.where(conditions).order(self.class.primary_key).for_update.select(self.class.primary_key).all
+      end
+    end
+
     private
+
+    # The VALUES clause for a sweep batch: one row of placeholders per change,
+    # aliased to the columns the UPDATE and INSERT read.
+    def sweep_values_clause(count)
+      row = "(?::uuid, ?::integer, ?::uuid, ?::uuid, ?::uuid, ?::jsonb, ?::boolean, ?::integer)"
+      "(VALUES #{Array.new(count, row).join(", ")}) " \
+        "AS v(id, version, old_stamp, stamp, checked_version, issues, has_errors, bump)"
+    end
+
+    # Upsert the entry's label_config_issue.* keys (and the orphan_category.count
+    # alias) from its live annotations, inside the caller's transaction.
+    def update_issue_stats(entry_id)
+      return if entry_id.nil?
+
+      client { |db| LabelConfig::IssueStats.upsert(db, entry_id) }
+    end
 
     # ── Label configuration check ─────────────────────────────────────────────
 

@@ -8,8 +8,7 @@ module Dataset
         annotations: Annotation::Repository,
         label_config_versions: LabelConfigVersion::Service
     use_system project_members: ProjectMember::Repository,
-               note_feeds: NoteFeed::Repository,
-               annotations_system: Annotation::Repository
+               note_feeds: NoteFeed::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
       datasets.index(
@@ -40,7 +39,12 @@ module Dataset
     end
 
     def show(id, included: [])
-      datasets.find!(id, included: included)
+      dataset = datasets.find!(id, included: included)
+      # The entries page reads the dataset's live valid / invalid / unchecked
+      # annotation counts. Computed here so lists and includes don't count
+      # annotations.
+      dataset.label_config_counts = datasets.label_config_counts(id)
+      dataset
     end
 
     def create(record)
@@ -121,51 +125,30 @@ module Dataset
         end
 
         # The config is written as a version above, so it never reaches this
-        # update. The category-diff block below is therefore unreachable; step 6
-        # removes it.
+        # update.
         attributes.delete(:labeling_configuration)
         attributes.delete(:label_config_template_id)
         attributes.delete(:base_version_id)
 
         datasets.update!(record.id, attributes)
 
-        if record.attributes.key?(:labeling_configuration)
-          old_ids = old_dataset.configured_category_ids
-
-          new_ids = Dataset::Record.new(record.attributes).configured_category_ids
-
-          removed_category_ids = old_ids - new_ids
-
-          added_ids = new_ids - old_ids
-
-          readded_category_ids =
-            if added_ids.any?
-              added_ids & annotations_system.distinct_annotation_categories(record.id)
-            else
-              []
-            end
-
-          changed = removed_category_ids | readded_category_ids
-
-          if changed.any?
-            # Flag the sweep in this request, so the response (and the first
-            # poll) already reports it before the async recompute starts.
-            datasets.no_event { datasets.update!(record.id, { syncing_stats: true, syncing_stats_at: Time.now }) }
-            datasets.labeling_configuration_updated(record.id, changed_category_ids: changed)
-          end
-        end
-
         datasets.find!(record.id)
       end
     end
 
     def delete(id)
-      dataset = datasets.find!(id)
-      if %w[in_progress completed].include?(dataset.status)
-        raise Verse::Error::Unauthorized, "Unable to delete in progress or completed dataset"
-      end
+      datasets.transaction do
+        dataset = datasets.find!(id)
+        if %w[in_progress completed].include?(dataset.status)
+          raise Verse::Error::Unauthorized, "Unable to delete in progress or completed dataset"
+        end
 
-      datasets.delete!(id)
+        # Lock the rows the cascade will delete, bottom-up (annotation -> entry),
+        # so a delete can't deadlock with a save or a sweep batch.
+        annotations.lock_for_delete({ dataset_id: id })
+        entries.lock_for_delete({ dataset_id: id })
+        datasets.delete!(id)
+      end
     end
 
     def notify_dataset_completed(dataset_id)

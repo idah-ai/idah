@@ -62,18 +62,6 @@ RSpec.describe Dataset, database: true do
       end
     end
 
-    describe "#labeling_configuration_updated" do
-      it "sets syncing_stats on the dataset during recomputation" do
-        service_mock = instance_double(EntryStats::Service)
-        allow(service_mock).to receive(:recompute_all_for_dataset)
-        allow(EntryStats::Service).to receive(:new).and_return(service_mock)
-
-        sys_subject.labeling_configuration_updated(dataset_id, changed_category_ids: %w[cat dog])
-
-        sys_subject.find!(dataset_id)
-      end
-    end
-
     describe "#syncing_stats" do
       def record(syncing_stats:, syncing_stats_at:)
         Dataset::Record.new({ syncing_stats:, syncing_stats_at: })

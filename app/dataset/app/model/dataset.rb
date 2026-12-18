@@ -46,6 +46,13 @@ module Dataset
     end
     field :label_config_newer_version_available, type: [TrueClass, FalseClass], readonly: true
 
+    # Live valid / invalid / unchecked annotation counts, computed from the
+    # check columns. Set only by GET /datasets/:id (never in the base query, so
+    # lists and includes don't count annotations).
+    field :label_config_valid_count, type: [Integer, NilClass], readonly: true
+    field :label_config_invalid_count, type: [Integer, NilClass], readonly: true
+    field :label_config_unchecked_count, type: [Integer, NilClass], readonly: true
+
     field :status, type: String, readonly: true
     field :progress, type: Float, readonly: true
 
@@ -89,6 +96,11 @@ module Dataset
     def entry_workflow
       Workflow::SimpleReviewAnnotationWorkflow
     end
+
+    # `@fields` is frozen, so swap in a merged copy rather than mutating it.
+    def label_config_counts=(counts)
+      @fields = @fields.merge(counts)
+    end
   end
 
   class Repository < Verse::Sequel::Repository
@@ -109,6 +121,9 @@ module Dataset
       label_config_version_owner
       label_config_schema_errors
       label_config_newer_version_available
+      label_config_valid_count
+      label_config_invalid_count
+      label_config_unchecked_count
     ].freeze
 
     # Every read (find, index, included: [:dataset]) carries the config computed
@@ -458,6 +473,86 @@ module Dataset
       end
     end
 
+    # The dataset's label_config_generation, read fresh (the sweep job compares
+    # it to the generation it was queued for).
+    def label_config_generation(dataset_id)
+      client { |db| db[:datasets].where(id: dataset_id).get(:label_config_generation) }
+    end
+
+    # Bump the generation and mark the dataset as syncing, returning the new
+    # generation. Used by the one-off check; a move does the same through
+    # LabelConfigVersion::Service#move_dataset.
+    def start_sweep!(dataset_id)
+      no_event do
+        client do |db|
+          db[:datasets].where(id: dataset_id).update(
+            label_config_generation: Sequel[:label_config_generation] + 1,
+            syncing_stats: true,
+            syncing_stats_at: Time.now
+          )
+        end
+      end
+      label_config_generation(dataset_id)
+    end
+
+    # Clear syncing_stats only when the generation still matches the job's, so a
+    # newer sweep owns the flag.
+    def clear_syncing_stats(dataset_id, generation)
+      no_event do
+        client do |db|
+          db[:datasets]
+            .where(id: dataset_id, label_config_generation: generation)
+            .update(syncing_stats: false)
+        end
+      end
+    end
+
+    # Refresh the sweep heartbeat.
+    def touch_syncing_stats(dataset_id)
+      no_event do
+        client { |db| db[:datasets].where(id: dataset_id).update(syncing_stats_at: Time.now) }
+      end
+    end
+
+    # The dataset's live valid / invalid / unchecked annotation counts, computed
+    # from the check columns. Returned only by GET /datasets/:id, never in the
+    # base query.
+    def label_config_counts(dataset_id)
+      row = client do |db|
+        db[:annotations]
+          .join(:datasets, id: Sequel[:annotations][:dataset_id])
+          .where(Sequel[:annotations][:dataset_id] => dataset_id, Sequel[:annotations][:deleted_at] => nil)
+          .select(
+            Sequel.lit(
+              "COUNT(*) FILTER (WHERE annotations.label_config_checked_version_id = datasets.label_config_version_id " \
+              "AND annotations.label_config_has_errors = false)"
+            ).as(:valid),
+            Sequel.lit(
+              "COUNT(*) FILTER (WHERE annotations.label_config_checked_version_id = datasets.label_config_version_id " \
+              "AND annotations.label_config_has_errors = true)"
+            ).as(:invalid),
+            Sequel.lit(
+              "COUNT(*) FILTER (WHERE annotations.label_config_checked_version_id " \
+              "IS DISTINCT FROM datasets.label_config_version_id " \
+              "OR annotations.label_config_has_errors IS NULL)"
+            ).as(:unchecked)
+          ).first
+      end
+      {
+        label_config_valid_count: row[:valid].to_i,
+        label_config_invalid_count: row[:invalid].to_i,
+        label_config_unchecked_count: row[:unchecked].to_i
+      }
+    end
+
+    # Lock the rows a cascading delete will remove, in id order (see
+    # Entry::Repository#lock_for_delete).
+    def lock_for_delete(conditions, scope: scoped(:delete))
+      with_db_mode :rw do
+        scope.where(conditions).order(self.class.primary_key).for_update.select(self.class.primary_key).all
+      end
+    end
+
     event(name: "completed")
     def completed!(dataset_id, progress)
       no_event do
@@ -482,16 +577,6 @@ module Dataset
     event(name: "duplicated")
     def duplicate(dataset_id, duping_dataset_id:, entry_ids: nil, with_annotations: false)
       # NOTE: just publish the event
-    end
-
-    event(name: "labeling_configuration_updated")
-    def labeling_configuration_updated(dataset_id, changed_category_ids: [])
-      no_event do
-        add_metadata(
-          dataset_id: dataset_id,
-          changed_category_ids: changed_category_ids
-        )
-      end
     end
 
     protected

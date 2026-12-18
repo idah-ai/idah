@@ -49,7 +49,10 @@ class DatasetsExpo < BaseExpo
                         :label_config_version_number,
                         :label_config_version_owner,
                         :label_config_schema_errors,
-                        :label_config_newer_version_available
+                        :label_config_newer_version_available,
+                        :label_config_valid_count,
+                        :label_config_invalid_count,
+                        :label_config_unchecked_count
     end
 
     show

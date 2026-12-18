@@ -12,15 +12,17 @@ module EntryStats
     #                                         Shape types from tool-type config keys are zero-filled.
     #                                         Generic across modalities, so it
     #                                         lives here rather than in a per-plugin generator.
-    #   "orphan_category.count"             → count of annotations whose category is not
-    #                                         present in labeling_configuration (e.g. was
-    #                                         deleted or renamed). Each annotation counted
-    #                                         individually.
+    #   "label_config_issue.*"              → the check result keys, read from the stored
+    #                                         check columns (see LabelConfig::IssueStats):
+    #                                         the flagged count, per-code counts, the
+    #                                         unchecked count, and the orphan_category.count
+    #                                         alias of the unknown_category count.
     #
     # System shapes (declared via the plugin manifest's `systemShapes`, e.g. the
     # image plugin's "done-area") are excluded before any counting: they are not
     # annotator-drawn shapes, so they never contribute to the annotation,
-    # category, shape, or orphan counts.
+    # category, or shape counts. They carry no check issues either, so they do
+    # not affect the issue counts.
     #
     # Note: Verse::Sequel::JsonEncoder deserialises JSON with symbolized keys.
     #
@@ -28,8 +30,6 @@ module EntryStats
     # @return [Hash{String => String}]
     def self.call(entry)
       config = entry.dataset.labeling_configuration || {}
-      # Collect all configured category ids across all tool types (flat).
-      configured_ids = entry.dataset.configured_category_ids
 
       # Shape type is "<modality>:<type>" in annotation.dimensions[:type]; strip the
       # modality prefix generically (everything up to the first ":") so the key reads
@@ -58,19 +58,15 @@ module EntryStats
 
       stats = { "annotation.count" => counted_annotations.size.to_s }
 
-      # Count annotations whose category is not present in the labeling configuration.
-      # These are "orphan" annotations — the category was deleted, renamed, or never
-      # configured. Each annotation is counted individually (not per distinct category).
-      configured_set = configured_ids.to_set
-      orphan_annotation_count = counted_annotations.count do |annotation|
-        category = annotation.category
-        category && !configured_set.include?(category)
-      end
-      stats["orphan_category.count"] = orphan_annotation_count.to_s
-
       shape_counts.each do |shape, count|
         stats["shape.#{shape}.count"] = count.to_s
       end
+
+      # The label-config issue keys and the orphan_category.count alias, read
+      # from the stored check columns, so every writer agrees.
+      stats.merge!(
+        LabelConfig::IssueStats.from_annotations(live_annotations, entry.dataset.label_config_version_id)
+      )
 
       stats
     end

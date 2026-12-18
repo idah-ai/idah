@@ -64,6 +64,10 @@ RSpec.describe "label config version apply concurrency" do
       templates.client { |db| db[:label_config_versions].where(template_id: @template_id).delete }
       templates.delete!(@template_id)
     end
+    # The apply queues a sweep job on a real connection (the spec transaction is
+    # not used here), so it is not rolled back. Drop it so it does not leak into
+    # the jobs specs.
+    templates.client { |db| db[:jobs].delete }
   end
 
   it "applies over two datasets while a save holds the second, without deadlocking" do

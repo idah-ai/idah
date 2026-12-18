@@ -191,6 +191,10 @@ module Entry
         end
 
         dataset_id = entry.dataset_id
+        # Lock the rows the cascade will delete, bottom-up (annotation -> entry),
+        # so a delete can't deadlock with a save or a sweep batch.
+        annotations.lock_for_delete({ entry_id: id })
+        entries.lock_for_delete({ id: id })
         entries.delete!(id)
         system_datasets_repo.update_progress!(dataset_id)
       end
