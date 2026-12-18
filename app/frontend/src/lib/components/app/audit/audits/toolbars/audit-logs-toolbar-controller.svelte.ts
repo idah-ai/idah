@@ -139,7 +139,7 @@ export class AuditLogsToolbarController {
       let entries = level === "entry_id" ? ids : filterIds(before.entry_id);
       const selectedAnnotations = this.annotationIds;
 
-      if (includeNoProject && !projects.length) {
+      if (level === "project_id" && includeNoProject && !projects.length) {
         await this.onFilter({
           filters: {
             project_id: undefined,
@@ -191,7 +191,7 @@ export class AuditLogsToolbarController {
       await this.onFilter({
         filters: {
           project_id: projects.length ? projects : undefined,
-          project_id__exists: includeNoProject ? false : undefined,
+          ...(level === "project_id" ? { project_id__exists: includeNoProject ? false : undefined } : {}),
           dataset_id: datasets.length ? datasets : undefined,
           entry_id: entries.length ? entries : undefined,
           ...(selectedAnnotations.length ? annotationFilters(annotations) : {}),
