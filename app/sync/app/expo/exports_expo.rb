@@ -55,6 +55,12 @@ class ExportsExpo < BaseExpo
         # Put completed entries only false by default
         # It's up to the caller to decide whether to include only completed entries or not.
         field :completed_entries, TrueClass, default: false
+        # General options are passed through unvalidated by Exports::Options, so
+        # the allowed values are enforced here.
+        field(:invalid_annotations, String, default: "include")
+          .rule("must be one of: include, exclude, exclude_entries") do |value|
+            %w[include exclude exclude_entries].include?(value)
+          end
       end
     end
   end

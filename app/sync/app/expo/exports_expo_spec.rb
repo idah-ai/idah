@@ -103,7 +103,8 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
               dataset_ids,
               exporter,
               { include_medias: "original",
-                completed_entries: true },
+                completed_entries: true,
+                invalid_annotations: "include" },
               entry_ids: nil)
         .and_return(export_without_file)
 
@@ -126,7 +127,7 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
           project_id,
           dataset_ids,
           exporter,
-          { include_medias: "original", completed_entries: false },
+          { include_medias: "original", completed_entries: false, invalid_annotations: "include" },
           entry_ids:
         )
         .and_return(export_without_file)
@@ -148,7 +149,7 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
         .with(project_id,
               dataset_ids,
               exporter,
-              { include_medias: "all", completed_entries: false },
+              { include_medias: "all", completed_entries: false, invalid_annotations: "include" },
               entry_ids: nil)
         .and_return(export_without_file)
 
@@ -169,7 +170,8 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
               dataset_ids,
               exporter,
               { include_medias: "original",
-                completed_entries: false },
+                completed_entries: false,
+                invalid_annotations: "include" },
               entry_ids: nil)
         .and_return(export_without_file)
 
@@ -190,7 +192,8 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
               dataset_ids,
               exporter,
               { include_medias: "original",
-                completed_entries: false },
+                completed_entries: false,
+                invalid_annotations: "include" },
               entry_ids: nil)
         .and_return(export_without_file)
 
@@ -210,7 +213,8 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
         .with(project_id,
               dataset_ids,
               exporter,
-              { include_medias: "original", completed_entries: true, task: "segment", val_percent: 20 },
+              { include_medias: "original", completed_entries: true, invalid_annotations: "include",
+                task: "segment", val_percent: 20 },
               entry_ids: nil)
         .and_return(export_without_file)
 
@@ -223,6 +227,38 @@ RSpec.describe ExportsExpo, type: :exposition, as: :system do
            }
 
       expect(last_response.status).to eq 200
+    end
+
+    it "forwards invalid_annotations when set" do
+      expect_any_instance_of(Exports::Service).to receive(:create)
+        .with(project_id,
+              dataset_ids,
+              exporter,
+              { include_medias: "original", completed_entries: false, invalid_annotations: "exclude_entries" },
+              entry_ids: nil)
+        .and_return(export_without_file)
+
+      post "/exports/export",
+           {
+             project_id:,
+             dataset_ids:,
+             exporter:,
+             options: { invalid_annotations: "exclude_entries" }
+           }
+
+      expect(last_response.status).to eq 200
+    end
+
+    it "rejects an unknown invalid_annotations value" do
+      post "/exports/export",
+           {
+             project_id:,
+             dataset_ids:,
+             exporter:,
+             options: { invalid_annotations: "everything" }
+           }
+
+      expect(last_response.status).to eq 422
     end
 
     it "requires project_id parameter" do
