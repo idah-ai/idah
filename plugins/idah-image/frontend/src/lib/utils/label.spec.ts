@@ -3,14 +3,7 @@
 // ---------------------------------------------------------------------------
 import { describe, it, expect } from "vitest";
 import { annotationLabel, isAnnotationLabelVisible, labelCenterPx } from "./label";
-import {
-  IMAGE_BOUNDING_BOX,
-  IMAGE_CIRCLE,
-  IMAGE_ELLIPSE,
-  IMAGE_LINE,
-  IMAGE_MASK,
-  IMAGE_POLYGON,
-} from "$lib/types";
+import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_MASK, IMAGE_POLYGON } from "$lib/types";
 
 const W = 1000;
 const H = 500;
@@ -23,6 +16,14 @@ const box = (x1: number, y1: number, x2: number, y2: number) => [
   [x1, y2],
 ];
 
+it("uses the number issued for the exact current category", () => {
+  const category = "vehicles/car";
+  const metadata = { display_numbers: { vehicles: 1, [category]: 9 } };
+  expect(annotationLabel({ category, metadata }, () => ({ id: category, label: "Car" }))?.text).toBe(
+    "Vehicles / Car-9",
+  );
+});
+
 describe("labelCenterPx", () => {
   describe("bounding box", () => {
     it("returns the centre of the box in media pixels", () => {
@@ -31,7 +32,17 @@ describe("labelCenterPx", () => {
     });
 
     it("is unaffected by corner ordering", () => {
-      const ann = { shape_type: IMAGE_BOUNDING_BOX, shape_args: { points: [[0.6, 0.8], [0.2, 0.8], [0.2, 0.4], [0.6, 0.4]] } };
+      const ann = {
+        shape_type: IMAGE_BOUNDING_BOX,
+        shape_args: {
+          points: [
+            [0.6, 0.8],
+            [0.2, 0.8],
+            [0.2, 0.4],
+            [0.6, 0.4],
+          ],
+        },
+      };
       expect(labelCenterPx(ann, W, H)).toEqual([400, 300]);
     });
 
@@ -44,7 +55,11 @@ describe("labelCenterPx", () => {
       expect(unrotated[0]).toBeCloseTo(400, 6);
       expect(unrotated[1]).toBeCloseTo(250, 6);
       for (const angle of [0, Math.PI / 4, Math.PI / 2, Math.PI]) {
-        const rotated = labelCenterPx({ shape_type: IMAGE_BOUNDING_BOX, shape_args: { points: squarePts, angle } }, W, H)!;
+        const rotated = labelCenterPx(
+          { shape_type: IMAGE_BOUNDING_BOX, shape_args: { points: squarePts, angle } },
+          W,
+          H,
+        )!;
         expect(rotated[0]).toBeCloseTo(400, 6);
         expect(rotated[1]).toBeCloseTo(250, 6);
       }
@@ -60,23 +75,46 @@ describe("labelCenterPx", () => {
   // NOT 4 AABB corners. The label centre is simply (cx, cy).
   describe("ellipse", () => {
     it("returns the centroid (cx, cy) in media pixels", () => {
-      const ann = { shape_type: IMAGE_ELLIPSE, shape_args: { points: [[0.3, 0.4], [0.2, 0.1]] } };
+      const ann = {
+        shape_type: IMAGE_ELLIPSE,
+        shape_args: {
+          points: [
+            [0.3, 0.4],
+            [0.2, 0.1],
+          ],
+        },
+      };
       const center = labelCenterPx(ann, W, H)!;
       expect(center[0]).toBeCloseTo(300, 6);
       expect(center[1]).toBeCloseTo(200, 6);
     });
 
     it("ignores the radii — the centre is the first point", () => {
-      const ann = { shape_type: IMAGE_ELLIPSE, shape_args: { points: [[0.5, 0.5], [0.1, 0.1]] } };
+      const ann = {
+        shape_type: IMAGE_ELLIPSE,
+        shape_args: {
+          points: [
+            [0.5, 0.5],
+            [0.1, 0.1],
+          ],
+        },
+      };
       const center = labelCenterPx(ann, W, H)!;
       expect(center[0]).toBeCloseTo(500, 6);
       expect(center[1]).toBeCloseTo(250, 6);
     });
 
     it("is unchanged by rotation", () => {
-      const pts = [[0.4, 0.5], [0.1, 0.2]];
+      const pts = [
+        [0.4, 0.5],
+        [0.1, 0.2],
+      ];
       const unrotated = labelCenterPx({ shape_type: IMAGE_ELLIPSE, shape_args: { points: pts } }, W, H)!;
-      const rotated = labelCenterPx({ shape_type: IMAGE_ELLIPSE, shape_args: { points: pts, angle: Math.PI / 4 } }, W, H)!;
+      const rotated = labelCenterPx(
+        { shape_type: IMAGE_ELLIPSE, shape_args: { points: pts, angle: Math.PI / 4 } },
+        W,
+        H,
+      )!;
       expect(rotated).toEqual(unrotated);
       expect(unrotated[0]).toBeCloseTo(400, 6);
       expect(unrotated[1]).toBeCloseTo(250, 6);
@@ -102,13 +140,31 @@ describe("labelCenterPx", () => {
   describe("polygon and line", () => {
     it("returns the polygon's visual centre", () => {
       // A square polygon — its visual centre is its geometric centre (400, 250).
-      const ann = { shape_type: IMAGE_POLYGON, shape_args: { points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.7], [0.3, 0.7]] } };
+      const ann = {
+        shape_type: IMAGE_POLYGON,
+        shape_args: {
+          points: [
+            [0.3, 0.3],
+            [0.5, 0.3],
+            [0.5, 0.7],
+            [0.3, 0.7],
+          ],
+        },
+      };
       const center = labelCenterPx(ann, W, H)!;
       expect(Math.hypot(center[0] - 400, center[1] - 250)).toBeLessThan(2);
     });
 
     it("returns the midpoint of the two line endpoints", () => {
-      const ann = { shape_type: IMAGE_LINE, shape_args: { points: [[0.8, 0.2], [0.3, 0.9]] } };
+      const ann = {
+        shape_type: IMAGE_LINE,
+        shape_args: {
+          points: [
+            [0.8, 0.2],
+            [0.3, 0.9],
+          ],
+        },
+      };
       const center = labelCenterPx(ann, W, H)!;
       expect(center[0]).toBeCloseTo(550, 6);
       expect(center[1]).toBeCloseTo(275, 6);
@@ -121,11 +177,27 @@ describe("labelCenterPx", () => {
 
   describe("excluded and unknown shapes", () => {
     it("returns null for masks", () => {
-      expect(labelCenterPx({ shape_type: IMAGE_MASK, shape_args: { points: [[0.1, 0.1], [0.5, 0.5]] } }, W, H)).toBeNull();
+      expect(
+        labelCenterPx(
+          {
+            shape_type: IMAGE_MASK,
+            shape_args: {
+              points: [
+                [0.1, 0.1],
+                [0.5, 0.5],
+              ],
+            },
+          },
+          W,
+          H,
+        ),
+      ).toBeNull();
     });
 
     it("returns null for an unrecognised shape type", () => {
-      expect(labelCenterPx({ shape_type: "idah-image:something-new", shape_args: { points: [[0.1, 0.1]] } }, W, H)).toBeNull();
+      expect(
+        labelCenterPx({ shape_type: "idah-image:something-new", shape_args: { points: [[0.1, 0.1]] } }, W, H),
+      ).toBeNull();
     });
 
     it("returns null when there is no shape at all", () => {

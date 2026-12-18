@@ -74,10 +74,16 @@ module Annotation
     # which includes the source's `version`). Records a `created` history row
     # with one `+` entry per tracked field that is not nil, inside the same
     # transaction as the insert.
-    def create(attributes)
+    def create(attributes, preserve_display_numbers = false)
       with_db_mode(:rw) do
         transaction do
           attributes = attributes.dup.merge(version: 1)
+          if !preserve_display_numbers && AnnotationDisplayNumbers.drawable?(attributes)
+            allocator = display_number_allocator(attributes[:entry_id])
+            attributes[:metadata] = allocator.assign(attributes.merge(metadata: nil), attributes[:metadata])
+          elsif !preserve_display_numbers && attributes[:metadata]
+            attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(attributes[:metadata])
+          end
           id = super(attributes)
           record_create_change!(id, attributes)
           id
@@ -118,8 +124,35 @@ module Annotation
                   "category is required to update an annotation"
           end
 
-          row = scope.where(id:).for_update.first
+          target = scope.where(id:)
+          if op == :updated && (attributes.keys & %i[category metadata shape_type]).any?
+            identity = target.select(:entry_id, :shape_type).first
+            drawable = identity && AnnotationDisplayNumbers::DRAWABLE.include?(attributes.fetch(:shape_type, identity[:shape_type]))
+            lock_display_entry(identity[:entry_id]) if drawable
+          end
+          row = target.for_update.first
           return false unless row
+
+          if drawable && attributes.fetch(:category, row[:category])
+            stored = row[:metadata].to_h
+            incoming = attributes.fetch(:metadata, stored).to_h.transform_keys(&:to_s)
+            incoming = stored.slice("group_id", "display_group_active").merge(incoming)
+            category = attributes.fetch(:category, row[:category])
+            if AnnotationDisplayNumbers.assigned?(stored, incoming, category, id)
+              attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(incoming)
+                                             .merge(stored.slice("display_numbers", "display_group_numbers"))
+            else
+              allocator = display_number_allocator(row[:entry_id])
+              # Lazy backfill may just have assigned this historical row.
+              row = target.for_update.first
+              incoming = row[:metadata].to_h.slice("group_id", "display_group_active").merge(incoming)
+              effective = row.merge(category:, shape_type: attributes.fetch(:shape_type, row[:shape_type]))
+              attributes[:metadata] = allocator.assign(effective, incoming)
+            end
+          elsif attributes[:metadata]
+            attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(attributes[:metadata])
+              .merge(row[:metadata].to_h.slice("display_numbers", "display_group_numbers"))
+          end
 
           shape_keys = attributes.key?(:shape_args) ? shape_store_keys(id) : []
           strip_shape_store_keys(attributes, shape_keys)
@@ -320,7 +353,53 @@ module Annotation
            .select_map(:category)
     end
 
+    # Bootstrap older entries before allocating on a live write. Tombstones
+    # participate in both the maxima and the deterministic creation order.
+    def display_number_allocator(entry_id)
+      lock_display_entry(entry_id)
+      entry_rows = scoped(:read).where(entry_id:)
+      allocator = AnnotationDisplayNumbers.new(entry_rows)
+      scope = entry_rows.where(shape_type: AnnotationDisplayNumbers::DRAWABLE).exclude(category: nil)
+      return allocator unless scope.where(Sequel.lit("metadata->'display_numbers' IS NULL")).any?
+
+      records = scope.order(:created_at, :id).select(:id, :shape_type, :category, :metadata, :deleted_at).all
+      members = records.group_by { |r| r[:metadata].to_h["group_id"] || r[:id] }
+      live_counts = members.transform_values { |pieces| pieces.count { |piece| piece[:deleted_at].nil? } }
+      records.each do |row|
+        meta = row[:metadata].to_h
+        next if meta["display_numbers"]
+
+        group_id = meta["group_id"] || row[:id]
+        group = members.fetch(group_id)
+        if row[:shape_type].start_with?("idah-video:") && live_counts.fetch(group_id) > 1
+          meta = meta.merge("display_group_active" => true)
+        elsif row[:shape_type].start_with?("idah-video:") && !row[:deleted_at] &&
+              ((group.size > 1 && row[:id] == group_id) ||
+               (group.size == 1 && meta["group_id"] && meta["group_id"] != row[:id]))
+          meta = meta.merge("display_group_active" => false)
+          Verse.logger&.warn { "Review historical single-piece group: entry #{entry_id}, annotation #{row[:id]}" }
+        end
+        metadata = allocator.assign(row, meta)
+        target = scoped(:update).where(entry_id:, id: row[:id])
+        current = target.select(:metadata, :shape_type, :version, :project_id).for_update.first or raise Verse::Error::RecordNotFound, row[:id]
+        version = current[:version] + 1
+        changes = diff_for_update(current, { metadata: }, [])
+        target.update(metadata: Sequel.pg_jsonb(metadata), updated_at: Time.now.utc, version:)
+        record_change!(row[:id], op: :updated, changes:, version:, entry_id:, project_id: current[:project_id])
+      end
+      allocator
+    end
+
     private
+
+    def lock_display_entry(entry_id)
+      # An entry-row FOR UPDATE would conflict with the time-tracking FOR SHARE
+      # taken after annotation writes. Use an independent transaction lock so
+      # deleting a piece while another client allocates cannot invert that order.
+      client do |db|
+        db.get(Sequel.function(:pg_advisory_xact_lock, Sequel.function(:hashtextextended, entry_id, 0)))
+      end
+    end
 
     # Remove keys from `attributes[:shape_args]` that exist in annotation_shape
     # for this annotation — tile keys must live only in the child table, never

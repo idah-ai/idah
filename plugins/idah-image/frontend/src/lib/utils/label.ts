@@ -6,6 +6,7 @@
 // wrapper that reads the driver config. Keeping the lookup injectable is what
 // makes this testable — getDriver() throws when no driver is initialised.
 // ---------------------------------------------------------------------------
+import type { IAnnotationMetadata } from "$idah/v2/types";
 import { getDriver } from "$lib/state/driver.svelte";
 import type { LabelVisibility } from "$lib/state/ui.svelte";
 import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_POLYGON } from "$lib/types";
@@ -15,11 +16,17 @@ import { polygonVisualCenter } from "$lib/utils/math/polylabel";
 
 /** Minimal structural view of an annotation — avoids coupling to the full record type. */
 type LabelAnnotation = {
+  metadata?: IAnnotationMetadata;
   id?: string;
   category?: string;
   shape_type?: string;
   shape_args?: { points?: number[][]; angle?: number; radius?: number };
 };
+
+export function annotationReference(annotation: LabelAnnotation, label = annotation.category ?? ""): string {
+  const number = annotation.metadata?.display_numbers?.[annotation.category ?? ""];
+  return number === undefined ? label : `${label}-${number}`;
+}
 
 /** A resolved category label. `unresolved` means the id is not in the label config. */
 export interface AnnotationLabel {
@@ -75,14 +82,8 @@ export function annotationLabel(
   // it is a parent-path helper. The second argument replaces the leaf instead,
   // which is what yields the full path. Dropping it silently truncates every
   // label; see the regression test in label.spec.ts.
-  if (category) {
-    return {
-      text: categoryValueToLabel(category.id, category.label || capitalize(leafOf(category.id))),
-      unresolved: false,
-    };
-  }
-
-  return { text: categoryValueToLabel(raw, capitalize(leafOf(raw))), unresolved: true };
+  const label = categoryValueToLabel(raw, category?.label || capitalize(leafOf(raw)));
+  return { text: annotationReference(annotation, label), unresolved: !category };
 }
 
 /** Convenience wrapper resolving the category against the driver's label config. */

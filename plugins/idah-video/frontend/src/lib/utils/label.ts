@@ -10,6 +10,7 @@
 // The video variant differs in one way: geometry is per-frame, so the anchor is
 // resolved through getInterpolatedFrame() rather than read off shape.points.
 // ---------------------------------------------------------------------------
+import type { IAnnotationMetadata } from "$idah/v2/types";
 import { getDriver } from "$lib/state/driver.svelte";
 import type { LabelVisibility } from "$lib/state/ui.svelte";
 import { VIDEO_BOUNDING_BOX, VIDEO_POLYGON, type IVideoAnnotationShape } from "$lib/types";
@@ -20,10 +21,25 @@ import { polygonVisualCenter } from "$lib/utils/math/polylabel";
 
 /** Minimal structural view of an annotation — avoids coupling to the full record type. */
 type LabelAnnotation = {
+  metadata?: IAnnotationMetadata;
   id?: string;
   category?: string;
   shape_type?: string;
 };
+
+export function annotationReference(annotation: LabelAnnotation, label = annotation.category ?? ""): string {
+  const number = annotation.metadata?.display_numbers?.[annotation.category ?? ""];
+  return number === undefined ? label : `${label}-${number}`;
+}
+
+export function trackReference(annotation: LabelAnnotation, label = annotation.category ?? ""): string {
+  const meta = annotation.metadata;
+  const grouped = meta?.display_group_active ?? (meta?.group_id && meta.group_id !== annotation.id);
+  const groupNumber = meta?.display_group_numbers?.[annotation.category ?? ""];
+  return grouped && groupNumber !== undefined
+    ? `${label}-Group-${groupNumber}`
+    : annotationReference(annotation, label);
+}
 
 /** A resolved category label. `unresolved` means the id is not in the label config. */
 export interface AnnotationLabel {
@@ -79,14 +95,8 @@ export function annotationLabel(
   // it is a parent-path helper. The second argument replaces the leaf instead,
   // which is what yields the full path. Dropping it silently truncates every
   // label; see the regression test in label.spec.ts.
-  if (category) {
-    return {
-      text: categoryValueToLabel(category.id, category.label || capitalize(leafOf(category.id))),
-      unresolved: false,
-    };
-  }
-
-  return { text: categoryValueToLabel(raw, capitalize(leafOf(raw))), unresolved: true };
+  const label = categoryValueToLabel(raw, category?.label || capitalize(leafOf(raw)));
+  return { text: annotationReference(annotation, label), unresolved: !category };
 }
 
 /** Convenience wrapper resolving the category against the driver's label config. */
