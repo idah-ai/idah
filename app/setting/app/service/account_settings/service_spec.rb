@@ -76,6 +76,37 @@ RSpec.describe AccountSettings::Service, database: true do
       expect(account_settings_repo.get("label", account_id: account_id, plugin: "idah-image")).to eq("a")
       expect(account_settings_repo.get("label", account_id: account_id, plugin: "idah-video")).to eq("b")
     end
+
+    it "updates and lists settings independently by entry and account scope" do
+      first_entry = UUIDv7.generate
+      second_entry = UUIDv7.generate
+      subject.upsert("media-opacity", 100, plugin: "idah-video")
+      original = subject.upsert("media-opacity", 50, plugin: "idah-video", entry_id: first_entry)
+      subject.upsert("media-opacity", 75, plugin: "idah-video", entry_id: second_entry)
+      updated = subject.upsert("media-opacity", 0, plugin: "idah-video", entry_id: first_entry)
+
+      expect(updated.id).to eq(original.id)
+      expect(subject.index({ key: "media-opacity", entry_id: first_entry }).map(&:value)).to eq([0])
+      expect(subject.index({ key: "media-opacity", entry_id: second_entry }).map(&:value)).to eq([75])
+      expect(subject.index({ key: "media-opacity" }).map(&:value)).to eq([100])
+    end
+  end
+
+  describe "#delete_for_entry" do
+    it "removes entry preferences across accounts and preserves account-wide settings" do
+      entry_id = UUIDv7.generate
+      other_entry = UUIDv7.generate
+      account_settings_repo.set("opacity", 50, account_id: account_id, entry_id:)
+      account_settings_repo.set("opacity", 75, account_id: account_id + 1, entry_id:)
+      account_settings_repo.set("opacity", 25, account_id: account_id, entry_id: other_entry)
+      account_settings_repo.set("opacity", 100, account_id: account_id)
+
+      subject.delete_for_entry(entry_id)
+
+      expect(account_settings_repo.index({ entry_id: })).to be_empty
+      expect(account_settings_repo.get("opacity", account_id: account_id, entry_id: other_entry)).to eq(25)
+      expect(account_settings_repo.get("opacity", account_id: account_id)).to eq(100)
+    end
   end
 
   describe "#delete" do

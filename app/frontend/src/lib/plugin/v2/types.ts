@@ -878,6 +878,14 @@ export interface IAccountSettingsDriverV2 {
    */
   upsert(key: string, value: AccountSettingValue): Promise<void>;
 
+  /** Media preferences scoped to the active entry and plugin. */
+  getForEntry<T extends AccountSettingValue>(key: string): T | undefined;
+  upsertForEntry(key: string, value: AccountSettingValue): Promise<void>;
+
+  /** Account preferences shared across annotation plugins. */
+  getShared<T extends AccountSettingValue>(key: string): T | undefined;
+  upsertShared(key: string, value: AccountSettingValue): Promise<void>;
+
   /**
    * The live command-name → shortcut override map. Stable reference, mutated
    * in place — safe to hold onto and read reactively.
@@ -961,6 +969,8 @@ export interface ISliderSetting extends ISettingItemBase {
   get(): number;
   /** Write a new value (plugin-owned). */
   set(value: number): void;
+  /** Save the final slider value after a drag, key press, or reset. */
+  persist?(value: number): Promise<void>;
 }
 
 /** A segmented single-choice control (N options rendered as buttons). */

@@ -74,4 +74,35 @@ describe("AccountSettingsManager", () => {
     expect(overrides).toEqual({ "timeline.play": "K" });
     expect(settings.get<Record<string, string>>("command:shortcut")).toEqual({ "timeline.play": "K" });
   });
+
+  it("loads current-entry settings and shares account opacity across modalities", async () => {
+    list.mockImplementation(async ({ filters }) => ({
+      data: filters.entry_id
+        ? [{ id: "entry-setting", key: "video-opacity", plugin: "idah-video", value: 35 }]
+        : [{ id: "shared-setting", key: "annotation-opacity", plugin: "", value: 0 }],
+    }));
+    const video = new AccountSettingsManager("idah-video", "video-entry");
+    const image = new AccountSettingsManager("idah-image", "image-entry");
+
+    await Promise.all([video.load("account-1"), image.load("account-1")]);
+
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ filters: { account_id: "account-1", entry_id: "video-entry" } }),
+    );
+    expect(video.getForEntry<number>("video-opacity")).toBe(35);
+    expect(image.getForEntry<number>("video-opacity")).toBeUndefined();
+    expect(video.getShared<number>("annotation-opacity")).toBe(0);
+    expect(image.getShared<number>("annotation-opacity")).toBe(0);
+  });
+
+  it("writes entry media and shared annotation opacity to the correct scopes", async () => {
+    upsert.mockImplementation(async (_key: string, value: unknown) => ({ data: { id: "setting", value } }));
+    const video = new AccountSettingsManager("idah-video", "video-entry");
+
+    await video.upsertForEntry("video-opacity", 35);
+    await video.upsertShared("annotation-opacity", 0);
+
+    expect(upsert).toHaveBeenCalledWith("video-opacity", 35, "idah-video", { entryId: "video-entry", keepalive: true });
+    expect(upsert).toHaveBeenCalledWith("annotation-opacity", 0, "", { keepalive: true });
+  });
 });
