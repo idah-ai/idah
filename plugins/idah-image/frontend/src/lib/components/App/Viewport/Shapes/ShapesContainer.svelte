@@ -38,6 +38,8 @@
   import { getDriver } from "$lib/state/driver.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { marqueeSelectionIds } from "$lib/utils/marquee-selection";
+  import { hitTestStack } from "$lib/utils/hit-test-stack";
+  import { resolveInitialIndex, cycleNext, computePreviewId } from "$lib/utils/stack-cycle";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
@@ -45,6 +47,7 @@
   import { maskTool } from "$lib/state/mask-tool.svelte";
   import { media } from "$lib/state/media.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { hover } from "$lib/state/hover.svelte";
   import { snapDebug, ui } from "$lib/state/ui.svelte";
   import { nearFirstPolygonPoint } from "./Polygon/utils";
   import { session } from "$lib/mask/coverage-mask-session";
@@ -229,6 +232,20 @@
   $effect(() => {
     if (_compRefs.length < visibleAnnotations.length) {
       _compRefs.length = visibleAnnotations.length;
+    }
+  });
+
+  // Clear the hover stack when visible annotations change (e.g. hide, delete),
+  // so a stale dashed outline doesn't persist on a no-longer-visible shape.
+  // Only clears when the SET of IDs changes (selection reorder alone is ignored).
+  let _lastAnnIdSet: Set<string> = $state(new Set());
+  $effect(() => {
+    const ids = new Set(visibleAnnotations.map((a) => a.id));
+    // Check if the set of IDs actually differs
+    if (ids.size !== _lastAnnIdSet.size || !_lastAnnIdSet || ![...ids].every((id) => _lastAnnIdSet.has(id))) {
+      _lastAnnIdSet = ids;
+      _hoverStack = [];
+      _hoverStackIndex = 0;
     }
   });
 
@@ -742,6 +759,13 @@
       scheduleHoverHitTest();
     }
 
+    // ── Stack detection (throttled via RAF) ───────────────────────────
+    // We defer to scheduleStackHitTest which runs once per animation frame
+    // and skips while the user is panning, dragging, or rectangle-selecting.
+    if (viewport.mode === DEFAULT_MODE && !fromDocument) {
+      scheduleStackHitTest();
+    }
+
     // Only pan in default mode. Never forward a document-sourced event: its
     // offsetX/offsetY are relative to whatever element happens to be under the
     // cursor, and Viewport installs its own document listeners once a pan starts.
@@ -751,6 +775,15 @@
   }
 
   function onWheel(e: WheelEvent) {
+    // ── Alt+Scroll: cycle through stacked annotations ────────────────
+    // Always goes +1 (deeper) regardless of scroll direction, matching
+    // Alt+Click behavior so the dashed preview is always consistent.
+    if (e.altKey && _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE) {
+      e.preventDefault();
+      cycleStack(1);
+      return;
+    }
+
     e.preventDefault();
     zoomableElement!.onWheel(e);
   }
@@ -807,6 +840,24 @@
     e.preventDefault(); // suppress the browser's middle-click autoscroll
     e.stopPropagation(); // keep shape/selection handlers from reacting
     zoomableElement!.mouseUp(e);
+  }
+
+  // ── Stack cycling helpers ────────────────────────────────────────────
+  /**
+   * Cycle the stack highlight by `direction` (+1 = deeper, -1 = shallower).
+   * Selects the newly targeted annotation and updates the hover/stackHighlightedId.
+   */
+  function cycleStack(direction: number) {
+    const next = cycleNext(_hoverStack, _hoverStackIndex, direction);
+    if (!next) return;
+    _hoverStackIndex = next.nextIndex;
+
+    // Find the annotation record and select it
+    const targetAnn = visibleAnnotations.find((a) => a.id === next.targetId);
+    if (targetAnn) {
+      selection.selectAnnotation(targetAnn);
+      hover.setHovered(next.targetId);
+    }
   }
 
   function onMouseDown(e: MouseEvent) {
@@ -1234,6 +1285,21 @@
   let _hoveringMask = $state(false);
   let _noteHandledByClick = $state(false);
   let _hoverHitTestPending = false;
+  let _stackHitTestPending = false;
+
+  // ── Stack cycling state ────────────────────────────────────────────────
+  /** Ordered list of annotation IDs under the cursor, topmost first. */
+  let _hoverStack: string[] = $state([]);
+  /** Current index in the hover stack (0 = topmost). */
+  let _hoverStackIndex: number = $state(0);
+
+  /**
+   * Preview of the "next" annotation in the stack — the one that will be
+   * selected if the user Alt+clicks. Only non-null when 2+ are stacked.
+   * This provides a visual hint (dashed outline) without clashing with the
+   * selection highlight (which already marks the currently selected target).
+   */
+  let _stackPreviewId = $derived(computePreviewId(_hoverStack, _hoverStackIndex));
 
   function scheduleHoverHitTest(): void {
     if (_hoverHitTestPending) return;
@@ -1257,6 +1323,52 @@
     });
   }
 
+  /**
+   * Throttled stack hit-test — runs once per animation frame and skips
+   * while the user is actively panning, dragging, or rectangle-selecting,
+   * since the stack is only relevant when hovering idle.
+   */
+  function scheduleStackHitTest(): void {
+    // Skip while gestures are in progress
+    if (isPanning || isEditingShape || isRectSelecting || coverageMaskDrawing) return;
+
+    if (_stackHitTestPending) return;
+    _stackHitTestPending = true;
+    requestAnimationFrame(() => {
+      _stackHitTestPending = false;
+
+      // Sort by creation order (ignoring selection state) so the stack
+      // order stays stable when the user cycles — selection changes must
+      // not reorder the stack or reset the cycle index.
+      const sortedAnns = [...visibleAnnotations].sort((a, b) => {
+        const aTime = a.created_at ? Date.parse(a.created_at) : 0;
+        const bTime = b.created_at ? Date.parse(b.created_at) : 0;
+        return aTime - bTime;
+      });
+
+      const newStack = hitTestStack(
+        sceneNormalizedCursor,
+        sortedAnns,
+        media.width,
+        media.height,
+        viewport.workspace.transform.scale,
+      );
+
+      // Compare only the SET of IDs — reordering or cursor leave/return
+      // must NOT reset the cycle index.
+      const newSet = new Set(newStack);
+      const oldSet = new Set(_hoverStack);
+      const stackChanged =
+        newSet.size !== oldSet.size ||
+        ![...newSet].every((id) => oldSet.has(id));
+
+      if (stackChanged) {
+        _hoverStack = newStack;
+        _hoverStackIndex = resolveInitialIndex(newStack, selection.value?.id);
+      }
+    });
+  }
+
   function handleClick(ann: IAnnotationRecord, e: MouseEvent) {
     // Swallow the click that trails a drag (rectangle selection, or a shape move
     // released over another shape) — mouseup already did the meaningful work, and
@@ -1272,6 +1384,14 @@
 
     // Don't select annotations in creation mode
     if (viewport.isCreationMode) return;
+
+    // ── Alt+Click: cycle through stacked annotations ──────────────
+    // When multiple annotations are stacked under the cursor, Alt+Click
+    // selects the next one deeper in the stack instead of the topmost.
+    if (e.altKey && _hoverStack.length > 1) {
+      cycleStack(1); // +1 = move one deeper into the stack
+      return;
+    }
 
     // ── Multi-selection: shift+click toggles this annotation ──
     if (e.shiftKey) {
@@ -1316,6 +1436,10 @@
     onmousemove={onMouseMove}
     onwheel={onWheel}
     onclick={onSvgClick}
+    onmouseleave={() => {
+      _hoverStack = [];
+      _hoverStackIndex = 0;
+    }}
   >
     <!-- Crosshair (for build modes) -->
     <Crosshair cursor={sceneMousePosition} visible={showCrosshair} />
@@ -1336,6 +1460,7 @@
           cursor={snappedCursor}
           multiDragDelta={_multiDragDelta}
           mode={viewport.mode}
+          stackHighlighted={_stackPreviewId === ann.id}
           onClick={(e: MouseEvent) => handleClick(ann, e)}
           onEditComplete={(aabb: Point[], extraProps: Record<string, unknown> = {}) =>
             handleEditComplete(ann.id, aabb, extraProps)}

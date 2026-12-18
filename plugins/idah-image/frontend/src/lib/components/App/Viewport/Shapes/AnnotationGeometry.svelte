@@ -29,6 +29,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps?: Record<string, unknown>) => void;
   };
@@ -40,6 +41,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -81,6 +83,7 @@
     {cursor}
     {multiDragDelta}
     {mode}
+    {stackHighlighted}
     {onClick}
     {onEditComplete}
   />
