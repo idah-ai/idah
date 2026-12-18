@@ -12,7 +12,6 @@
 
   import { IMAGE_CIRCLE as IDAH_IMAGE_CIRCLE } from "$lib/types";
   import { hexToRgba } from "$lib/utils/color";
-  import DimensionLabel from "./DimensionLabel.svelte";
 
   import type { Point } from "$lib/utils/math/point";
 
@@ -79,7 +78,4 @@
     stroke-dasharray="6,3"
     vector-effect="non-scaling-stroke"
   />
-  <!-- Dimension label during creation -->
-  {@const diamPx = (pixelRadius * 2).toFixed(0)}
-  <DimensionLabel x={cxCenter - pixelRadius} y={cyCenter - pixelRadius} text="{diamPx} × {diamPx}" />
 {/if}

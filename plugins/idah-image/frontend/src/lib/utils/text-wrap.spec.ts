@@ -125,3 +125,14 @@ describe("wrapText", () => {
     expect(b).toEqual(a);
   });
 });
+
+it("wraps a long category name at words within one hierarchy level", () => {
+  expect(wrapTextWith("Compact family hatchback", 14, (text) => text.length, true)).toEqual([
+    "Compact family",
+    "hatchback",
+  ]);
+});
+
+it("keeps a category name containing a slash together when it fits", () => {
+  expect(wrapTextWith("Car / van", 12, (text) => text.length, true)).toEqual(["Car / van"]);
+});
