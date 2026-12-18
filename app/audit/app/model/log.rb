@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "time"
+
 module Log
   class Record < Verse::Model::Record::Base
     type Resource::Audit::Logs
@@ -23,7 +25,7 @@ module Log
 
     field :event_timestamp, type: Time, readonly: true
 
-    field :update_count, type: [Integer, NilClass], readonly: true
+    field :metadata, type: Hash, readonly: true
 
     field :created_at, type: Time, readonly: true
     field :updated_at, type: Time, readonly: true
@@ -33,26 +35,14 @@ module Log
     self.table = "logs"
     self.resource = "audit:logs"
 
+    encoder :metadata, Verse::Sequel::JsonEncoder
+
     custom_filter :actor_account_role_name__nin do |collection, value|
       collection.where(Sequel.lit("actor_account_role_name NOT IN ?  OR actor_account_role_name IS NULL", value))
     end
 
-    # Filter by annotation ID: the existing `resource_id` stores the annotation
-    # UUID, so this is just `resource_id` + `resource_type = "annotations"`.
-    custom_filter :annotation_id__eq do |collection, value|
-      collection.where(resource_id: value, resource_type: "annotations")
-    end
-
-    custom_filter :project_id__null do |collection, value|
-      no_project_related = value.to_s.downcase == "true"
-      if no_project_related
-        collection.where(project_id: nil)
-      else
-        collection.where(Sequel.~(project_id: nil))
-      end
-    end
-
-    # Combined filter for project_id__null=true + project_id__in/eq.
+    # Combined filter for project_id IN (...) OR project_id IS NULL. Used by the
+    # service when a caller combines `project_id` with `project_id__exists=false`.
     custom_filter :__project_id_or_null__ do |collection, value|
       collection.where(
         Sequel.|({ project_id: value }, { project_id: nil })
@@ -60,59 +50,79 @@ module Log
     end
 
     # Filter by event (resource_type + action combination).
-    # Value is an array of "resource_type:action" strings.
     # Returns logs matching any of the given (resource_type, action) pairs.
     custom_filter :event__in do |collection, value|
-      conditions = value.map do |pair|
+      pairs = Array(value)
+      next collection if pairs.empty?
+
+      conditions = pairs.map do |pair|
         resource_type, action = pair.split(":", 2)
         Sequel.&({ resource_type: resource_type, action: action })
       end
       collection.where(Sequel.|(*conditions))
     end
 
-    # Upsert for annotation update aggregation.
-    # Finds an existing row for the same actor + annotation + 5-minute window
-    # and increments update_count. If none exists, inserts a new row.
-    # If a `deleted` or `restored` event occurred for this annotation after
-    # the existing row was created, starts a fresh row instead — updates
-    # after a delete+restore cycle should not aggregate with pre-delete ones.
+    WINDOW_SECONDS = 300 # 5 minutes
+
     def upsert_annotation_update(attributes)
       window_start = round_to_5_minutes(attributes[:event_timestamp])
+      window_end = window_start + WINDOW_SECONDS
 
       transaction do
         existing = table.where(
           actor_account_id: attributes[:actor_account_id],
           resource_id: attributes[:resource_id],
-          event_timestamp: window_start,
           action: "updated",
           resource_type: "annotations"
-        ).order(Sequel.desc(:id)).for_update.first
+        ) { (event_timestamp >= window_start) & (event_timestamp < window_end) }
+                        .order(Sequel.desc(:id)).for_update.first
 
         if existing
           # Check if there was a delete/restore since this row was last updated.
-          # Uses `updated_at` (auto-bumped by DB trigger on every write) instead
-          # of `created_at` to avoid clock-mismatch when the consumer is behind.
+          # Compares `id` (insertion order into this table)
           disrupted = table.where(
+            resource_type: "annotations",
             resource_id: attributes[:resource_id],
             action: %w[deleted restored]
-          ) { event_timestamp > existing[:updated_at] }.any?
+          ) { id > existing[:id] }.any?
 
           if disrupted
-            id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+            id = create(fresh_annotation_update_attributes(attributes))
             find!(id)
           else
-            table.where(id: existing[:id])
-                 .update(update_count: Sequel[:update_count] + 1)
+            # Single statement: bump update_count, stamp last_event_at. The
+            # row's `event_timestamp` column is left untouched — it stays the
+            # first update's real time, which is what sort/range filters key on.
+            table.where(id: existing[:id]).update(
+              metadata: Sequel.lit(
+                "metadata || jsonb_build_object(" \
+                "'update_count', COALESCE((metadata->>'update_count')::int, 0) + 1, " \
+                "'last_event_at', ?::text)",
+                attributes[:event_timestamp].utc.iso8601
+              )
+            )
             find!(existing[:id])
           end
         else
-          id = create(attributes.merge(event_timestamp: window_start, update_count: 1))
+          id = create(fresh_annotation_update_attributes(attributes))
           find!(id)
         end
       end
     end
 
     private
+
+    # First row of a new aggregation window: store the real event time (not
+    # the rounded window start) so later updates in the same window keep
+    # sorting/filtering against this row's true time.
+    def fresh_annotation_update_attributes(attributes)
+      attributes.merge(
+        metadata: {
+          update_count: 1,
+          last_event_at: attributes[:event_timestamp].utc.iso8601
+        }
+      )
+    end
 
     def round_to_5_minutes(time)
       t = time.utc

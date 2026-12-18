@@ -239,10 +239,10 @@ module Annotation
     # Write (upsert) or delete several annotation_shape rows as one write.
     # Locks the annotation row, so a concurrent soft-delete cannot slip between
     # the service's guard and this write. Publishes a `dataset:annotations:updated`
-    # event manually so the audit service captures shape-only updates.
+    # event via the decorated #touch_after_shape_write so the audit service
+    # captures shape-only updates.
     def write_shapes(annotation_id, entries)
       now = Time.now.utc
-      event_metadata = nil
 
       with_db_mode(:rw) do
         transaction do
@@ -305,7 +305,10 @@ module Annotation
 
           # Touch the parent annotation's updated_at (the IDB sync mechanism
           # uses updated_at__gt) and bump version once for the whole call.
-          # Context for the `updated` event (audit service).
+          # Context for the `updated` event (audit service).  Uses the
+          # decorated #touch_after_shape_write so the event goes through
+          # Verse's standard dispatch (honours no_event and, in production's
+          # :on_commit mode, waits for the outermost transaction to commit).
           version = row[:version] + 1
 
           with_metadata do
@@ -316,11 +319,8 @@ module Annotation
               shape_type: row[:shape_type]
             )
 
-            update_impl(
-              annotation_id,
-              { updated_at: now, version: },
-              scope: scoped(:update)
-            ) or raise Verse::Error::RecordNotFound, annotation_id
+            touch_after_shape_write(annotation_id, { updated_at: now, version: }) or
+              raise Verse::Error::RecordNotFound, annotation_id
 
             record_change!(
               annotation_id,
@@ -330,26 +330,10 @@ module Annotation
               entry_id: row[:entry_id],
               project_id: row[:project_id]
             )
-
-            # Capture metadata before the with_metadata scope closes.
-            event_metadata = @metadata.dup
           end
 
           true
         end
-
-        # Publish after the transaction commits, so a rollback doesn't leave
-        # an orphan audit log row.
-        Verse.publish_resource_event(
-          resource_type: Resource::Dataset::Annotations,
-          resource_id: annotation_id,
-          event: "updated",
-          payload: {
-            resource_id: annotation_id,
-            metadata: event_metadata.merge(at: now),
-            args: [{}]
-          }
-        )
       end
     end
 
@@ -364,6 +348,16 @@ module Annotation
     end
 
     private
+
+    # Touch the annotation row after a shape write and publish the `updated`
+    # event through Verse's standard event decorator (which honours no_event
+    # and, in production's :on_commit mode, waits for the outermost transaction
+    # to commit).  The attributes hash lands as args[0] in the event payload
+    # so the entry-stats listener can interrogate it with .key?.
+    event(name: "updated")
+    def touch_after_shape_write(id, attributes)
+      update_impl(id, attributes, scope: scoped(:update))
+    end
 
     # Remove keys from `attributes[:shape_args]` that exist in annotation_shape
     # for this annotation — tile keys must live only in the child table, never

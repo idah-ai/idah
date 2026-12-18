@@ -5,10 +5,17 @@ module Log
     use logs: Log::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
-      if filter.key?(:project_id__null) &&
-         filter[:project_id__null].to_s.downcase == "true" &&
-         (project_ids = filter.delete(:project_id__in) || filter.delete(:project_id__eq))
-        filter.delete(:project_id__null)
+      filter = filter.dup
+
+      # A caller filtering on project ids plus `project_id__exists=false` wants
+      # matching projects and project-less rows together: rewrite the pair into
+      # the single `project_id IN (...) OR project_id IS NULL` filter. Applied
+      # as-is, the built-in filters would AND them into an impossible condition.
+      # The exists value arrives as "false" over HTTP and as boolean false from
+      # Ruby, so compare via to_s.
+      if filter[:project_id__exists].to_s == "false" &&
+         (project_ids = filter.delete(:project_id))
+        filter.delete(:project_id__exists)
         filter[:__project_id_or_null__] = project_ids
       end
 
