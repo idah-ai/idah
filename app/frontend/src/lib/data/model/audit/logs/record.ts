@@ -23,7 +23,7 @@ export class LogRecord extends Record {
 
   @field({ transformer: Transformers.Time }) public readonly event_timestamp!: Date;
 
-  @field() public readonly update_count!: number | null;
+  @field() public readonly metadata!: { update_count?: number; last_event_at?: string } | null;
 
   @field({ transformer: Transformers.Time }) public readonly created_at!: Date;
 }

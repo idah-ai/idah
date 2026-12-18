@@ -24,6 +24,13 @@ function hierarchyFilters(projects: string[], datasets: string[] = [], entries: 
   };
 }
 
+function annotationFilters(ids: string[]) {
+  return {
+    resource_id: ids.length ? ids : undefined,
+    resource_type__in: ids.length ? ["annotations"] : undefined,
+  };
+}
+
 export class AuditLogsToolbarController {
   // Variables
   private urlFilters = $derived.by(() => convertSearchParamsToHash(this.getUrl().searchParams));
@@ -44,12 +51,14 @@ export class AuditLogsToolbarController {
       .map(Number)
       .filter(Number.isSafeInteger),
   );
-  noProject = $derived(this.filters.project_id__null === true || this.filters.project_id__null === "true");
-  projectIds = $derived(filterIds(this.filters.project_id__in));
+  noProject = $derived(this.filters.project_id__exists === false || this.filters.project_id__exists === "false");
+  projectIds = $derived(filterIds(this.filters.project_id));
   noProjectOnly = $derived(this.noProject && !this.projectIds.length);
   datasetIds = $derived(filterIds(this.filters.dataset_id));
   entryIds = $derived(filterIds(this.filters.entry_id));
-  annotationIds = $derived(filterIds(this.filters.annotation_id__eq));
+  annotationIds = $derived(
+    filterIds(this.filters.resource_type__in).includes("annotations") ? filterIds(this.filters.resource_id) : [],
+  );
   selectedEvents = $derived([...new SvelteSet(filterIds(this.filters.event__in))]);
   datasetScope = $derived(hierarchyFilters(this.projectIds));
   entryScope = $derived(hierarchyFilters(this.projectIds, this.datasetIds));
@@ -128,16 +137,16 @@ export class AuditLogsToolbarController {
       const projects = level === "project_id" ? ids : this.projectIds;
       let datasets = level === "dataset_id" ? ids : filterIds(before.dataset_id);
       let entries = level === "entry_id" ? ids : filterIds(before.entry_id);
+      const selectedAnnotations = this.annotationIds;
 
       if (includeNoProject && !projects.length) {
         await this.onFilter({
           filters: {
             project_id: undefined,
-            project_id__in: undefined,
-            project_id__null: true,
+            project_id__exists: false,
             dataset_id: undefined,
             entry_id: undefined,
-            annotation_id__eq: undefined,
+            ...(selectedAnnotations.length ? annotationFilters([]) : {}),
           },
         });
         return;
@@ -162,7 +171,7 @@ export class AuditLogsToolbarController {
       const annotations = await this.retainInScope(
         annotationsBackendDataSource,
         AnnotationRecord.type,
-        filterIds(before.annotation_id__eq),
+        selectedAnnotations,
         hierarchyFilters(projects, datasets, entries),
       );
 
@@ -172,8 +181,8 @@ export class AuditLogsToolbarController {
       if (
         this.getUrl().search !== beforeUrl ||
         (hadFilters && !this.clearKeys.length) ||
-        current.project_id__null !== before.project_id__null ||
-        ["project_id__in", "dataset_id", "entry_id", "annotation_id__eq"].some(
+        current.project_id__exists !== before.project_id__exists ||
+        ["project_id", "dataset_id", "entry_id", "resource_id", "resource_type__in"].some(
           (key) => JSON.stringify(filterIds(current[key])) !== JSON.stringify(filterIds(before[key])),
         )
       )
@@ -181,12 +190,11 @@ export class AuditLogsToolbarController {
 
       await this.onFilter({
         filters: {
-          project_id: undefined,
-          project_id__in: projects.length ? projects : undefined,
-          project_id__null: includeNoProject ? true : undefined,
+          project_id: projects.length ? projects : undefined,
+          project_id__exists: includeNoProject ? false : undefined,
           dataset_id: datasets.length ? datasets : undefined,
           entry_id: entries.length ? entries : undefined,
-          annotation_id__eq: annotations.length ? annotations : undefined,
+          ...(selectedAnnotations.length ? annotationFilters(annotations) : {}),
         },
       });
     } catch {
@@ -213,9 +221,9 @@ export class AuditLogsToolbarController {
   setNoProject = (checked: boolean) =>
     checked === true && !this.projectIds.length
       ? this.changeHierarchy("project_id", [], true)
-      : this.onFilter({ filters: { project_id__null: checked === true ? true : undefined } });
+      : this.onFilter({ filters: { project_id__exists: checked === true ? false : undefined } });
 
-  setAnnotations = (ids: string[]) => this.onFilter({ filters: { annotation_id__eq: ids.length ? ids : undefined } });
+  setAnnotations = (ids: string[]) => this.onFilter({ filters: annotationFilters(ids) });
 
   setAccounts = (ids: string[]) =>
     this.onFilter({

@@ -309,7 +309,7 @@
               "dataset_id",
               "entry_id",
               "event_timestamp",
-              "update_count",
+              "metadata",
             ],
           },
           filters: {

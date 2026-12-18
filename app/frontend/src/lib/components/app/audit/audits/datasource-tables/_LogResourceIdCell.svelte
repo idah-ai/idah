@@ -59,7 +59,8 @@
     },
   );
 
-  let { resource_type, resource_id, project_id, dataset_id, entry_id, action, update_count } = $derived(logRecord);
+  let { resource_type, resource_id, project_id, dataset_id, entry_id, action, metadata } = $derived(logRecord);
+  let updateCount = $derived(metadata?.update_count);
   let resourceDetails = $derived(
     getLogResourceDetails(logRecord, {
       accounts,
@@ -110,8 +111,8 @@
               aria-describedby={showTooltip ? tooltipId : undefined}
               class="truncate text-left text-sm"
             >
-              {#if resource_type === "annotations" && action === "updated" && update_count != null}
-                <span class="text-muted-foreground">{update_count} {update_count === 1 ? "update" : "updates"} · </span>
+              {#if resource_type === "annotations" && action === "updated" && updateCount != null}
+                <span class="text-muted-foreground">{updateCount} {updateCount === 1 ? "update" : "updates"} · </span>
               {/if}
 
               <Breadcrumb.List class="inline whitespace-nowrap">
