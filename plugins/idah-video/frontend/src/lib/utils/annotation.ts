@@ -3,7 +3,6 @@
 // ---------------------------------------------------------------------------
 import type { IConfig } from "$idah/v2/types";
 import { data } from "$lib/state/data.svelte";
-import type { IVideoAnnotationRecord } from "$lib/types";
 
 /**
  * Compare two groups for stable timeline track ordering.
@@ -78,9 +77,4 @@ export function getSortedGroupIds(): string[] {
   groups.sort(compareGroups);
 
   return groups.map((g) => g.groupId);
-}
-
-/** Return total of orphan annotations */
-export function countOrphanAnnotations(annotations: IVideoAnnotationRecord[], config: IConfig): number {
-  return annotations.filter((ann) => !ann.deleted_at && !categoryForShape(config, ann.shape_type, ann.category)).length;
 }

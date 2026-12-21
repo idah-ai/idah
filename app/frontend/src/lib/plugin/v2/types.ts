@@ -32,6 +32,8 @@ export interface IDatasetInfo {
   id: string;
   name: string;
   modality: string;
+  /** The label-config version the dataset points at, as loaded by the tool. */
+  label_config_version_id?: string | null;
 }
 
 // ─── Project info ─────────────────────────────────────────────────────────
@@ -370,6 +372,19 @@ export interface IAnnotationValue {
  * - `ShapeArgs`  – the `shape_args` JSONB column (polygon, bbox, …)
  * - `Properties` – the `properties` JSONB column (property values, …)
  */
+/** Severity of a stored label-configuration check issue. */
+export type ILabelConfigIssueSeverity = "error" | "warning";
+
+/**
+ * One issue the server stored for an annotation (see `AnnotationValidator`).
+ * `code` is one of the fixed issue codes, `path` locates it (e.g. `properties.foo`).
+ */
+export interface ILabelConfigIssue {
+  code: string;
+  severity: ILabelConfigIssueSeverity;
+  path?: string;
+}
+
 export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properties = Record<string, unknown>> {
   id: string;
 
@@ -410,6 +425,17 @@ export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properti
 
   /** Server-set version, bumped on every write. Absent on locally-built records until the next sync. */
   version?: number;
+
+  // ── Label configuration check (written by the server, read-only here) ──
+
+  /** The version this annotation last passed (its own stamp). */
+  label_config_version_id?: string | null;
+  /** The version the stored issues were computed against. */
+  label_config_checked_version_id?: string | null;
+  /** The issues the server stored for this annotation (errors and warnings). */
+  label_config_issues?: ILabelConfigIssue[] | null;
+  /** Whether the stored issues contain an error. */
+  label_config_has_errors?: boolean | null;
 
   /** Allow extensibility. */
   [key: string]: unknown;
@@ -1134,6 +1160,23 @@ export interface IIdahDriverV2<ShapeArgs = Record<string, unknown>, Properties =
    * by visibility rules against the given value.
    */
   getFilteredConfig(shapeType: string, value: Record<string, unknown>, objectName?: string): IShapeConfig | undefined;
+
+  // ── Label configuration check (host shared module) ─────────────────────
+
+  /**
+   * Whether every required property in `properties` has a value that conforms
+   * to its format. Properties are expected to already be filtered by visibility
+   * (see `getFilteredConfig`). This is the single host implementation the plugins
+   * call; it keeps today's plugin behaviour, quirks included.
+   */
+  requiredFullfilled(value: Record<string, unknown> | undefined, properties?: IConfigProperty[]): boolean;
+
+  /**
+   * Whether a value conforms to a property's format. A property with an unknown
+   * type fails every format check. Single host implementation (see
+   * `requiredFullfilled`).
+   */
+  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean;
 
   // ── Sub-modules ───────────────────────────────────────────────────────
   readonly command: ICommandDriverV2;

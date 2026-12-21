@@ -25,6 +25,10 @@ function annotationRecordToV2(rec: AnnotationRecord): IAnnotationRecord {
     created_at: rec.created_at,
     updated_at: rec.updated_at,
     version: rec.version,
+    label_config_version_id: rec.label_config_version_id,
+    label_config_checked_version_id: rec.label_config_checked_version_id,
+    label_config_issues: rec.label_config_issues,
+    label_config_has_errors: rec.label_config_has_errors,
   };
 }
 
@@ -57,7 +61,7 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       return result as unknown as IAnnotationRecord;
     },
 
-    async update(id: string, data: Partial<IAnnotationRecord>): Promise<void> {
+    async update(id: string, data: Partial<IAnnotationRecord>): Promise<unknown> {
       const payload: Record<string, unknown> = {};
       if (data.shape_type) payload["shape_type"] = data.shape_type;
       if (data.shape_args) payload["shape_args"] = data.shape_args;
@@ -65,7 +69,7 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       if (data.properties) payload["properties"] = data.properties;
       if (data.metadata) payload["metadata"] = data.metadata;
 
-      await rpc.call({
+      return await rpc.call({
         method: "update",
         params: { id, entry_id: entryId, ...payload },
       });
@@ -85,20 +89,21 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       });
     },
 
-    async setShape(annotationId: string, key: string, value: object | null): Promise<void> {
-      await rpc.call({
+    async setShape(annotationId: string, key: string, value: object | null): Promise<unknown> {
+      return await rpc.call({
         method: "write_shape",
         params: { annotation_id: annotationId, key, value: value ?? null },
       });
     },
 
-    async setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<void> {
+    async setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<unknown> {
       // One write_shapes call per up-to-1000-entry chunk: a stroke becomes one
       // change on the server (one version, one history row). Above the server
       // limit, split into calls of 1000, one version each.
+      let response: unknown = undefined;
       for (let i = 0; i < entries.length; i += ENTRIES_PER_WRITE) {
         const chunk = entries.slice(i, i + ENTRIES_PER_WRITE);
-        await rpc.call({
+        response = await rpc.call({
           method: "write_shapes",
           params: {
             annotation_id: annotationId,
@@ -106,6 +111,7 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
           },
         });
       }
+      return response;
     },
   };
 }
@@ -125,6 +131,7 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
     private entryId: string,
     private rpc: JsonRpcDatasource,
     changes?: ChangesAdapter,
+    private onWriteResponse?: (response: unknown) => void,
   ) {
     this.changesAdapter = changes ?? createChangesAdapter(entryId);
   }
@@ -187,7 +194,8 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
     if (data.properties) payload["properties"] = data.properties;
     if (data.metadata) payload["metadata"] = data.metadata;
 
-    await this.rpc.call({ method: "update", params: { id, entry_id: this.entryId, ...payload } });
+    const response = await this.rpc.call({ method: "update", params: { id, entry_id: this.entryId, ...payload } });
+    this.onWriteResponse?.(response);
   }
 
   async delete(id: string): Promise<void> {
@@ -211,26 +219,29 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
         metadata: data.metadata,
       },
     });
+    this.onWriteResponse?.(result);
     return result as unknown as IAnnotationRecord;
   }
 
   async setShape(annotationId: string, key: string, value: object | null): Promise<void> {
-    await this.rpc.call({
+    const response = await this.rpc.call({
       method: "write_shape",
       params: { annotation_id: annotationId, key, value: value ?? null },
     });
+    this.onWriteResponse?.(response);
   }
 
   async setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<void> {
     for (let i = 0; i < entries.length; i += ENTRIES_PER_WRITE) {
       const chunk = entries.slice(i, i + ENTRIES_PER_WRITE);
-      await this.rpc.call({
+      const response = await this.rpc.call({
         method: "write_shapes",
         params: {
           annotation_id: annotationId,
           entries: chunk.map(({ key, value }) => ({ key, value: value ?? null })),
         },
       });
+      this.onWriteResponse?.(response);
     }
   }
 

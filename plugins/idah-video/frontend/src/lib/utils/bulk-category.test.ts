@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   bulkFields,
@@ -14,6 +14,45 @@ import {
 } from "./bulk-category";
 import { propertyFullfilled } from "$lib/components/App/SelectionPanel";
 import type { IAnnotationRecord, IConfigProperty, IIdahDriverV2 } from "$idah/v2/types";
+
+// `propertyFullfilled` delegates its format check to the driver's shared host
+// module. The fake drivers below do not carry it, so stand in with a faithful
+// copy of the host's per-type checks.
+vi.mock("$lib/state/driver.svelte", () => ({
+  getDriver: () => ({
+    conformToformat: (value: unknown, property: { type: string; format: Record<string, unknown> }) => {
+      const format = property.format ?? {};
+      const minimum = (format.minimum as number) || 0;
+      const maximum = format.maximum as number | undefined;
+      const optionIds = (format.options as Array<{ id: string }> | undefined)?.map((o) => o.id);
+      switch (property.type) {
+        case "text": {
+          const length = (value as string)?.length || 0;
+          return length >= minimum && length <= (maximum || length);
+        }
+        case "integer": {
+          const number = (value as number) || 0;
+          return number >= minimum && number <= (maximum || number);
+        }
+        case "boolean":
+          return true;
+        case "single-select":
+          return optionIds ? optionIds.includes(value as string) : true;
+        case "multi-select": {
+          const list = value as string[];
+          const length = list?.length || 0;
+          return (
+            length >= minimum &&
+            length <= (maximum || optionIds?.length || 0) &&
+            (optionIds ? list?.every((s) => optionIds.includes(s)) : true)
+          );
+        }
+        default:
+          return false;
+      }
+    },
+  }),
+}));
 
 const box = "idah-video:bounding-box";
 const otherShape = "idah-video:polygon";

@@ -6,8 +6,7 @@
   import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/Popover";
   import { ResizablePane, ResizablePaneGroup } from "$lib/components/ui/Resizable";
 
-  import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
-  import { resolveEntryRoot, isTaggingValueComplete } from "$lib/utils/tagging-annotations";
+  import { resolveEntryRoot } from "$lib/utils/tagging-annotations";
   import { annotation } from "$lib/state/annotation.svelte";
   import { categoryPicker } from "$lib/state/category-picker";
   import { data } from "$lib/state/data.svelte";
@@ -115,7 +114,7 @@
       getDriver().getFilteredConfig(shapeSelectionArgs[0], { category: pendingCategory, properties: pendingValue })
         ?.properties ?? [];
 
-    return requiredFullfilled(pendingValue, properties);
+    return getDriver().requiredFullfilled(pendingValue, properties);
   });
 
   let length = $state(0);
@@ -272,7 +271,7 @@
     if (!editable) return;
 
     const effectiveProperties = properties ?? annotationValue.properties;
-    let requirementFullfilled = requiredFullfilled(
+    let requirementFullfilled = getDriver().requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
     );
@@ -419,7 +418,7 @@
 
     if (
       getDriver().config[type]?.values.some((v) => v.id == annotation_category_from) &&
-      requiredFullfilled(
+      getDriver().requiredFullfilled(
         annotation_properties_from,
         getDriver().getFilteredConfig(type, {
           category: annotation_category_from,
@@ -460,7 +459,7 @@
     // Only create/update when the category + required properties are valid.
     const properties =
       getDriver().getFilteredConfig(ENTRY_ROOT, value as unknown as Record<string, unknown>)?.properties ?? [];
-    if (!isTaggingValueComplete(value, properties)) return false;
+    if (!getDriver().requiredFullfilled(value.properties, properties)) return false;
     const items = (data.annotations?.items ?? []) as unknown as IImageAnnotationRecord[];
     const resolution = resolveEntryRoot(items, value);
     if (resolution.action === "update") {

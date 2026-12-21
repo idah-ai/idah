@@ -340,6 +340,19 @@ export interface IAnnotationValue {
 
 // ─── Annotation record ─────────────────────────────────────────────────
 
+/** Severity of a stored label-configuration check issue. */
+export type ILabelConfigIssueSeverity = "error" | "warning";
+
+/**
+ * One issue the server stored for an annotation. `code` is one of the fixed
+ * issue codes, `path` locates it (e.g. `properties.foo`).
+ */
+export interface ILabelConfigIssue {
+  code: string;
+  severity: ILabelConfigIssueSeverity;
+  path?: string;
+}
+
 /**
  * A raw annotation record as stored and returned by the driver.
  *
@@ -387,6 +400,17 @@ export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properti
 
   /** Server-set version, bumped on every write. Absent on locally-built records until the next sync. */
   version?: number;
+
+  // ── Label configuration check (written by the server, read-only here) ──
+
+  /** The version this annotation last passed (its own stamp). */
+  label_config_version_id?: string | null;
+  /** The version the stored issues were computed against. */
+  label_config_checked_version_id?: string | null;
+  /** The issues the server stored for this annotation (errors and warnings). */
+  label_config_issues?: ILabelConfigIssue[] | null;
+  /** Whether the stored issues contain an error. */
+  label_config_has_errors?: boolean | null;
 
   /** Allow extensibility. */
   [key: string]: unknown;
@@ -938,6 +962,20 @@ export interface IIdahDriverV2<ShapeArgs = Record<string, unknown>, Properties =
    * by visibility rules against the given value.
    */
   getFilteredConfig(shapeType: string, value: Record<string, unknown>): IShapeConfig | undefined;
+
+  // ── Label configuration check (host shared module) ─────────────────────
+
+  /**
+   * Whether every required property in `properties` has a value that conforms
+   * to its format (the single host implementation; quirks included).
+   */
+  requiredFullfilled(value: Record<string, unknown> | undefined, properties?: IConfigProperty[]): boolean;
+
+  /**
+   * Whether a value conforms to a property's format. A property with an unknown
+   * type fails every format check.
+   */
+  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean;
 
   // ── Sub-modules ───────────────────────────────────────────────────────
   readonly command: ICommandDriverV2;

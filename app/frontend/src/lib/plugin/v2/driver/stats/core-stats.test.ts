@@ -125,4 +125,46 @@ describe("computeCoreStats", () => {
     expect(stats.find((s) => s.key === "annotation.count")?.value).toBe("0");
     expect(stats.find((s) => s.key === "orphan_category.count")?.value).toBe("0");
   });
+
+  it("reads the label-config issue stats from the stored check columns", async () => {
+    const current = "v2";
+    const errored = makeRecord({
+      id: "e1",
+      label_config_has_errors: true,
+      label_config_checked_version_id: current,
+      label_config_issues: [
+        { code: "unknown_category", severity: "error" },
+        { code: "hidden_value", severity: "warning" },
+      ],
+    });
+    const warned = makeRecord({
+      id: "w1",
+      label_config_has_errors: false,
+      label_config_checked_version_id: current,
+      label_config_issues: [{ code: "hidden_value", severity: "warning" }],
+    });
+    const stale = makeRecord({
+      id: "u1",
+      label_config_has_errors: true,
+      label_config_checked_version_id: "v1",
+      label_config_issues: [{ code: "unknown_tool", severity: "error" }],
+    });
+    const driver = {
+      ...makeDriver([errored, warned, stale]),
+      dataset: { id: "d", name: "d", modality: "idah-video", label_config_version_id: current },
+    } as unknown as IIdahDriverV2;
+
+    const stats = await computeCoreStats(driver);
+
+    // Errors flag the annotation; warnings do not.
+    expect(stats.find((s) => s.key === "label_config_issue.count")?.value).toBe("2");
+    // Per-code counts include warnings.
+    expect(stats.find((s) => s.key === "label_config_issue.unknown_category.count")?.value).toBe("1");
+    expect(stats.find((s) => s.key === "label_config_issue.unknown_tool.count")?.value).toBe("1");
+    expect(stats.find((s) => s.key === "label_config_issue.hidden_value.count")?.value).toBe("2");
+    // The orphan alias follows the unknown_category count.
+    expect(stats.find((s) => s.key === "orphan_category.count")?.value).toBe("1");
+    // Only the annotation checked against another version is unchecked.
+    expect(stats.find((s) => s.key === "label_config_issue.unchecked.count")?.value).toBe("1");
+  });
 });

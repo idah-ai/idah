@@ -11,6 +11,7 @@ import type {
   ICommandDriverV2,
   ICommandStackEntry,
   IConfig,
+  IConfigProperty,
   IFilter,
   IAnnotationChange,
   IChangesQuery,
@@ -759,6 +760,50 @@ export class IdahDriverV2 implements IIdahDriverV2<IImageAnnotationShape, IImage
         return ast.processAST(p.visibility);
       }),
     };
+  }
+
+  // ── Label configuration check (mirrors the host shared module) ─────────
+
+  requiredFullfilled(value: Record<string, unknown> | undefined, properties: IConfigProperty[] = []): boolean {
+    return properties
+      .filter((p) => p.required)
+      .every(
+        (p) =>
+          (value?.[p.id] as string | number | boolean | string[] | undefined) != undefined &&
+          this.conformToformat(value?.[p.id] as string | number | boolean | string[] | undefined, p),
+      );
+  }
+
+  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean {
+    const format = property.format ?? {};
+    const minimum = format.minimum || 0;
+    const maximum = format.maximum;
+    const optionIds = format.options?.map((o) => o.id);
+    switch (property.type) {
+      case "text": {
+        const length = (value as string)?.length || 0;
+        return length >= minimum && length <= (maximum || length);
+      }
+      case "integer": {
+        const number = (value as number) || 0;
+        return number >= minimum && number <= (maximum || number);
+      }
+      case "boolean":
+        return true;
+      case "single-select":
+        return optionIds ? optionIds.includes(value as string) : true;
+      case "multi-select": {
+        const list = value as string[];
+        const length = list?.length || 0;
+        return (
+          length >= minimum &&
+          length <= (maximum || optionIds?.length || 0) &&
+          (optionIds ? list?.every((s) => optionIds.includes(s)) : true)
+        );
+      }
+      default:
+        return false;
+    }
   }
 
   // ── Mode management ───────────────────────────────────────────────────

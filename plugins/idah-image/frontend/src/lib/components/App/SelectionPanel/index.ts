@@ -1,13 +1,19 @@
-import type { IConfigProperty, IConfigPropertyFormat, IConfigPropertyOption } from "$idah/v2/types";
+import { getDriver } from "$lib/state/driver.svelte";
+
+import type { IConfigProperty, IConfigPropertyFormat } from "$idah/v2/types";
 
 /**
  * Check that all required properties have values.
  * Properties are expected to already be filtered by visibility via the driver.
+ *
+ * Delegates to the host shared check module through the driver contract, so the
+ * server and the client agree (quirks included).
  */
-export function requiredFullfilled(value: Record<string, unknown> | undefined, properties: IConfigProperty[] = []): boolean {
-  return properties
-    .filter((p) => p.required)
-    .every((p) => (value?.[p.id] as string | number | boolean | string[] | undefined) != undefined && conformToformat(value?.[p.id] as string | number | boolean | string[] | undefined, p));
+export function requiredFullfilled(
+  value: Record<string, unknown> | undefined,
+  properties: IConfigProperty[] = [],
+): boolean {
+  return getDriver().requiredFullfilled(value, properties);
 }
 
 export function propertyFullfilled(value: string | number | string[] | boolean | undefined, property: IConfigProperty) {
@@ -16,6 +22,19 @@ export function propertyFullfilled(value: string | number | string[] | boolean |
     : value == undefined || conformToformat(value, property);
 }
 
+/**
+ * Whether a value conforms to a property's format. Delegates to the host shared
+ * check module through the driver contract.
+ */
+export function conformToformat(
+  value: string | number | string[] | boolean | undefined,
+  property: IConfigProperty,
+): boolean {
+  return getDriver().conformToformat(value, property);
+}
+
+// Per-key format validators, kept only for the error-message detail
+// `formatConformity` renders. The pass/fail check itself is the host module's.
 const formatValidators = new Map([
   [
     "text",
@@ -73,23 +92,6 @@ const formatValidators = new Map([
     },
   ],
 ]);
-
-function conformToformat(
-  value: string | number | string[] | boolean | undefined,
-  propertyField: IConfigProperty,
-): boolean {
-  const validator = formatValidators.get(propertyField.type);
-
-  if (!validator) return false;
-
-  return Object.entries(propertyField.format).every(
-    ([k, _v]: [k: string, _v: string | number | Array<IConfigPropertyOption>]) => {
-      const fn = (validator as Record<string, any>)[k];
-      if (!fn) return true;
-      return (fn as (v: any, fmt: IConfigPropertyFormat) => boolean)(value, propertyField.format);
-    },
-  );
-}
 
 export function formatConformity(
   value: string | number | string[] | boolean | undefined,
