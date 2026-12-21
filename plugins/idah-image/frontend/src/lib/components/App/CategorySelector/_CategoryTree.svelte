@@ -195,6 +195,7 @@
 
     if (categories.find((c) => c.id === category.id)) {
       onSelectCategory(category.id);
+      return;
     }
 
     if (category.nestedCategories) {
