@@ -96,7 +96,7 @@
               </Button>
 
               <Checkbox
-                class="border-muted-foreground data-[state=checked]:border-muted-foreground data-[state=checked]:text-muted-foreground rounded-sm shadow-none data-[state=checked]:bg-transparent"
+                class="rounded-sm shadow-none"
                 aria-label={group.label}
                 checked={count === actions.length}
                 indeterminate={count > 0 && count < actions.length}
@@ -115,7 +115,7 @@
                 <div class={["flex items-center gap-2 rounded-sm px-2 py-1.5", checked && "bg-primary/10"]}>
                   <span class="w-8 shrink-0" aria-hidden="true"></span>
                   <Checkbox
-                    class="border-muted-foreground data-[state=checked]:border-muted-foreground data-[state=checked]:text-muted-foreground rounded-sm shadow-none data-[state=checked]:bg-transparent"
+                    class="rounded-sm shadow-none"
                     id={`audit-event-${group.type}-${choice.value}`}
                     {checked}
                     disabled={unavailable && !checked}

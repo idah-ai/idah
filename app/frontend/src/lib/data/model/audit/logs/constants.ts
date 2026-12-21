@@ -9,7 +9,7 @@ export const logResourceTypes: LabelValue<string>[] = [
   /** DATASET */
   { label: "Datasets", value: "datasets" },
   { label: "Entries", value: "entries" },
-  { label: "Annotation", value: "annotations" },
+  { label: "Annotations", value: "annotations" },
   { label: "Projects", value: "projects" },
   { label: "Project Members", value: "project_members" },
 
@@ -92,7 +92,7 @@ export const logEventGroups = [
 ].map(({ type, scope, actions }) => ({
   type,
   scope,
-  label: logResourceTypes.find(({ value }) => value === type)?.label ?? "Annotations",
+  label: logResourceTypes.find(({ value }) => value === type)?.label ?? type,
   choices: actions.map((action) => ({
     value: `${type}:${action}`,
     label: logActions.find(({ value }) => value === action)?.label ?? action,

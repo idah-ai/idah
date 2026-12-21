@@ -1,4 +1,11 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { onMount } from "svelte";
+  import { get } from "svelte/store";
+
+  import { getTablePreferences } from "@/components/app/datasource-table/datasource-table.stores.svelte";
+  import { cleanAuditLogFilters } from "@/data/model/audit/logs/filters";
   import DatasourceTable from "@/components/app/datasource-table/datasource-table.svelte";
   import PageHeader from "@/components/app/page/page-header.svelte";
   import PageProvider from "@/components/app/page/page-provider.svelte";
@@ -23,6 +30,21 @@
 
   // Variables
   const logDatasourceTableId = "audit-logs";
+  let tableReady = $state(false);
+
+  onMount(async () => {
+    const preferences = getTablePreferences(logDatasourceTableId);
+    const saved = get(preferences);
+    const { filters, url } = cleanAuditLogFilters(saved.filters, page.url);
+    if (Object.keys(filters).length !== Object.keys(saved.filters).length) {
+      preferences.set({ ...saved, filters });
+    }
+    if (url.href !== page.url.href) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- url comes from the current route
+      await goto(url, { replaceState: true, keepFocus: true, noScroll: true, state: page.state });
+    }
+    tableReady = true;
+  });
 
   pageBreadcrumbsStore.set([{ label: "Audit Logs" }]);
 
@@ -287,43 +309,45 @@
   <PageHeader title="Audit Logs" />
 
   <div class="min-w-0 [&_#datasource-table-content>table>thead>tr>th:last-child]:w-full">
-    {#key $refetches.logs.list}
-      <DatasourceTable
-        id={logDatasourceTableId}
-        name="log"
-        refetchKey="logs"
-        showResultRange
-        columns={logColumns}
-        dataSource={logsBackendDataSource}
-        listOptions={{
-          fields: {
-            [LogRecord.type]: [
-              "id",
-              "actor_account_id",
-              "actor_account_email",
-              "action",
-              "resource_type",
-              "resource_id",
-              "organization_id",
-              "project_id",
-              "dataset_id",
-              "entry_id",
-              "event_timestamp",
-              "metadata",
-            ],
-          },
-          filters: {
-            actor_account_role_name__nin: ["system"],
-          },
-          sort: ["-event_timestamp"],
-          noCache: true,
-        }}
-        {onLoadSetContexts}
-      >
-        {#snippet actions({ tablePreferences, onFilter })}
-          <AuditLogsToolbar {tablePreferences} {onFilter} />
-        {/snippet}
-      </DatasourceTable>
-    {/key}
+    {#if tableReady}
+      {#key $refetches.logs.list}
+        <DatasourceTable
+          id={logDatasourceTableId}
+          name="log"
+          refetchKey="logs"
+          showResultRange
+          columns={logColumns}
+          dataSource={logsBackendDataSource}
+          listOptions={{
+            fields: {
+              [LogRecord.type]: [
+                "id",
+                "actor_account_id",
+                "actor_account_email",
+                "action",
+                "resource_type",
+                "resource_id",
+                "organization_id",
+                "project_id",
+                "dataset_id",
+                "entry_id",
+                "event_timestamp",
+                "metadata",
+              ],
+            },
+            filters: {
+              actor_account_role_name__nin: ["system"],
+            },
+            sort: ["-event_timestamp"],
+            noCache: true,
+          }}
+          {onLoadSetContexts}
+        >
+          {#snippet actions({ tablePreferences, onFilter })}
+            <AuditLogsToolbar {tablePreferences} {onFilter} />
+          {/snippet}
+        </DatasourceTable>
+      {/key}
+    {/if}
   </div>
 </PageProvider>

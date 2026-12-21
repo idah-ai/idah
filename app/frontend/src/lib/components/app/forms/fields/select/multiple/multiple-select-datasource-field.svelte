@@ -126,8 +126,6 @@
 
   // Lifecycle
   onMount(async () => {
-    if (await fetchChoices()) void loadMoreIfListFits();
-
     const knownIds = new Set(knownChoices.map(({ value }) => String(value)));
     const missingIds = [...new Set(values.map(String))].filter((id) => !knownIds.has(id) && !hiddenIds.has(id));
     if (!missingIds.length) return;
@@ -164,7 +162,7 @@
     const source = dataSource;
     const options = listOptions;
     const query = searchable ? searchValue : "";
-    if (query && searchValidator && !searchValidator(query)) {
+    if (searchValidator && !searchValidator(query)) {
       choices = [];
       page = 0;
       hasMore = false;
@@ -215,7 +213,7 @@
       return true;
     } catch (error) {
       if (generation !== choicesGeneration) return false;
-      if (append || !query) throw error;
+      if (append) throw error;
       searchFailed = open;
       return false;
     } finally {
@@ -412,7 +410,8 @@
 
       <PopoverContent
         onOpenAutoFocus={async () => {
-          if (page === 0 && !searchValue && !loadingChoices && !(await fetchChoices())) return;
+          if (loadingChoices) return;
+          if (page === 0 && !(await fetchChoices())) return;
           void loadMoreIfListFits();
         }}
         onCloseAutoFocus={(event) => {
@@ -443,7 +442,7 @@
             <CommandGroup>
               {#if !loadingChoices}
                 <CommandEmpty>
-                  {searchFailed ? "Unable to load options. Try searching again." : emptyChoicePlaceholder}
+                  {searchFailed ? "Unable to load options. Reopen the picker to retry." : emptyChoicePlaceholder}
                 </CommandEmpty>
               {/if}
 
