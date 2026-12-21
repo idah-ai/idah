@@ -1,0 +1,43 @@
+// Helpers shared by the labels page and the template screen: classifying the
+// server's rejections and labelling the dataset's current version.
+
+/** Server detail when a save's base version is no longer the owner's latest. */
+export const STALE_BASE_DETAIL = "the version moved since it was loaded";
+/** Server detail when an apply target's current version differs from the expected one. */
+export const STALE_EXPECTED_DETAIL = "the dataset moved since the version was loaded";
+/** Server detail when an apply targets a version that is no longer the latest. */
+export const NOT_LATEST_DETAIL = "only the latest version can be applied";
+/** Server detail when a config fails the schema. */
+export const INVALID_CONFIG_DETAIL = "fix the config first";
+
+/** The first error detail of a rejected request, or null. */
+export function errorDetail(error: unknown): string | null {
+  const errors = (error as { errors?: Array<{ detail?: string }> } | null)?.errors;
+  return errors?.[0]?.detail ?? null;
+}
+
+/** A save or apply whose base / expected version is stale: the page must reload. */
+export function isStaleError(error: unknown): boolean {
+  const detail = errorDetail(error);
+  return detail === STALE_BASE_DETAIL || detail === STALE_EXPECTED_DETAIL;
+}
+
+/** An apply rejected because a newer template version exists. */
+export function isNotLatestError(error: unknown): boolean {
+  return errorDetail(error) === NOT_LATEST_DETAIL;
+}
+
+/** A config that fails the schema ("fix the config first"). */
+export function isInvalidConfigError(error: unknown): boolean {
+  return errorDetail(error) === INVALID_CONFIG_DETAIL;
+}
+
+/** The label shown for the dataset's current version. */
+export function versionLabel(
+  version: { label_config_version_owner: "template" | "dataset" | null; label_config_version_number: number | null },
+  templateName: string | null,
+): string {
+  const number = version.label_config_version_number;
+  if (version.label_config_version_owner === "template") return `${templateName ?? "Template"} v${number}`;
+  return `Dataset config v${number}`;
+}

@@ -8,6 +8,7 @@
   import type { EntryRecord } from "@/data/model/dataset/entries/record";
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
   import { showToast } from "@/components/ui/toast/index.svelte";
+  import { isInvalidConfigError } from "@/components/app/datasets/labels/label-config-version.utils";
 
   import Button from "@/components/ui/button/button.svelte";
   import Checkbox from "@/components/ui/checkbox/checkbox.svelte";
@@ -25,6 +26,8 @@
     projectId: string;
     datasetEntryRecords: EntryRecord[];
     duplicatingEntriesTotalCount: number;
+    /** The source dataset's config fails the schema: labels can't be copied. */
+    configInvalid?: boolean;
   }
 
   let {
@@ -37,6 +40,7 @@
     projectId,
     datasetEntryRecords,
     duplicatingEntriesTotalCount,
+    configInvalid = false,
   }: Props = $props();
 
   let submitting = $state(false);
@@ -158,7 +162,14 @@
     } catch (error) {
       console.error("Dataset duplication failed:", error);
       submitting = false;
-      showActionFailedToast(error);
+      if (isInvalidConfigError(error)) {
+        showToast.error({
+          title: "Fix the config first",
+          description: "This dataset's config fails the schema. Fix it before duplicating with labels.",
+        });
+      } else {
+        showActionFailedToast(error);
+      }
     }
   }
 </script>
@@ -211,14 +222,18 @@
                 withLabels = checked as boolean;
                 if (!checked) withAnnotations = false;
               }}
-              disabled={isDatasetEmpty}
+              disabled={isDatasetEmpty || configInvalid}
             />
             <Label for="with-labels">Include Labels</Label>
           </div>
         {/snippet}
         {#snippet content()}
-          <p>Include existing labeling configurations</p>
-          <p>Required if entries' annotations are included</p>
+          {#if configInvalid}
+            <p>Fix the config first</p>
+          {:else}
+            <p>Include existing labeling configurations</p>
+            <p>Required if entries' annotations are included</p>
+          {/if}
         {/snippet}
       </Tooltips>
 
@@ -232,14 +247,18 @@
                 withAnnotations = checked as boolean;
                 if (checked) withLabels = true;
               }}
-              disabled={isDatasetEmpty}
+              disabled={isDatasetEmpty || configInvalid}
             />
             <Label for="with-annotations">Include Annotations</Label>
           </div>
         {/snippet}
         {#snippet content()}
-          <p>Include entries' annotations created</p>
-          <p>Required existing labeling configurations</p>
+          {#if configInvalid}
+            <p>Fix the config first</p>
+          {:else}
+            <p>Include entries' annotations created</p>
+            <p>Required existing labeling configurations</p>
+          {/if}
         {/snippet}
       </Tooltips>
     </div>

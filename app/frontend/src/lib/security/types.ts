@@ -10,6 +10,7 @@ export const actions = [
   "update",
   "delete",
   "invite",
+  "apply",
 ] as const;
 
 export type Action = (typeof actions)[number];
@@ -27,6 +28,7 @@ export const resources = [
   "dataset:projects",
   "dataset:project_members",
   "dataset:label_config_templates",
+  "dataset:label_config_versions",
   "dataset:feedback_config_templates",
   "dataset:note_feeds",
 

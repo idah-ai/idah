@@ -18,7 +18,7 @@
     setLabelConfigController,
     type LabelConfigController,
   } from "@/components/app/datasets/labels/label-config-controller.svelte";
-  import DuplicateConfigModal from "@/components/app/datasets/labels/overlays/duplicate-config-modal.svelte";
+  import ApplyToDatasetsModal from "@/components/app/datasets/labels/overlays/apply-to-datasets-modal.svelte";
   import DropdownMenus from "@/components/app/dropdown-menus/dropdown-menus.svelte";
   import Tooltips from "@/components/app/tooltips/tooltips.svelte";
   import { Button } from "@/components/ui/button";
@@ -42,10 +42,11 @@
     modalityLabel: string;
     controller: LabelConfigController;
     permission: { resource: Resource; scopes?: Scope[]; projectId?: string; minRole?: string };
-    /** Whether to show the "duplicate configuration to other datasets" affordance
-     *  (only meaningful when editing a dataset's config, not a template). */
-    allowDuplicateToDatasets?: boolean;
-    /** Current dataset id, used to exclude it from the duplicate-to-datasets target list. */
+    /** Whether to show the "apply this version to other datasets" affordance
+     *  (only meaningful when the dataset is on the latest version of a shared
+     *  template, not on its own config). */
+    applyToDatasetsVersionId?: string | null;
+    /** Current dataset id, used to exclude it from the apply-to-datasets target list. */
     datasetId?: string;
   }
   let {
@@ -55,7 +56,7 @@
     modalityLabel,
     controller,
     permission,
-    allowDuplicateToDatasets = false,
+    applyToDatasetsVersionId = null,
     datasetId,
   }: Props = $props();
 
@@ -65,8 +66,7 @@
   let labelConfig = $derived(controller.labelConfig);
 
   // Variables
-  let duplicating = $state(false);
-  let openDuplicateConfigModal = $state(false);
+  let openApplyToDatasetsModal = $state(false);
   // Selection lives in the controller so load()/apply() can point it at the
   // first shape (e.g. after applying a template).
   let selectedLabelConfig = $derived(labelConfig[controller.selectedConfigKey] ?? null);
@@ -332,22 +332,16 @@
           minRole={permission.minRole}
         >
           <CardAction>
-            {#if allowDuplicateToDatasets}
+            {#if applyToDatasetsVersionId}
               <Tooltips align="center">
                 {#snippet trigger()}
-                  <Button
-                    variant="secondary"
-                    size="icon-sm"
-                    loading={duplicating}
-                    loadingLabel="Duplicating"
-                    onclick={() => (openDuplicateConfigModal = true)}
-                  >
+                  <Button variant="secondary" size="icon-sm" onclick={() => (openApplyToDatasetsModal = true)}>
                     <CopyIcon />
                   </Button>
                 {/snippet}
 
                 {#snippet content()}
-                  Duplicate configurations to other datasets
+                  Apply this version to other datasets
                 {/snippet}
               </Tooltips>
             {/if}
@@ -576,6 +570,12 @@
   </Button>
 {/snippet}
 
-{#if allowDuplicateToDatasets}
-  <DuplicateConfigModal action="create" {labelConfig} {modality} {datasetId} bind:open={openDuplicateConfigModal} />
+{#if applyToDatasetsVersionId}
+  <ApplyToDatasetsModal
+    action="create"
+    versionId={applyToDatasetsVersionId}
+    {modality}
+    {datasetId}
+    bind:open={openApplyToDatasetsModal}
+  />
 {/if}

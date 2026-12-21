@@ -11,20 +11,21 @@
 
   import { showToast } from "@/components/ui/toast/index.svelte";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
+  import { labelConfigVersionDataSource, type ApplyTarget } from "@/data/model/dataset/label-config-version/record";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
 
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
-  import type { IConfig } from "@/plugin/v2/types";
   import type { Resource } from "@/security/types";
 
   // Props
   interface Props extends FormModalBaseProps {
-    labelConfig: IConfig;
+    /** The version to move the selected datasets onto (the current dataset's version). */
+    versionId: string;
     modality: string;
-    /** Current dataset id, excluded from the duplicate target list. */
+    /** Current dataset id, excluded from the target list. */
     datasetId?: string;
   }
-  let { action, open = $bindable(), title, labelConfig, modality, datasetId }: Props = $props();
+  let { action, open = $bindable(), title, versionId, modality, datasetId }: Props = $props();
 
   // Variables
   const resource: Resource = "dataset:datasets";
@@ -33,6 +34,8 @@
   let projectId = $derived(page.params.projectId as string);
   let submitting = $state(false);
   let selectedDatasets = $state<Array<string>>([]);
+  // The selected datasets' records, so each apply carries the version it was shown on.
+  let selectedRecords = $state<Array<DatasetRecord>>([]);
   let selectAll = $state(false);
 
   // Functions
@@ -42,6 +45,7 @@
 
   function resetForm(): void {
     selectedDatasets = [];
+    selectedRecords = [];
     selectAll = false;
     submitting = false;
   }
@@ -50,37 +54,41 @@
     submitting = true;
 
     try {
+      let targets: ApplyTarget[];
+
       if (selectAll) {
         const allDatasetsRes = await datasetsBackendDataSource.list({
           fields: {
-            [DatasetRecord.type]: ["id"],
+            [DatasetRecord.type]: ["id", "label_config_version_id"],
           },
           filters: {
             project_id: projectId,
+            modality,
           },
           sort: ["created_at"],
+          noCache: true,
         });
-        selectedDatasets = allDatasetsRes.data.map((dataset) => dataset.id).filter((id) => id !== datasetId);
+        targets = allDatasetsRes.data
+          .filter((dataset) => dataset.id !== datasetId)
+          .map((dataset) => ({ id: dataset.id, expected_version_id: dataset.label_config_version_id }));
+      } else {
+        targets = selectedRecords.map((dataset) => ({
+          id: dataset.id,
+          expected_version_id: dataset.label_config_version_id,
+        }));
       }
 
-      for (const datasetId of selectedDatasets) {
-        await datasetsBackendDataSource.update(
-          datasetId,
-          {
-            attributes: {
-              labeling_configuration: labelConfig,
-            },
-          },
-          {
-            showErrorToast: false,
-          },
-        );
+      if (targets.length === 0) {
+        submitting = false;
+        return;
       }
+
+      await labelConfigVersionDataSource.apply(versionId, targets);
 
       closeThisModal();
       showToast.success({
-        title: "Label configurations duplicated",
-        description: `The label configurations has been duplicated.`,
+        title: "Version applied",
+        description: "The selected datasets now use this version.",
       });
     } catch (error) {
       submitting = false;
@@ -92,14 +100,14 @@
 <FormModal
   {action}
   {title}
-  description="This will override the existing label configurations in selected datasets"
+  description="This will move the selected datasets onto this version"
   loading={submitting}
   onCancel={resetForm}
   onConfirm={submit}
   bind:open
 >
   {#snippet modalTitle()}
-    <DialogTitle>Duplicate this label configuations to</DialogTitle>
+    <DialogTitle>Apply this version to</DialogTitle>
   {/snippet}
 
   <div class="flex flex-col gap-2">
@@ -110,7 +118,7 @@
 
     {#if !selectAll}
       <MultipleSelectDatasourceField
-        name="{resource}/label_configuration"
+        name="{resource}/label_config_version"
         values={selectedDatasets}
         hiddenChoices={datasetId ? [datasetId] : []}
         dataSource={datasetsBackendDataSource}
@@ -118,6 +126,9 @@
           filters: {
             project_id: projectId,
             modality,
+          },
+          fields: {
+            [DatasetRecord.type]: ["id", "label_config_version_id"],
           },
           sort: ["name"],
         }}
@@ -129,6 +140,7 @@
         clearable
         onSelected={(selectedChoice) => {
           selectedDatasets = selectedChoice.map((choice) => String(choice.value));
+          selectedRecords = selectedChoice.map((choice) => choice.data as DatasetRecord).filter(Boolean);
         }}
       >
         {#snippet slotTriggerValues({ selectedChoices })}
@@ -151,8 +163,6 @@
   </div>
 
   {#snippet confirm()}
-    <Button disabled={selectedDatasets.length === 0 && !selectAll} loading={submitting} onclick={submit}>
-      Duplicate
-    </Button>
+    <Button disabled={selectedDatasets.length === 0 && !selectAll} loading={submitting} onclick={submit}>Apply</Button>
   {/snippet}
 </FormModal>

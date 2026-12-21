@@ -2,13 +2,16 @@
   import { beforeNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { SaveIcon } from "@lucide/svelte";
+  import { SaveIcon, TriangleAlertIcon } from "@lucide/svelte";
   import { getContext, onMount } from "svelte";
 
   import LabelConfigTemplateDropdownMenu from "@/components/app/datasets/labels/dropdown-menus/LabelConfigTemplateDropdownMenu.svelte";
   import LabelConfigEditor from "@/components/app/datasets/labels/label-config-editor.svelte";
+  import LabelConfigTemplateSaveModal from "@/components/app/datasets/labels/overlays/LabelConfigTemplateSaveModal.svelte";
   import PageHeader from "@/components/app/page/page-header.svelte";
   import PageLoading from "@/components/app/page/page-loading.svelte";
+  import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+  import Badge from "@/components/ui/badge/badge.svelte";
   import Button from "@/components/ui/button/button.svelte";
   import Can from "@/security/can.svelte";
 
@@ -26,18 +29,32 @@
   import { resourcePath } from "@/data/BackendDataSource";
   import { showToast } from "@/components/ui/toast/index.svelte";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
+  import {
+    LabelConfigVersionRecord,
+    labelConfigVersionDataSource,
+  } from "@/data/model/dataset/label-config-version/record";
+  import {
+    LabelConfigTemplateRecord,
+    labelConfigTemplateDataSource,
+  } from "@/data/model/dataset/label-config-template/record";
   import { datasetStatsSyncContext, type DatasetStatsSyncContext } from "@/utils/dataset-stats-sync.svelte";
   import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
   import { pluginsBackendDataSource } from "@/data/model/setting/plugin/record";
   import { refetches } from "@/utils/refetch";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
+  import {
+    isInvalidConfigError,
+    isNotLatestError,
+    isStaleError,
+    versionLabel,
+  } from "@/components/app/datasets/labels/label-config-version.utils";
 
   import type { ModalityShapes, ModalityTagging } from "@/data/model/setting/plugin/types";
   import type { Resource } from "@/security/types";
 
   // Contexts
   const project: ProjectRecord = getContext("project");
-  const dataset: DatasetRecord = getContext("dataset");
+  const datasetContext: DatasetRecord = getContext("dataset");
   const datasetStatsSync: DatasetStatsSyncContext = getContext(datasetStatsSyncContext);
 
   // Variables
@@ -45,7 +62,13 @@
   const datasetId: string = page.params.datasetId as string;
 
   const controller = new LabelConfigController();
+  let dataset = $state<DatasetRecord | null>(null);
+  let template = $state<LabelConfigTemplateRecord | null>(null);
+  let ownVersions = $state<LabelConfigVersionRecord[]>([]);
   let saving = $state(false);
+  let updatingTemplate = $state(false);
+  let applying = $state(false);
+  let saveAsTemplateOpen = $state(false);
   let modality = $state("");
   let shapes = $state<ModalityShapes>({});
   let tagging = $state<ModalityTagging>({});
@@ -66,33 +89,108 @@
     minRole: "project_owner",
   };
 
+  // The dataset's current config fails the schema: it can't spread (copy, apply,
+  // Save as template) until it is fixed and saved.
+  const configInvalid = $derived((dataset?.label_config_schema_errors?.length ?? 0) > 0);
+  // The dataset is on the latest version of a shared, non-archived template.
+  const onLatestTemplate = $derived(
+    !!template &&
+      !template.archived &&
+      dataset?.label_config_version_owner === "template" &&
+      !dataset?.label_config_newer_version_available,
+  );
+  const canApplyToDatasets = $derived(onLatestTemplate && !configInvalid);
+  const canUpdateTemplate = $derived(onLatestTemplate && !configInvalid);
+  const flaggedCount = $derived(dataset?.label_config_invalid_count ?? 0);
+
   pageBreadcrumbsStore.set([
     projectBreadcrumb,
     { label: project.name, href: resolve(`/projects/${projectId}/datasets`) },
     { label: "Datasets", href: resolve(`/projects/${projectId}/datasets`) },
-    { label: dataset.name, href: resolve(`/projects/${projectId}/datasets/${datasetId}/labels`) },
+    { label: datasetContext.name, href: resolve(`/projects/${projectId}/datasets/${datasetId}/labels`) },
     { label: "Label Editor" },
   ]);
 
   // Functions
   async function fetchData(): Promise<void> {
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
+      included: ["label_config_version"],
       fields: {
-        [DatasetRecord.type]: ["modality", "labeling_configuration"],
+        [DatasetRecord.type]: [
+          "modality",
+          "labeling_configuration",
+          "label_config_version_id",
+          "label_config_version_number",
+          "label_config_version_owner",
+          "label_config_schema_errors",
+          "label_config_newer_version_available",
+          "label_config_valid_count",
+          "label_config_invalid_count",
+          "label_config_unchecked_count",
+          "syncing_stats",
+        ],
+        [LabelConfigVersionRecord.type]: ["template_id"],
       },
+      noCache: true,
     });
-    modality = datasetRes.data.modality;
+    dataset = datasetRes.data;
+    modality = dataset.modality;
 
     const showModalityRes = await pluginsBackendDataSource.showModality(modality);
     shapes = showModalityRes.shapes;
     tagging = showModalityRes.tagging;
     modalityLabel = showModalityRes.label ?? "";
 
-    controller.load(datasetRes.data.labeling_configuration);
+    const templateId = dataset.label_config_version?.template_id ?? null;
+    if (templateId != null) {
+      // Annotators and reviewers can read the version their dataset points at but
+      // not the template itself; fall back to a generic label when it is hidden.
+      try {
+        const templateRes = await labelConfigTemplateDataSource.get(String(templateId), { noCache: true });
+        template = templateRes.data;
+      } catch {
+        template = null;
+      }
+    } else {
+      template = null;
+    }
+
+    const versionsRes = await labelConfigVersionDataSource.list({
+      filters: { dataset_id: datasetId },
+      sort: ["-version"],
+      fields: { [LabelConfigVersionRecord.type]: ["version", "created_at", "created_by_id"] },
+      noCache: true,
+    });
+    ownVersions = versionsRes.data;
+
+    controller.load(dataset.labeling_configuration);
     loaded = true;
   }
 
+  async function reload(): Promise<void> {
+    await fetchData();
+  }
+
+  /** A stale base / expected version: the page must reload to see the latest. */
+  async function showReloadMessage(): Promise<void> {
+    const choice = await showConfirmModal({
+      title: "This page is out of date",
+      description: "The version changed since this page was loaded. Reload to see the latest version.",
+      confirmLabel: "Reload",
+      destructive: false,
+    });
+    if (choice === ConfirmModalChoice.Confirm) await reload();
+  }
+
+  function showFixConfigFirst(): void {
+    showToast.error({
+      title: "Fix the config first",
+      description: "This config fails the schema. Fix it and save before copying, applying or saving it as a template.",
+    });
+  }
+
   async function saveLabelConfigChanges(): Promise<void> {
+    if (!dataset) return;
     if (controller.hasVisibilityErrors) {
       showToast.error({
         title: "Fix visibility conditions",
@@ -103,35 +201,162 @@
 
     saving = true;
     try {
-      const updatedDatasetRes = await datasetsBackendDataSource.update(
-        datasetId,
+      await labelConfigVersionDataSource.create(
         {
           attributes: {
+            dataset_id: datasetId,
+            base_version_id: dataset.label_config_version_id,
             labeling_configuration: controller.getCleanedConfig(),
           },
         },
-        {
-          showErrorToast: false,
-        },
+        { showErrorToast: false },
       );
 
-      controller.markSaved(updatedDatasetRes.data.labeling_configuration);
-      // The backend sets syncing_stats in this request only when a recompute was queued.
-      if (updatedDatasetRes.data.syncing_stats) datasetStatsSync.start();
-
+      await reload();
       $refetches.entries.list = new Date();
       clearCache(resourcePath(entryStatsBasePath, null, undefined));
       clearCache(resourcePath(entriesBasePath, null, undefined));
+      if (dataset?.syncing_stats) datasetStatsSync.start();
 
       showToast.success({
         title: "Label configurations updated",
-        description: "The changes has been saved.",
+        description: "The changes have been saved.",
       });
     } catch (error) {
-      showActionFailedToast(error);
+      if (isStaleError(error)) await showReloadMessage();
+      else showActionFailedToast(error);
     } finally {
       saving = false;
     }
+  }
+
+  async function applyLatest(): Promise<void> {
+    if (!dataset || !template?.latest_version_id) return;
+
+    applying = true;
+    try {
+      await labelConfigVersionDataSource.apply(template.latest_version_id, [
+        { id: datasetId, expected_version_id: dataset.label_config_version_id },
+      ]);
+      await reload();
+      showToast.success({ title: "Version applied", description: "This dataset now uses the latest version." });
+    } catch (error) {
+      if (isStaleError(error)) await showReloadMessage();
+      else showActionFailedToast(error);
+    } finally {
+      applying = false;
+    }
+  }
+
+  /** Offer "apply latest" when a template save raced with another save. */
+  async function offerApplyLatest(): Promise<void> {
+    const choice = await showConfirmModal({
+      title: "A newer template version exists",
+      description:
+        "Someone saved the template while you were editing. The newer version already contains your edits. Apply the latest version to this dataset?",
+      confirmLabel: "Apply latest",
+      destructive: false,
+    });
+    if (choice === ConfirmModalChoice.Confirm) await applyLatest();
+    else await reload();
+  }
+
+  /**
+   * Update template: a template save (base = the version the page loaded), then
+   * an apply of the returned version to this dataset (expected = the version the
+   * page loaded).
+   */
+  async function updateTemplate(): Promise<void> {
+    if (!dataset || !template) return;
+    if (controller.hasVisibilityErrors) {
+      showToast.error({
+        title: "Fix visibility conditions",
+        description: "Resolve all invalid property visibility conditions before saving.",
+      });
+      return;
+    }
+
+    updatingTemplate = true;
+    const baseVersionId = dataset.label_config_version_id;
+    try {
+      let newVersionId: string;
+      try {
+        const versionRes = await labelConfigVersionDataSource.create(
+          {
+            attributes: {
+              template_id: Number(template.id),
+              base_version_id: baseVersionId,
+              labeling_configuration: controller.getCleanedConfig(),
+            },
+          },
+          { showErrorToast: false },
+        );
+        newVersionId = versionRes.data.id;
+      } catch (error) {
+        if (isStaleError(error)) await showReloadMessage();
+        else {
+          showActionFailedToast(error);
+          await reload();
+        }
+        return;
+      }
+
+      try {
+        await labelConfigVersionDataSource.apply(newVersionId, [{ id: datasetId, expected_version_id: baseVersionId }]);
+        await reload();
+        showToast.success({
+          title: "Template updated",
+          description: "The template and this dataset have been updated.",
+        });
+      } catch (error) {
+        if (isNotLatestError(error)) await offerApplyLatest();
+        else if (isStaleError(error)) await showReloadMessage();
+        else {
+          showActionFailedToast(error);
+          await reload();
+        }
+      }
+    } finally {
+      updatingTemplate = false;
+    }
+  }
+
+  /** Apply a template's latest version to this dataset (template menu). */
+  async function applyTemplate(target: LabelConfigTemplateRecord): Promise<void> {
+    if (!dataset || !target.latest_version_id) return;
+
+    if (controller.hasUnsavedChanges) {
+      const choice = await showConfirmModal({
+        title: "Unsaved changes",
+        description: "Applying a template will discard your unsaved changes. Continue?",
+        confirmLabel: "Discard and apply",
+      });
+      if (choice === ConfirmModalChoice.Cancel) return;
+    }
+
+    applying = true;
+    try {
+      await labelConfigVersionDataSource.apply(target.latest_version_id, [
+        { id: datasetId, expected_version_id: dataset.label_config_version_id },
+      ]);
+      await reload();
+      showToast.success({ title: "Template applied", description: `This dataset now uses "${target.name}".` });
+    } catch (error) {
+      if (isStaleError(error)) await showReloadMessage();
+      else if (isInvalidConfigError(error)) showFixConfigFirst();
+      else showActionFailedToast(error);
+    } finally {
+      applying = false;
+    }
+  }
+
+  /** Save as template: save any edits first, then open the naming modal. */
+  async function openSaveAsTemplate(): Promise<void> {
+    if (controller.hasUnsavedChanges) {
+      await saveLabelConfigChanges();
+      if (controller.hasUnsavedChanges) return; // save failed, keep the page as is
+    }
+    saveAsTemplateOpen = true;
   }
 
   function leaveTo(url: URL): void {
@@ -194,14 +419,20 @@
 {:then _}
   <PageHeader title="Label">
     {#snippet slotTitle()}
-      <div>
+      <div class="flex flex-wrap items-center gap-2">
         <LabelConfigTemplateDropdownMenu
           {modality}
-          getConfig={() => controller.getCleanedConfig()}
           organizationId={project.organization_id}
-          onApply={(config) => controller.apply(config)}
-          onSaved={() => controller.markCurrentAsSaved()}
+          onApplyTemplate={applyTemplate}
         />
+
+        {#if dataset}
+          <Badge variant="outline">{versionLabel(dataset, template?.name ?? null)}</Badge>
+
+          {#if flaggedCount > 0}
+            <Badge variant="destructive">{flaggedCount} flagged</Badge>
+          {/if}
+        {/if}
       </div>
     {/snippet}
 
@@ -218,8 +449,63 @@
           {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
         </Button>
       </Can>
+
+      <Can action="update" resource="dataset:label_config_templates" scopes={["as_org_owner", "as_user"]}>
+        {#if canUpdateTemplate}
+          <Button
+            variant="outline"
+            loading={updatingTemplate}
+            loadingLabel="Updating"
+            disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+            onclick={updateTemplate}
+          >
+            Update template
+          </Button>
+        {/if}
+
+        <Button variant="outline" disabled={configInvalid} onclick={openSaveAsTemplate}>Save as template</Button>
+      </Can>
     {/snippet}
   </PageHeader>
+
+  <div class="flex flex-col gap-2">
+    {#if dataset?.label_config_newer_version_available}
+      <Alert>
+        <TriangleAlertIcon />
+        <AlertTitle>A newer version is available</AlertTitle>
+        <AlertDescription>
+          <div class="flex items-center gap-2">
+            <span>This dataset is behind its template's latest version.</span>
+            <Button size="sm" loading={applying} loadingLabel="Applying" onclick={applyLatest}>Apply latest</Button>
+          </div>
+        </AlertDescription>
+      </Alert>
+    {/if}
+
+    {#if configInvalid && dataset}
+      <Alert variant="destructive">
+        <TriangleAlertIcon />
+        <AlertTitle>This config fails the schema</AlertTitle>
+        <AlertDescription>
+          <ul class="list-disc pl-4">
+            {#each dataset.label_config_schema_errors as error (error)}
+              <li>{error}</li>
+            {/each}
+          </ul>
+          Fix the config and save before copying, applying or saving it as a template.
+        </AlertDescription>
+      </Alert>
+    {/if}
+
+    {#if ownVersions.length > 0}
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Own versions</span>
+        {#each ownVersions as version (version.id)}
+          <Badge variant="outline">v{version.version}</Badge>
+        {/each}
+      </div>
+    {/if}
+  </div>
 
   <LabelConfigEditor
     {modality}
@@ -229,6 +515,17 @@
     {controller}
     {permission}
     {datasetId}
-    allowDuplicateToDatasets
+    applyToDatasetsVersionId={canApplyToDatasets ? (dataset?.label_config_version_id ?? null) : null}
+  />
+
+  <LabelConfigTemplateSaveModal
+    title="Save as template"
+    action="create"
+    sourceDatasetId={datasetId}
+    baseVersionId={dataset?.label_config_version_id}
+    bind:open={saveAsTemplateOpen}
+    onSaved={async () => {
+      await reload();
+    }}
   />
 {/await}
