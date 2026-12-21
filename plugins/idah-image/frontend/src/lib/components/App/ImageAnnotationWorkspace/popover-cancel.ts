@@ -15,11 +15,8 @@ import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_poin
 import { lineDraft } from "$lib/commands/annotation/line.add_point.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
 
-export type AnnotationAttributes = Record<string, unknown>;
-
 export interface PopoverCancelContext {
-  setPendingValue: (v: AnnotationAttributes) => void;
-  setPendingCategory: (v: string | undefined) => void;
+  resetPending: () => void;
   clearShapeSelectionArgs: () => void;
   setShowPopOver: (v: boolean) => void;
   selectAnnotation: () => void;
@@ -44,8 +41,7 @@ export function handlePopoverCancel(
   args: [type: string, points: Point[], extraProps?: Record<string, unknown>] | undefined,
   ctx: PopoverCancelContext,
 ): void {
-  ctx.setPendingValue({});
-  ctx.setPendingCategory(undefined);
+  ctx.resetPending();
   ctx.clearShapeSelectionArgs();
   if (args) {
     const [type, points] = args;

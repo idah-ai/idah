@@ -19,7 +19,7 @@
     annotationValue: IImageAnnotationValue;
     onSelectCategory: (selectedCategoryId?: string) => void;
     onReSelectCategory?: (reselectedCategoryId: string) => void;
-    onEditValue: (value?: IImageAnnotationValue) => void;
+    onEditValue: (value?: IImageAnnotationValue, propertyId?: string) => void;
     disabled: boolean;
     /** Override the shape type (defaults to viewport.mode when no selection). */
     shapeTypeOverride?: string;
@@ -43,9 +43,7 @@
   // A selected tagging annotation (entry:root) is never shown in the Annotations
   // tab — it's edited through the Tagging tab instead. Treat it as no selection
   // here so the annotations list renders rather than the tagging form.
-  let isTaggingAnnotation = $derived(
-    sel && NON_DRAWABLE_SHAPE_TYPES.has((sel as any)?.shape_type ?? ""),
-  );
+  let isTaggingAnnotation = $derived(sel && NON_DRAWABLE_SHAPE_TYPES.has((sel as any)?.shape_type ?? ""));
 
   // The active shape type: from annotation, from the shapeTypeOverride prop, or from drawing mode
   let shapeType = $derived.by<string | undefined>(() => {
@@ -110,7 +108,7 @@
         [property.id]: v,
       },
     };
-    onEditValue(newValue);
+    onEditValue(newValue, property.id);
   }
 
   function reselectCategory(reselectedCategoryId?: string) {
