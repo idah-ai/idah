@@ -85,6 +85,7 @@ export interface DataTableBaseProps<T extends Record> {
   columns: ColumnsSettings<T>;
   selectable?: boolean;
   hidePagination?: boolean;
+  showResultRange?: boolean;
 
   /**
    * Keys of filters and sorts that should be disabled from the active state of the filter-sort dropdown menu.
@@ -105,7 +106,17 @@ export interface DataTableBaseProps<T extends Record> {
   onLoadSetContexts?: (response: CollectionResponse<T>) => Promise<Hash>;
 
   // Snippets
-  actions?: Snippet<[{ tablePreferences?: TablePreferences }]>;
+  actions?: Snippet<
+    [
+      {
+        tablePreferences?: TablePreferences;
+        onFilter: (params: FilterDataSourceParams) => Promise<void>;
+        onSort: (params: SortDataSourceParams) => Promise<void>;
+        resultCount?: number;
+        resultCountIsMinimum?: boolean;
+      },
+    ]
+  >;
   addNewRecordButton?: Snippet;
   emptyState?: Snippet;
   filteredState?: Snippet;

@@ -9,4 +9,4 @@
   let { record: logRecord }: DataTableCellBaseProps<LogRecord> = $props();
 </script>
 
-<DateText size="sm" showTooltip datetime={logRecord.event_timestamp as Date} datetimeFormat="yyyy-MM-dd HH:mm:ss.SSS" />
+<DateText size="sm" showTooltip datetime={logRecord.event_timestamp as Date} datetimeFormat="yyyy-MM-dd HH:mm:ss" />
