@@ -7,14 +7,16 @@
     CheckIcon,
     EyeOffIcon,
     FunnelIcon,
-    FunnelXIcon,
     SquareCheckBigIcon,
     SquareIcon,
-    type Icon as IconType,
   } from "@lucide/svelte";
   import type { DateRange } from "bits-ui";
   import { addDays, addMonths, endOfMonth, endOfWeek, format, startOfWeek } from "date-fns";
   import type { Snippet } from "svelte";
+
+  import ClearFilterAction from "@/components/app/dropdown-menus/ClearFilterAction.svelte";
+  import FilterSection from "@/components/app/dropdown-menus/FilterSection.svelte";
+  import SortSection from "@/components/app/dropdown-menus/_SortSection.svelte";
 
   import NumberField from "@/components/app/forms/fields/input/number-field.svelte";
   import Button from "@/components/ui/button/button.svelte";
@@ -139,36 +141,6 @@
   let filteredEndDateValue: CalendarDate | undefined = $derived(
     filteredEndDate ? parseDate(filteredEndDate.split(" ")[0]) : undefined,
   );
-
-  interface SortOptionItem {
-    label: string;
-    value: string;
-    icon: typeof IconType;
-    onSelect: () => Promise<void> | void;
-  }
-  const sortOptionItems: SortOptionItem[] = $derived([
-    {
-      label: "Sort A-Z",
-      value: columnKey,
-      icon: ArrowDownAZIcon,
-      onSelect: async () => onSort({ columnKey: columnKey, sortDirection: "asc" }),
-    },
-    {
-      label: "Sort Z-A",
-      value: `-${columnKey}`,
-      icon: ArrowDownZAIcon,
-      onSelect: async () => onSort({ columnKey: columnKey, sortDirection: "desc" }),
-    },
-    {
-      label: "Clear sorting",
-      value: "none",
-      icon: ArrowUpDownIcon,
-      onSelect: async () => {
-        onSort({ columnKey: columnKey, sortDirection: "none" });
-        closeDropdown();
-      },
-    },
-  ]);
 
   const datePresets = {
     today: { label: "Today" },
@@ -405,7 +377,7 @@
     <Command>
       <!-- FILTER -->
       {#if filterable}
-        <CommandGroup heading="Filter">
+        <FilterSection command>
           {#if filterComponent}
             {@const FilterComponent = filterComponent}
             <div class="pb-2">
@@ -505,23 +477,23 @@
             Render Data Source Input
           {/if}
 
-          <CommandItem disabled={!isFiltering} onclick={clearFilter}>
-            <FunnelXIcon class="size-4"></FunnelXIcon>
-            Clear filter
-          </CommandItem>
-        </CommandGroup>
+          <ClearFilterAction command disabled={!isFiltering} onclick={clearFilter} />
+        </FilterSection>
       {/if}
 
       <!-- SORT -->
       {#if sortable}
-        <CommandGroup heading="Sort">
-          {#each sortOptionItems as { label, value, icon: Icon, onSelect } (value)}
-            <CommandItem disabled={value === "none" ? !isSorting : sort.includes(value)} onclick={onSelect}>
-              <Icon class="size-4"></Icon>
-              {label}
-            </CommandItem>
-          {/each}
-        </CommandGroup>
+        <SortSection
+          command
+          ascending={isSortingAsc}
+          descending={isSortingDesc}
+          clearDisabled={!isSorting}
+          onSelect={(sortDirection) => {
+            const result = onSort({ columnKey, sortDirection });
+            if (sortDirection === "none") closeDropdown();
+            return result;
+          }}
+        />
       {/if}
 
       <!-- HIDE -->

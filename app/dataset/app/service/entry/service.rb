@@ -406,17 +406,19 @@ module Entry
 
             if with_annotations
               annotations.chunked_index({ entry_id: duping_entry.id }).each do |annotation|
-                annotations.create(
-                  {
-                    **annotation.fields,
-                    id: UUIDv7.generate,
-                    project_id: duping_entry.project_id,
-                    dataset_id: dataset_id,
-                    entry_id: entry_id,
-                    created_at: now,
-                    updated_at: now,
-                  }
-                )
+                annotations.no_event {
+                  annotations.create(
+                    {
+                      **annotation.fields,
+                      id: UUIDv7.generate,
+                      project_id: duping_entry.project_id,
+                      dataset_id: dataset_id,
+                      entry_id: entry_id,
+                      created_at: now,
+                      updated_at: now,
+                    }
+                  )
+                }
               end
             end
           end
