@@ -55,6 +55,14 @@
 
   // Variables
   let optionsOpen = $state(false);
+  let searchValue = $state("");
+  const emptyChoicePlaceholder = $derived(
+    searchValidator && !searchValue
+      ? "Enter an annotation ID"
+      : searchValidator && !searchValidator(searchValue)
+        ? "Enter a valid annotation ID"
+        : "Nothing in scope matches.",
+  );
 
   const selectedCount = $derived(values.length + Number(!!extraSelection));
   const name = $derived(`audit-filter-${label.toLowerCase().replaceAll(" ", "-")}`);
@@ -136,6 +144,7 @@
   searchKeyWithOperation={searchKey}
   {searchPlaceholder}
   {searchValidator}
+  bind:searchValue
   bind:open={
     () => open && (searchValidator ? true : optionsOpen),
     (next) => {
@@ -147,7 +156,7 @@
   {onInteractOutside}
   slotField={searchValidator ? undefined : filterPopover}
   slotSearch={searchValidator ? exactSearch : undefined}
-  emptyChoicePlaceholder="Nothing in scope matches."
+  {emptyChoicePlaceholder}
 >
   {#snippet slotLabel()}{/snippet}
 
