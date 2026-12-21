@@ -117,43 +117,56 @@ module LabelConfigVersion
     # ── Shared operations ────────────────────────────────────────────────────
 
     # A dataset save: the dataset's next own version, then the dataset moves.
-    # The base must be the dataset's current version.
+    # The base must be the dataset's current version. A config identical to the
+    # current version (compared with normalized keys) writes no version and
+    # starts no sweep: the current version is returned.
     def save_dataset_version(dataset_id, base_version_id, config)
       datasets.transaction do
         dataset = datasets.lock!(dataset_id)
         reject_stale_base!(base_version_id, dataset.label_config_version_id)
         validate_config!(config)
 
-        id = versions.no_event do
-          versions.create(
-            dataset_id: dataset_id,
-            version: versions.next_version(dataset_id: dataset_id),
-            labeling_configuration: config,
-            created_by_id: auth_context.metadata[:id]
-          )
+        current = versions.find!(dataset.label_config_version_id)
+        if same_config?(current.labeling_configuration, config)
+          current
+        else
+          id = versions.no_event do
+            versions.create(
+              dataset_id: dataset_id,
+              version: versions.next_version(dataset_id: dataset_id),
+              labeling_configuration: config,
+              created_by_id: auth_context.metadata[:id]
+            )
+          end
+          move_dataset(dataset_id, id)
+          versions.find!(id)
         end
-        move_dataset(dataset_id, id)
-        versions.find!(id)
       end
     end
 
     # A template save: the template's next version. The base must be the
-    # template's latest version.
+    # template's latest version. A config identical to the latest version
+    # (compared with normalized keys) writes no version: the latest is returned.
     def save_template_version(template_id, base_version_id, config)
       templates.transaction do
         template = templates.lock!(template_id)
         reject_stale_base!(base_version_id, template.latest_version_id)
         validate_config!(config)
 
-        id = versions.no_event do
-          versions.create(
-            template_id: template_id,
-            version: versions.next_version(template_id: template_id),
-            labeling_configuration: config,
-            created_by_id: auth_context.metadata[:id]
-          )
+        current = template.latest_version_id && versions.find!(template.latest_version_id)
+        if current && same_config?(current.labeling_configuration, config)
+          current
+        else
+          id = versions.no_event do
+            versions.create(
+              template_id: template_id,
+              version: versions.next_version(template_id: template_id),
+              labeling_configuration: config,
+              created_by_id: auth_context.metadata[:id]
+            )
+          end
+          versions.find!(id)
         end
-        versions.find!(id)
       end
     end
 
@@ -247,12 +260,13 @@ module LabelConfigVersion
     end
 
     # Raises unless the config passes the schema. A config that fails it (a
-    # backfilled one) can't be copied, applied or used to create a dataset.
+    # backfilled one) can't be copied, applied or used to create a dataset. The
+    # schema errors are appended so the caller can see why.
     def validate_config!(config)
       errors = LabelingConfigSchema.errors(config || {})
       return if errors.empty?
 
-      raise Verse::Error::ValidationFailed, "fix the config first"
+      raise Verse::Error::ValidationFailed, "fix the config first: #{errors.join("; ")}"
     end
 
     private
@@ -310,6 +324,12 @@ module LabelConfigVersion
       return if base_version_id == current_version_id
 
       raise Verse::Error::ValidationFailed, "the version moved since it was loaded"
+    end
+
+    # Whether two configs are equal, comparing normalized keys (the stored config
+    # comes back with symbolized keys, the incoming one with string keys).
+    def same_config?(current, incoming)
+      AnnotationDiff.normalize(current || {}) == AnnotationDiff.normalize(incoming || {})
     end
 
     def organization_id_for(project_id)

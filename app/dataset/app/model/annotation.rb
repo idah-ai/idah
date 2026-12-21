@@ -147,7 +147,14 @@ module Annotation
     # against the dataset's current version and the check columns are overwritten,
     # so a `duplicate_entries` copy never inherits the source's result. A copy of
     # a soft-deleted annotation (`deleted_at` set) gets all four columns null.
-    def create(attributes)
+    #
+    # `update_stats: false` (in the optional positional options hash, so callers
+    # that pass a bare attribute hash keep working) skips the entry's issue-stats
+    # refresh, so a caller copying many annotations into one entry
+    # (duplicate_entries) can refresh it once, after its last copy, instead of
+    # once per copy.
+    def create(attributes, options = {})
+      update_stats = options.fetch(:update_stats, true)
       with_db_mode(:rw) do
         transaction do
           attributes = drop_non_column_attributes(attributes.dup)
@@ -178,12 +185,18 @@ module Annotation
           # A new annotation always changes the entry's issue stats (it is a new
           # live row, or a copy of a soft-deleted one). Written inside this
           # transaction, so a concurrent full recompute can't overwrite it.
-          update_issue_stats(attributes[:entry_id])
+          update_issue_stats(attributes[:entry_id]) if update_stats
 
           record_create_change!(id, attributes)
           id
         end
       end
+    end
+
+    # Refresh an entry's issue stats once, outside a `create`. Used by
+    # `duplicate_entries` after it has copied every annotation of an entry.
+    def refresh_issue_stats(entry_id)
+      with_db_mode(:rw) { update_issue_stats(entry_id) }
     end
 
     # Read-only fields an op may still write. Only soft_delete and restore pass
@@ -578,7 +591,9 @@ module Annotation
             INSERT INTO annotation_changes
               (id, annotation_id, entry_id, project_id, account_id, account_email, op, version, changes, changed_at)
             SELECT uuid_generate_v7(), a.id, a.entry_id, a.project_id, NULL, NULL, 'updated', a.version,
-                   jsonb_build_array('~', 'label_config_version_id', v.old_stamp::text, v.stamp::text),
+                   jsonb_build_array(
+                     jsonb_build_array('~', 'label_config_version_id', v.old_stamp::text, v.stamp::text)
+                   ),
                    now()
             FROM annotations a
             JOIN #{values} ON a.id = v.id

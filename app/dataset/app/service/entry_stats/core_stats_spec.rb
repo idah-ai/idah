@@ -188,6 +188,15 @@ RSpec.describe EntryStats::CoreStats do
         expect(result["annotation.count"]).to eq("0")
         expect(result.keys.none? { |k| k.start_with?("category.", "shape.") }).to be true
       end
+
+      it "does not count system-shape annotations as unchecked" do
+        annotations = [
+          make_annotation(category: "done_area", type: "idah-image:done-area", checked: "old")
+        ]
+        result = described_class.call(make_entry(annotations: annotations))
+
+        expect(result["label_config_issue.unchecked.count"]).to eq("0")
+      end
     end
 
     context "with soft-deleted annotations" do

@@ -177,7 +177,7 @@ RSpec.describe LabelConfigVersionsExpo, type: :exposition, database: true, as: :
 
     it "cannot read another template version" do
       other = LabelConfigVersion::Service.new(system).save_template_version(
-        template_id, template_version_id, valid_config
+        template_id, template_version_id, { "tool" => { "values" => [{ "id" => "cat" }], "properties" => [] } }
       )
 
       as_user(:annotator) { get "/label_config_versions/#{other.id}" }

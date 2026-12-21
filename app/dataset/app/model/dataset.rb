@@ -516,9 +516,18 @@ module Dataset
 
     # The dataset's live valid / invalid / unchecked annotation counts, computed
     # from the check columns. Returned only by GET /datasets/:id, never in the
-    # base query.
+    # base query. System shapes are excluded from the unchecked count: they are
+    # not annotator-drawn annotations.
     def label_config_counts(dataset_id)
       row = client do |db|
+        shapes = PluginSystem::SystemShapes.for_all.to_a
+        shape_filter = if shapes.empty?
+                         ""
+                       else
+                         "AND (annotations.shape_type IS NULL OR annotations.shape_type NOT IN " \
+                         "(#{shapes.map { |shape| db.literal(shape) }.join(", ")}))"
+                       end
+
         db[:annotations]
           .join(:datasets, id: Sequel[:annotations][:dataset_id])
           .where(Sequel[:annotations][:dataset_id] => dataset_id, Sequel[:annotations][:deleted_at] => nil)
@@ -532,9 +541,9 @@ module Dataset
               "AND annotations.label_config_has_errors = true)"
             ).as(:invalid),
             Sequel.lit(
-              "COUNT(*) FILTER (WHERE annotations.label_config_checked_version_id " \
+              "COUNT(*) FILTER (WHERE (annotations.label_config_checked_version_id " \
               "IS DISTINCT FROM datasets.label_config_version_id " \
-              "OR annotations.label_config_has_errors IS NULL)"
+              "OR annotations.label_config_has_errors IS NULL) #{shape_filter})"
             ).as(:unchecked)
           ).first
       end

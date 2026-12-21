@@ -421,6 +421,24 @@
         }
       },
       "expected_issues": ["hidden_value"]
+    },
+    {
+      "name": "a string value on an integer property with a minimum",
+      "annotation": { "shape_type": "t:box", "category": "a", "properties": { "p": "abc" } },
+      "config": { "t:box": { "values": [{ "id": "a" }], "properties": [{ "id": "p", "type": "integer", "format": { "minimum": 0 } }] } },
+      "expected_issues": ["type_mismatch"]
+    },
+    {
+      "name": "an integer value on a text property with a maximum",
+      "annotation": { "shape_type": "t:box", "category": "a", "properties": { "p": 5 } },
+      "config": { "t:box": { "values": [{ "id": "a" }], "properties": [{ "id": "p", "type": "text", "format": { "maximum": 10 } }] } },
+      "expected_issues": ["type_mismatch"]
+    },
+    {
+      "name": "a boolean value on a multi-select property with a minimum",
+      "annotation": { "shape_type": "t:box", "category": "a", "properties": { "p": true } },
+      "config": { "t:box": { "values": [{ "id": "a" }], "properties": [{ "id": "p", "type": "multi-select", "format": { "minimum": 1 } }] } },
+      "expected_issues": ["type_mismatch"]
     }
   ]
 }

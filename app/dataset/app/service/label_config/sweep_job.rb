@@ -48,6 +48,9 @@ module LabelConfig
       @total = live_annotation_count
       @processed = 0
       @issue_counts = Hash.new(0)
+      # The batch size adapts to how long a batch takes: it halves after a slow
+      # batch and grows back up to `batch_size` after a fast one.
+      @current_batch_size = batch_size
       started = Time.now
 
       cursor = nil
@@ -71,11 +74,13 @@ module LabelConfig
 
     # Process one batch in its own transaction. Returns the batch's last id (the
     # next cursor) or `:done` when there is nothing left or the generation
-    # changed. A deadlock retries the batch.
+    # changed. A deadlock retries the batch. The batch's duration (from the first
+    # lock to commit) drives the next batch's size.
     def sweep_batch(cursor)
       attempts = 0
       begin
-        @annotations.transaction do
+        started = Time.now
+        result = @annotations.transaction do
           set_lock_timeout
 
           batch = lock_batch(cursor)
@@ -99,6 +104,9 @@ module LabelConfig
             end
           end
         end
+
+        adapt_batch_size(elapsed_ms(started)) if result.is_a?(String)
+        result
       rescue Sequel::SerializationFailure => e
         raise unless sqlstate(e) == "40P01"
 
@@ -109,6 +117,16 @@ module LabelConfig
       end
     end
 
+    # Halve the next batch when this one took longer than `batch_time_ms` from
+    # its first lock to commit, otherwise grow it back up to `batch_size`.
+    def adapt_batch_size(elapsed_ms)
+      @current_batch_size = if elapsed_ms > batch_time_ms
+                              [@current_batch_size / 2, 1].max
+                            else
+                              [@current_batch_size * 2, batch_size].min
+                            end
+    end
+
     # Lock the next batch of live annotations in id order, accumulating chunks
     # until `batch_size` rows or `batch_time_ms` elapsed. Each chunk is locked
     # FOR UPDATE, so a row a save holds makes the batch wait (like any writer)
@@ -116,11 +134,11 @@ module LabelConfig
     def lock_batch(cursor)
       rows = []
       started = Time.now
-      while rows.size < batch_size
+      while rows.size < @current_batch_size
         chunk = @annotations.sweep_batch(
           dataset_id: @dataset_id,
           cursor: cursor,
-          limit: [batch_size - rows.size, batch_chunk_size].min
+          limit: [@current_batch_size - rows.size, batch_chunk_size].min
         )
         break if chunk.empty?
 
@@ -168,7 +186,7 @@ module LabelConfig
     def update_entry_stats(batch)
       entry_ids = batch.map { |row| row[:entry_id] }.uniq
       @annotations.client do |db|
-        entry_ids.each { |entry_id| LabelConfig::IssueStats.upsert(db, entry_id) }
+        LabelConfig::IssueStats.upsert_many(db, entry_ids)
       end
     end
 

@@ -9,7 +9,10 @@ module LabelConfigVersion
     type Resource::Dataset::LabelConfigVersions
 
     field :id, type: String, primary: true
-    field :template_id, type: [Integer, NilClass]
+    # A plain Integer, not `[Integer, NilClass]`: Verse's `has_many` converts the
+    # owner's primary key through the foreign key's type, and a union type has no
+    # converter ("unsupported field type"). A null still reads as null.
+    field :template_id, type: Integer
     field :dataset_id, type: [String, NilClass]
     field :version, type: Integer, readonly: true
     field :labeling_configuration, type: Hash

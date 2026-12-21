@@ -63,9 +63,10 @@ module EntryStats
       end
 
       # The label-config issue keys and the orphan_category.count alias, read
-      # from the stored check columns, so every writer agrees.
+      # from the stored check columns, so every writer agrees. System shapes are
+      # already excluded from `counted_annotations`.
       stats.merge!(
-        LabelConfig::IssueStats.from_annotations(live_annotations, entry.dataset.label_config_version_id)
+        LabelConfig::IssueStats.from_annotations(counted_annotations, entry.dataset.label_config_version_id)
       )
 
       stats

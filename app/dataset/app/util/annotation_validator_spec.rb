@@ -115,6 +115,40 @@ RSpec.describe AnnotationValidator do
 
       expect(issues).to be_empty
     end
+
+    # A value of the wrong type must report only `type_mismatch` and skip the
+    # format checks: the format validators assume the right type and would raise
+    # on a mismatched value (e.g. comparing a String with an Integer).
+    describe "a wrong-typed value with format constraints" do
+      correct_type = {
+        "text" => ->(v) { v.is_a?(String) },
+        "integer" => ->(v) { v.is_a?(Integer) },
+        "boolean" => ->(v) { [true, false].include?(v) },
+        "single-select" => ->(v) { v.is_a?(String) },
+        "multi-select" => ->(v) { v.is_a?(Array) }
+      }
+      candidates = ["abc", 5, true, false, [], ["a"], {}]
+
+      correct_type.each do |type, ok|
+        candidates.reject { |value| ok.call(value) }.each do |value|
+          it "reports only type_mismatch for #{type} with #{value.inspect}" do
+            cfg = config(
+              properties: [{
+                id: "p", type: type,
+                format: { minimum: 0, maximum: 10, step: 2, options: [{ id: "a" }] }
+              }]
+            )
+
+            issues = nil
+            expect {
+              issues = described_class.call(annotation(properties: { "p" => value }), cfg)
+            }.not_to raise_error
+
+            expect(issues.map { |i| i[:code] }).to eq([:type_mismatch])
+          end
+        end
+      end
+    end
   end
 
   describe ".errors?" do

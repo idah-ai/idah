@@ -419,9 +419,13 @@ module Entry
                     entry_id: entry_id,
                     created_at: now,
                     updated_at: now,
-                  }
+                  },
+                  update_stats: false
                 )
               end
+              # Refresh the new entry's issue stats once, after its last copy,
+              # instead of once per copied annotation.
+              annotations.refresh_issue_stats(entry_id)
             end
           end
         rescue StandardError => e

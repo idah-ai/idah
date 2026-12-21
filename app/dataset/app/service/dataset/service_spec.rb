@@ -16,6 +16,8 @@ RSpec.describe Dataset::Service, database: true do
   # decoded form the JSON encoder returns.
   let(:valid_config) { { "tool" => { "values" => [{ "id" => "cat" }], "properties" => [] } } }
   let(:valid_config_sym) { { tool: { values: [{ id: "cat" }], properties: [] } } }
+  # A config that differs from `valid_config`, so a save writes a new version.
+  let(:moved_config) { { "tool" => { "values" => [{ "id" => "dog" }], "properties" => [] } } }
 
   # A template in the given organization/modality with a version 1 holding
   # `valid_config`. Returns the template id.
@@ -284,14 +286,39 @@ RSpec.describe Dataset::Service, database: true do
       expect(subject.show(dataset_id).label_config_unchecked_count).to eq(0)
 
       # A move (a new version) makes the annotation unchecked until the sweep
-      # reaches it.
+      # reaches it. The new config differs, so a version is written.
       LabelConfigVersion::Service.new(system).save_dataset_version(
-        dataset_id, repo.find!(dataset_id).label_config_version_id, valid_config
+        dataset_id, repo.find!(dataset_id).label_config_version_id, moved_config
       )
 
       found = subject.show(dataset_id)
       expect(found.label_config_unchecked_count).to eq(1)
       expect(found.label_config_valid_count).to eq(0)
+    end
+
+    it "does not count system shapes in the unchecked count" do
+      allow(PluginSystem::SystemShapes).to receive(:for_all).and_return(Set["tool:done-area"])
+      dataset_id = repo.create(attributes.merge(labeling_configuration: valid_config))
+      entry_id = Entry::Repository.new(system).create(
+        project_id: project_id, dataset_id: dataset_id, status: "pending", wf_step: "start"
+      )
+      Annotation::Repository.new(system).create(
+        project_id: project_id,
+        dataset_id: dataset_id,
+        entry_id: entry_id,
+        shape_type: "tool:done-area",
+        category: "done_area",
+        properties: {},
+        shape_args: {},
+        created_by_email: "system@example.com"
+      )
+
+      # A move makes the annotation unchecked until the sweep reaches it.
+      LabelConfigVersion::Service.new(system).save_dataset_version(
+        dataset_id, repo.find!(dataset_id).label_config_version_id, moved_config
+      )
+
+      expect(subject.show(dataset_id).label_config_unchecked_count).to eq(0)
     end
   end
 
@@ -621,7 +648,10 @@ RSpec.describe Dataset::Service, database: true do
       repo.update!(original_dataset_id, { label_config_version_id: invalid_id })
 
       expect { subject.duplicate(original_dataset_id, with_labels: true) }
-        .to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+        .to raise_error(
+          Verse::Error::ValidationFailed,
+          "fix the config first: tool.values: must be an array; tool.properties: is required"
+        )
     end
 
     it "calls duplicate on repository when dataset has entries" do

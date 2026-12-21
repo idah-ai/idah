@@ -11,6 +11,12 @@ RSpec.describe LabelConfigVersion::Service, database: true do
 
   subject { described_class.new(system) }
 
+  # The message `validate_config!` raises for a config that fails the schema: the
+  # schema errors are appended so the caller can see why.
+  let(:invalid_config_message) do
+    "fix the config first: tool.values: must be an array; tool.properties: is required"
+  end
+
   # A config that passes the schema (each tool needs `values` and `properties`).
   def config(categories: [], tool: "tool")
     { tool => { "values" => categories, "properties" => [] } }
@@ -62,6 +68,10 @@ RSpec.describe LabelConfigVersion::Service, database: true do
     datasets.find!(dataset_id).label_config_version_id
   end
 
+  def jobs_count
+    datasets.client { |db| db[:jobs].count }
+  end
+
   describe "#create_dataset_version" do
     it "writes the dataset's version 1" do
       id = subject.create_dataset_version(
@@ -109,7 +119,20 @@ RSpec.describe LabelConfigVersion::Service, database: true do
       base = current_version_id(dataset_id)
       expect do
         subject.save_dataset_version(dataset_id, base, { "tool" => { "values" => "nope" } })
-      end.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+      end.to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
+    end
+
+    it "returns the current version, writes no version and starts no sweep when the config is identical" do
+      base = current_version_id(dataset_id)
+      current = versions.find!(base)
+
+      result = nil
+      expect {
+        result = subject.save_dataset_version(dataset_id, base, current.labeling_configuration)
+      }.not_to(change { jobs_count })
+
+      expect(result.id).to eq(base)
+      expect(versions.index({ dataset_id: dataset_id }).size).to eq(1)
     end
   end
 
@@ -135,7 +158,17 @@ RSpec.describe LabelConfigVersion::Service, database: true do
 
       expect do
         subject.save_template_version(template_id, base, { "tool" => { "values" => "nope" } })
-      end.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+      end.to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
+    end
+
+    it "returns the latest version and writes no version when the config is identical" do
+      base = subject.create_template_version(template_id, config)
+      current = versions.find!(base)
+
+      result = subject.save_template_version(template_id, base, current.labeling_configuration)
+
+      expect(result.id).to eq(base)
+      expect(versions.index({ template_id: template_id }).size).to eq(1)
     end
   end
 
@@ -184,7 +217,11 @@ RSpec.describe LabelConfigVersion::Service, database: true do
       record = deserialize(
         data: {
           type: Resource::Dataset::LabelConfigVersions,
-          attributes: { template_id: template_id, base_version_id: base, labeling_configuration: config }
+          attributes: {
+            template_id: template_id,
+            base_version_id: base,
+            labeling_configuration: config(categories: [{ "id" => "cat" }])
+          }
         }
       )
 
@@ -374,7 +411,7 @@ RSpec.describe LabelConfigVersion::Service, database: true do
 
     it "rejects a config that fails the schema" do
       expect { subject.validate_config!({ "tool" => { "values" => "nope" } }) }
-        .to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+        .to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
     end
   end
 
@@ -409,7 +446,7 @@ RSpec.describe LabelConfigVersion::Service, database: true do
     it "rejects the copy branch of the copy rule" do
       expect do
         subject.copy_rule(datasets.find!(invalid_dataset_id), target_modality: "video")
-      end.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+      end.to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
     end
 
     it "rejects an apply of an invalid template version" do
@@ -417,7 +454,7 @@ RSpec.describe LabelConfigVersion::Service, database: true do
 
       expect do
         subject.apply(version.id, [{ id: dataset_id }])
-      end.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+      end.to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
     end
 
     it "rejects creating a dataset from an invalid template" do
@@ -425,7 +462,7 @@ RSpec.describe LabelConfigVersion::Service, database: true do
         subject.resolve_new_dataset_config(
           template_id: invalid_template_id, config: nil, project_id: project_id, modality: "video"
         )
-      end.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+      end.to raise_error(Verse::Error::ValidationFailed, invalid_config_message)
     end
 
     it "lets the holder's next Save pass" do

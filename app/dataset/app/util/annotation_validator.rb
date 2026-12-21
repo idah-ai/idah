@@ -84,7 +84,13 @@ module AnnotationValidator
 
       next unless filled
 
-      issues << issue(:type_mismatch, "properties.#{id}") unless type_ok?(value, property[:type])
+      # A value of the wrong type is reported once and its format checks are
+      # skipped: the format validators assume the right type (e.g. a text's
+      # length, an integer's comparison) and would raise on a mismatched value.
+      unless type_ok?(value, property[:type])
+        issues << issue(:type_mismatch, "properties.#{id}")
+        next
+      end
 
       format_issue_codes(value, property).each do |code|
         issues << issue(code, "properties.#{id}")

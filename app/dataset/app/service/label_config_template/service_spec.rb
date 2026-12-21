@@ -298,7 +298,10 @@ RSpec.describe LabelConfigTemplate::Service, database: true do
           }
         )
 
-        expect { subject.create(record) }.to raise_error(Verse::Error::ValidationFailed, "fix the config first")
+        expect { subject.create(record) }.to raise_error(
+          Verse::Error::ValidationFailed,
+          "fix the config first: tool.values: must be an array; tool.properties: is required"
+        )
       end
 
       it "rejects Save as template with a stale base" do

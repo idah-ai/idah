@@ -147,6 +147,28 @@ RSpec.describe "annotation label config check", database: true do
     end
   end
 
+  describe "a wrong-typed value with format constraints" do
+    it "accepts the save and flags it instead of raising" do
+      dataset_id = create_dataset(
+        config(
+          values: [{ "id" => "cat" }],
+          properties: [{ "id" => "n", "type" => "integer",
+                         "format" => { "minimum" => 0, "maximum" => 10, "step" => 2 } }]
+        )
+      )
+      entry_id = create_entry(dataset_id)
+
+      id = nil
+      expect {
+        id = create_annotation(dataset_id, entry_id, properties: { "n" => "abc" })
+      }.not_to raise_error
+
+      columns = check_columns(id)
+      expect(columns[:label_config_has_errors]).to be(true)
+      expect(issue_codes(id)).to eq(["type_mismatch"])
+    end
+  end
+
   describe "issue stats on saves" do
     it "updates the entry's issue stats on a soft delete" do
       dataset_id = create_dataset(config(values: [{ "id" => "cat" }]))

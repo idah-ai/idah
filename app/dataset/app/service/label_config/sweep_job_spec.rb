@@ -189,6 +189,53 @@ RSpec.describe LabelConfig::SweepJob, database: true do
       expect(keys["orphan_category.count"]).to eq("1")
     end
 
+    it "refreshes every entry in a batch" do
+      second_entry = entries.create(
+        project_id: @project_id, dataset_id: @dataset_id, status: "pending", wf_step: "start"
+      )
+      create_annotation(category: "bird")
+      create_annotation(category: "bird", entry_id: second_entry)
+      move_to(@v2)
+
+      run_job(generation: generation)
+
+      [@entry_id, second_entry].each do |entry_id|
+        keys = stats.index({ entry_id__eq: entry_id }).to_h { |s| [s.key, s.value] }
+        expect(keys["label_config_issue.count"]).to eq("1")
+        expect(keys["label_config_issue.unknown_category.count"]).to eq("1")
+        expect(keys["orphan_category.count"]).to eq("1")
+      end
+    end
+
+    it "completes and flags an annotation whose value has the wrong type with format constraints" do
+      annotation_id = annotations.create(
+        project_id: @project_id,
+        dataset_id: @dataset_id,
+        entry_id: @entry_id,
+        shape_type: "tool",
+        category: "cat",
+        properties: { "p" => "abc" },
+        shape_args: {},
+        created_by_email: "system@example.com"
+      )
+      v3 = versions.create(
+        dataset_id: @dataset_id,
+        version: 3,
+        labeling_configuration: config(
+          values: [{ "id" => "cat" }],
+          properties: [{ "id" => "p", "type" => "integer", "format" => { "minimum" => 0 } }]
+        )
+      )
+      move_to(v3)
+
+      expect { run_job(generation: generation, version_id: v3) }.not_to raise_error
+
+      columns = check_columns(annotation_id)
+      expect(columns[:label_config_checked_version_id]).to eq(v3)
+      expect(columns[:label_config_has_errors]).to be(true)
+      expect(JSON.parse(columns[:label_config_issues].to_json).map { |i| i["code"] }).to eq(["type_mismatch"])
+    end
+
     it "writes a history row for a re-stamp" do
       annotation_id = create_annotation(category: "cat")
       move_to(@v2)
@@ -197,6 +244,17 @@ RSpec.describe LabelConfig::SweepJob, database: true do
 
       rows = annotations.client { |db| db[:annotation_changes].where(annotation_id: annotation_id).all }
       expect(rows.map { |row| row[:op] }).to include("updated")
+    end
+
+    it "writes the re-stamp history row as a list of changes" do
+      annotation_id = create_annotation(category: "cat")
+      move_to(@v2)
+
+      run_job(generation: generation)
+
+      rows = annotations.client { |db| db[:annotation_changes].where(annotation_id: annotation_id).all }
+      updated = rows.find { |row| row[:op] == "updated" }
+      expect(JSON.parse(updated[:changes].to_json)).to eq([["~", "label_config_version_id", @v1, @v2]])
     end
 
     it "does not write unchanged rows on a second run" do
@@ -228,6 +286,42 @@ RSpec.describe LabelConfig::SweepJob, database: true do
       run_job(generation: generation)
 
       expect(calls).to be > 1
+      expect(annotations.client { |db| db[:annotations].where(label_config_checked_version_id: @v2).count }).to eq(5)
+    end
+  end
+
+  describe "batch size adaptation" do
+    it "halves the next batch after a slow one and grows it back after a fast one" do
+      stub_sweep_settings(batch_size: 8, batch_time_ms: 200)
+      job = build_job(generation: 0)
+      job.instance_variable_set(:@current_batch_size, 8)
+
+      job.send(:adapt_batch_size, 300)
+      expect(job.instance_variable_get(:@current_batch_size)).to eq(4)
+
+      job.send(:adapt_batch_size, 100)
+      expect(job.instance_variable_get(:@current_batch_size)).to eq(8)
+
+      3.times { job.send(:adapt_batch_size, 300) }
+      expect(job.instance_variable_get(:@current_batch_size)).to eq(1)
+    end
+
+    it "shrinks the next batch after a slow one and still checks every annotation" do
+      stub_sweep_settings(batch_size: 8, batch_time_ms: 0, batch_chunk_size: 1)
+      5.times { create_annotation(category: "cat") }
+      move_to(@v2)
+
+      job = build_job(generation: generation)
+      sizes = []
+      allow(job).to receive(:lock_batch).and_wrap_original do |original, cursor|
+        sizes << job.instance_variable_get(:@current_batch_size)
+        original.call(cursor)
+      end
+
+      job.run { |*| }
+
+      expect(sizes.first).to eq(8)
+      expect(sizes[1]).to be < sizes.first
       expect(annotations.client { |db| db[:annotations].where(label_config_checked_version_id: @v2).count }).to eq(5)
     end
   end
