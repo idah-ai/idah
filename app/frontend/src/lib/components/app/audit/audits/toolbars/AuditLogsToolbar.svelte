@@ -143,6 +143,8 @@
           searchKey="id"
           searchPlaceholder="Enter an exact annotation ID"
           searchValidator={(value) => annotationIdPattern.test(value)}
+          emptySearchText="Enter an annotation ID"
+          invalidSearchText="Enter a valid annotation ID"
           onChange={controller.setAnnotations}
         />
       {/key}

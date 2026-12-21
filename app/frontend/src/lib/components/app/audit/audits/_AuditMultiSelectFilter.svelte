@@ -30,6 +30,8 @@
     searchKey = "name__match",
     searchPlaceholder = `Search ${label.toLowerCase()}s`,
     searchValidator,
+    emptySearchText = `Enter a ${label.toLowerCase()}`,
+    invalidSearchText = `Enter a valid ${label.toLowerCase()}`,
     extraSelection,
     extra,
     option,
@@ -48,6 +50,8 @@
     searchKey?: string;
     searchPlaceholder?: string;
     searchValidator?: (value: string) => boolean;
+    emptySearchText?: string;
+    invalidSearchText?: string;
     extraSelection?: string;
     extra?: Snippet;
     option?: Snippet<[LabelValue<string | number>]>;
@@ -58,9 +62,9 @@
   let searchValue = $state("");
   const emptyChoicePlaceholder = $derived(
     searchValidator && !searchValue
-      ? "Enter an annotation ID"
+      ? emptySearchText
       : searchValidator && !searchValidator(searchValue)
-        ? "Enter a valid annotation ID"
+        ? invalidSearchText
         : "Nothing in scope matches.",
   );
 
