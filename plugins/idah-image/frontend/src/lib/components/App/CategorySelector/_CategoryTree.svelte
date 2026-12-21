@@ -101,7 +101,7 @@
           const parentPath = parts.slice(0, i + 1).join("/");
           acc[parentPath] = true;
         }
-      } else {
+      } else if (!(category.id in acc)) {
         // Set last level categories to false by default (only parent categories are auto-expanded)
         acc[category.id] = false;
       }
@@ -194,6 +194,9 @@
     }
 
     if (categories.find((c) => c.id === category.id)) {
+      if (category.nestedCategories?.length && !openStates[category.id]) {
+        manualToggleStates = { ...manualToggleStates, [category.id]: true };
+      }
       onSelectCategory(category.id);
       return;
     }
