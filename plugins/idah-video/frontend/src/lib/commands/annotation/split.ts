@@ -178,7 +178,6 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
             // Update original annotation to left part
             await data.annotations!.update({
               ...t.record,
-              metadata: { ...t.record.metadata, display_group_active: true },
               shape_args: {
                 ...t.shape,
                 start: t.leftMin,
@@ -198,15 +197,7 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         async undo() {
           if (!data.annotations) return;
           for (const t of targets) {
-            await data.annotations.update({
-              ...t.record,
-              metadata: {
-                ...t.record.metadata,
-                display_group_active:
-                  t.record.metadata?.display_group_active ??
-                  Boolean(t.record.metadata?.group_id && t.record.metadata.group_id !== t.record.id),
-              },
-            });
+            await data.annotations.update(t.record);
             await data.annotations.delete(t.rightId);
           }
         },

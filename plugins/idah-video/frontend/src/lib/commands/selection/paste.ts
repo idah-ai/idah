@@ -183,9 +183,6 @@ export function register(driver: IIdahDriverV2): void {
             const newMetadata: Record<string, unknown> = {
               ...entry.metadata,
               group_id: newGroupId,
-              display_group_active: plannedIds.some(
-                (piece) => piece.newGroupId === newGroupId && piece.newId !== newId,
-              ),
             };
             delete newMetadata.display_numbers;
             delete newMetadata.display_group_numbers;

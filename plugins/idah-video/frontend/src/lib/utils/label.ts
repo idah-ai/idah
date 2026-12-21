@@ -34,11 +34,8 @@ export function annotationReference(annotation: LabelAnnotation, label = annotat
 
 export function trackReference(annotation: LabelAnnotation, label = annotation.category ?? ""): string {
   const meta = annotation.metadata;
-  const grouped = meta?.display_group_active ?? (meta?.group_id && meta.group_id !== annotation.id);
   const groupNumber = meta?.display_group_numbers?.[annotation.category ?? ""];
-  return grouped && groupNumber !== undefined
-    ? `${label}-Group-${groupNumber}`
-    : annotationReference(annotation, label);
+  return groupNumber !== undefined ? `${label}-Group-${groupNumber}` : annotationReference(annotation, label);
 }
 
 /** A resolved category label. `unresolved` means the id is not in the label config. */

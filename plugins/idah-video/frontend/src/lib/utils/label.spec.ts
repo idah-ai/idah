@@ -23,17 +23,15 @@ const shape = (type: string, frames: { frame: number; points: number[][]; angle?
   frames,
 });
 
-it("distinguishes a persistent group from an undone first split", () => {
+it("shows the issued group number from creation, including after undo of a first split", () => {
   const piece = {
     id: "founder",
     category: "vehicles/car",
     metadata: { display_numbers: { "vehicles/car": 9 }, display_group_numbers: { "vehicles/car": 1 } },
   };
-  expect(trackReference({ ...piece, metadata: { ...piece.metadata, display_group_active: true } }, "Car")).toBe(
-    "Car-Group-1",
-  );
+  expect(trackReference(piece, "Car")).toBe("Car-Group-1");
   expect(trackReference({ ...piece, metadata: { ...piece.metadata, display_group_active: false } })).toBe(
-    "vehicles/car-9",
+    "vehicles/car-Group-1",
   );
   expect(trackReference({ ...piece, id: "child", metadata: { ...piece.metadata, group_id: "founder" } })).toBe(
     "vehicles/car-Group-1",
