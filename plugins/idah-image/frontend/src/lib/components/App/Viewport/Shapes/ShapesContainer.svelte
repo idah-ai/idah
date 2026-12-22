@@ -741,6 +741,9 @@
       scheduleHoverHitTest();
     }
 
+    // Resync in case the key event went elsewhere (e.g. focus was in another frame)
+    _altHeld = e.altKey;
+
     // ── Stack detection (throttled via RAF) ───────────────────────────
     // We defer to scheduleStackHitTest which runs once per animation frame
     // and skips while the user is panning, dragging, or rectangle-selecting.
@@ -1275,13 +1278,20 @@
   /** Current index in the hover stack (0 = topmost). */
   let _hoverStackIndex: number = $state(0);
 
+  /** Whether Alt is held — the stack preview only shows while it is. */
+  let _altHeld = $state(false);
+
   /**
    * Preview of the "next" annotation in the stack — the one that will be
-   * selected if the user Alt+clicks. Only non-null when 2+ are stacked.
+   * selected if the user Alt+clicks. Only non-null in select mode, while Alt is
+   * held and 2+ are stacked: on plain hover a click selects the topmost shape,
+   * and the stack isn't tracked in the other modes.
    * This provides a visual hint (dashed outline) without clashing with the
    * selection highlight (which already marks the currently selected target).
    */
-  let _stackPreviewId = $derived(computePreviewId(_hoverStack, _hoverStackIndex));
+  let _stackPreviewId = $derived(
+    _altHeld && viewport.mode === DEFAULT_MODE ? computePreviewId(_hoverStack, _hoverStackIndex) : null,
+  );
 
   function scheduleHoverHitTest(): void {
     if (_hoverHitTestPending) return;
@@ -1379,6 +1389,17 @@
     selection.selectAnnotation(ann);
   }
 </script>
+
+<!-- Clear on blur too: Alt+Tab can swallow the keyup. -->
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === "Alt") _altHeld = true;
+  }}
+  onkeyup={(e) => {
+    if (e.key === "Alt") _altHeld = false;
+  }}
+  onblur={() => (_altHeld = false)}
+/>
 
 <div class={cn("shapes-container flex-1", pointer, ui.coverageMaskActive && "coverage-active")} onmousedown={onContainerMouseDown}>
   <!-- Layer 0: Viewport with image content -->
