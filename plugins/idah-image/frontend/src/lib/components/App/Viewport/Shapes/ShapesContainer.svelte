@@ -1270,7 +1270,8 @@
   let _hoveringMask = $state(false);
   let _noteHandledByClick = $state(false);
   let _hoverHitTestPending = false;
-  let _stackHitTestPending = false;
+  /** Pending stack hit-test frame, or null when none is queued. */
+  let _stackHitTestFrame: number | null = null;
 
   // ── Stack cycling state ────────────────────────────────────────────────
   /** Ordered list of annotation IDs under the cursor, topmost first. */
@@ -1324,10 +1325,9 @@
     // Skip while gestures are in progress
     if (isPanning || isEditingShape || isRectSelecting || coverageMaskDrawing) return;
 
-    if (_stackHitTestPending) return;
-    _stackHitTestPending = true;
-    requestAnimationFrame(() => {
-      _stackHitTestPending = false;
+    if (_stackHitTestFrame !== null) return;
+    _stackHitTestFrame = requestAnimationFrame(() => {
+      _stackHitTestFrame = null;
 
       const newStack = hitTestStack(
         sceneNormalizedCursor,
@@ -1350,6 +1350,16 @@
         _hoverStackIndex = resolveInitialIndex(newStack, selection.value?.id);
       }
     });
+  }
+
+  /** Empty the stack, dropping any queued hit-test so it can't refill it. */
+  function clearHoverStack(): void {
+    if (_stackHitTestFrame !== null) {
+      cancelAnimationFrame(_stackHitTestFrame);
+      _stackHitTestFrame = null;
+    }
+    _hoverStack = [];
+    _hoverStackIndex = 0;
   }
 
   function handleClick(ann: IAnnotationRecord, e: MouseEvent) {
@@ -1430,10 +1440,7 @@
     onmousemove={onMouseMove}
     onwheel={onWheel}
     onclick={onSvgClick}
-    onmouseleave={() => {
-      _hoverStack = [];
-      _hoverStackIndex = 0;
-    }}
+    onmouseleave={clearHoverStack}
   >
     <!-- Crosshair (for build modes) -->
     <Crosshair cursor={sceneMousePosition} visible={showCrosshair} />
