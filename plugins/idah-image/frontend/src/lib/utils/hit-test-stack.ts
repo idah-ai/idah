@@ -81,12 +81,12 @@ function pointInAnnotation(
 }
 
 /**
- * Given a normalized cursor and an array of visible annotations (ordered bottom-to-top
- * in render order), return the ordered list of annotation IDs under the cursor,
- * from topmost to bottommost.
+ * Given a normalized cursor and an array of visible annotations (in creation order,
+ * bottom-to-top, whatever is selected), return the ordered list of annotation IDs
+ * under the cursor, from topmost to bottommost.
  *
  * @param cursor          Normalized cursor position [0-1, 0-1]
- * @param visibleAnnotations  Annotations in render order (bottom-to-top, selected last)
+ * @param visibleAnnotations  Annotations in creation order (earliest first)
  * @param mediaWidth      Media width in pixels
  * @param mediaHeight     Media height in pixels
  * @returns               Array of annotation IDs, topmost first

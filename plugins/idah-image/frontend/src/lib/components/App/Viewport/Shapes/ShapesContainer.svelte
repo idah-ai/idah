@@ -40,6 +40,7 @@
   import { marqueeSelectionIds } from "$lib/utils/marquee-selection";
   import { hitTestStack } from "$lib/utils/hit-test-stack";
   import { resolveInitialIndex, cycleNext, computePreviewId } from "$lib/utils/stack-cycle";
+  import { sortByCreation } from "$lib/utils/annotation-order";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
@@ -184,47 +185,28 @@
   // ── Component refs for tool selection ─────────────────────────────────
   let _compRefs: any[] = $state([]);
 
-  // Build a flat list of visible annotations (filtered by current frame and hidden state).
-  // The list is ordered so the selected annotation always comes last (highest z-order
-  // in SVG), and non-selected annotations are ordered by creation (earliest first).
-  // This ensures overlapping shapes always have the selected one on top.
-  //
-  // Performance note: uses a single O(n) reduce pass to both filter visibility and
-  // separate the selected annotation — no extra findIndex() pass needed.
+  // Visible annotations in creation order (earliest first), whatever is selected.
+  // The Alt-cycling stack is built from this, so selecting a shape never reorders it.
+  let annotationsByCreation = $derived.by<IAnnotationRecord[]>(() =>
+    sortByCreation(
+      (data.annotations?.items ?? []).filter(
+        (ann) =>
+          !annotation.isHidden(ann) &&
+          // Skip non-drawable records (entry:root) — they are never rendered on
+          // canvas and are only edited through the Tagging tab.
+          !NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? ""),
+      ),
+    ),
+  );
+
+  // Render order: same list with the selected annotations moved last (highest
+  // z-order in SVG), so a selected shape is always on top of overlapping ones.
   let visibleAnnotations = $derived.by<IAnnotationRecord[]>(() => {
-    const frame = viewport.image.currentFrame.value;
-    const items = data.annotations?.items ?? [];
-
-    // Single-pass: filter visible annotations while partitioning selected vs rest
-    const { rest, selected } = items.reduce<{
-      rest: IAnnotationRecord[];
-      selected: IAnnotationRecord[];
-    }>(
-      (acc, ann) => {
-        // Skip hidden annotations
-        if (annotation.isHidden(ann)) return acc;
-        // Skip non-drawable records (entry:root) — they are never rendered on
-        // canvasand are only edited through the Tagging tab.
-        if (NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? "")) return acc;
-        // Separate selected annotation (goes at end for z-order) from the rest
-        if (selection.isAnnotationSelected(ann.id)) {
-          acc.selected.push(ann);
-        } else {
-          acc.rest.push(ann);
-        }
-        return acc;
-      },
-      { rest: [], selected: [] },
-    );
-
-    // Sort non-selected by creation order (earliest first) for stable z-ordering.
-    // The selected annotation is appended unsorted — only one, so no sort needed.
-    rest.sort((a, b) => {
-      const aTime = a.created_at ? Date.parse(a.created_at) : 0;
-      const bTime = b.created_at ? Date.parse(b.created_at) : 0;
-      return aTime - bTime;
-    });
-
+    const rest: IAnnotationRecord[] = [];
+    const selected: IAnnotationRecord[] = [];
+    for (const ann of annotationsByCreation) {
+      (selection.isAnnotationSelected(ann.id) ? selected : rest).push(ann);
+    }
     return [...rest, ...selected];
   });
 
@@ -1337,18 +1319,9 @@
     requestAnimationFrame(() => {
       _stackHitTestPending = false;
 
-      // Sort by creation order (ignoring selection state) so the stack
-      // order stays stable when the user cycles — selection changes must
-      // not reorder the stack or reset the cycle index.
-      const sortedAnns = [...visibleAnnotations].sort((a, b) => {
-        const aTime = a.created_at ? Date.parse(a.created_at) : 0;
-        const bTime = b.created_at ? Date.parse(b.created_at) : 0;
-        return aTime - bTime;
-      });
-
       const newStack = hitTestStack(
         sceneNormalizedCursor,
-        sortedAnns,
+        annotationsByCreation,
         media.width,
         media.height,
         viewport.workspace.transform.scale,
