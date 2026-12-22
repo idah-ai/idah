@@ -32,6 +32,6 @@
     style:stroke="rgba(0, 0, 0, 0.85)"
     style:stroke-width="3px"
     style:stroke-linecap="round"
-    style:stroke-linejoin="round">{text}</text
-  >
+    style:stroke-linejoin="round"
+  >{text}</text>
 </g>
