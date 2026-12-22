@@ -193,7 +193,7 @@
     x2={displayPoints[1][0] * w}
     y2={displayPoints[1][1] * h}
     stroke="transparent"
-    stroke-width={24}
+    stroke-width={LINE_HIT_RADIUS_PX * 2}
     vector-effect="non-scaling-stroke"
     style:outline="none"
     onmouseenter={() => hover.setHovered(annotation.id)}

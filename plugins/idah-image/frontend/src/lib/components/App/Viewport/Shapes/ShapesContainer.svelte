@@ -220,11 +220,11 @@
   // Clear the hover stack when visible annotations change (e.g. hide, delete),
   // so a stale dashed outline doesn't persist on a no-longer-visible shape.
   // Only clears when the SET of IDs changes (selection reorder alone is ignored).
-  let _lastAnnIdSet: Set<string> = $state(new Set());
+  let _lastAnnIdSet = new Set<string>();
   $effect(() => {
     const ids = new Set(visibleAnnotations.map((a) => a.id));
     // Check if the set of IDs actually differs
-    if (ids.size !== _lastAnnIdSet.size || !_lastAnnIdSet || ![...ids].every((id) => _lastAnnIdSet.has(id))) {
+    if (ids.size !== _lastAnnIdSet.size || ![...ids].every((id) => _lastAnnIdSet.has(id))) {
       _lastAnnIdSet = ids;
       _hoverStack = [];
       _hoverStackIndex = 0;

@@ -89,6 +89,7 @@ function pointInAnnotation(
  * @param visibleAnnotations  Annotations in creation order (earliest first)
  * @param mediaWidth      Media width in pixels
  * @param mediaHeight     Media height in pixels
+ * @param viewportScale   Current zoom, so the line hit radius stays constant on screen
  * @returns               Array of annotation IDs, topmost first
  */
 export function hitTestStack(
