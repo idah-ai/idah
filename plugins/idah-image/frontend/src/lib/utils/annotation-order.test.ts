@@ -25,6 +25,11 @@ describe("sortByCreation", () => {
     expect(ids(sortByCreation([box("a", 0.4), box("b", 0.3), box("c", 0.2)]))).toEqual(["a", "b", "c"]);
   });
 
+  it("puts annotations without a creation date after the dated ones", () => {
+    const input = [box("new1", 0.4), box("old", 0.3, "2026-01-01T00:00:00Z"), box("new2", 0.2)];
+    expect(ids(sortByCreation(input))).toEqual(["old", "new1", "new2"]);
+  });
+
   it("reaches every just-drawn annotation when the stack is rebuilt before each cycle", () => {
     // The cursor leaves the overlap and comes back between Alt+Clicks, so the
     // stack and index are resolved from scratch every time.
