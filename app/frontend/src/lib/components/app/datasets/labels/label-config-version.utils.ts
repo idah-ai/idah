@@ -29,7 +29,25 @@ export function isNotLatestError(error: unknown): boolean {
 
 /** A config that fails the schema ("fix the config first"). */
 export function isInvalidConfigError(error: unknown): boolean {
-  return errorDetail(error) === INVALID_CONFIG_DETAIL;
+  const detail = errorDetail(error);
+  return detail !== null && detail.startsWith(INVALID_CONFIG_DETAIL);
+}
+
+/**
+ * The schema errors carried by an invalid-config rejection. The server appends
+ * them to the detail ("fix the config first: <error>; <error>"), so they can be
+ * shown in the message. Empty when the error carries none.
+ */
+export function invalidConfigErrors(error: unknown): string[] {
+  const detail = errorDetail(error);
+  if (!detail || !detail.startsWith(INVALID_CONFIG_DETAIL)) return [];
+  const rest = detail.slice(INVALID_CONFIG_DETAIL.length).replace(/^:\s*/, "").trim();
+  return rest.length > 0
+    ? rest
+        .split(";")
+        .map((e) => e.trim())
+        .filter(Boolean)
+    : [];
 }
 
 /** The label shown for the dataset's current version. */

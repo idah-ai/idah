@@ -9,6 +9,7 @@ import type {
   IDatasetInfo,
   IEntryWorkTime,
   IIdahDriverV2,
+  ILabelConfigCheckUpdate,
   IMediaInfo,
   IToolbarDriverV2,
   IStatsDriverV2,
@@ -26,6 +27,7 @@ import type {
 
 import { AstProcessor } from "../utils/ast-evaluator";
 import { conformToformat, requiredFullfilled } from "../utils/label-config-check";
+import { labelConfigIssueLabel } from "../utils/label-config-issue-labels";
 import { modKey } from "../utils/browser";
 import { IdbBackedAnnotationsDriverAdapter, type ReloadReason } from "./adapter/idb-driver";
 import { isVersionOutdated } from "./version-notice";
@@ -113,6 +115,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
   private modeChangeListeners: Set<(event: IModeEvent) => void> = new Set();
   private syncChangeListeners: Set<(event: ISyncEvent) => void> = new Set();
   private syncErrorListeners: Set<(event: ISyncErrorEvent) => void> = new Set();
+  private labelConfigCheckListeners: Set<(update: ILabelConfigCheckUpdate) => void> = new Set();
 
   // ── Internal references (have cache/clearCache) ──────────────────────
   private idbAnnotationsDriver: (IAnnotationsDriverV2 & { clearCache(): Promise<void> }) | null = null;
@@ -179,11 +182,18 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       onReloadRequired: (reason) => this.#handleReloadRequired(reason),
       onUnblocked: () => this.#dismissBlockedToast(),
       onWriteResponse: (response) => this.#handleWriteResponse(response),
+      onLabelConfigCheckUpdated: (update) => this.#emitLabelConfigCheckUpdated(update),
     });
     this.idbAnnotationsDriver = idbDriver;
     this.annotations =
       idbDriver?.sealed() ??
-      new AnnotationsDriverAdapter(this._id, this.rpc, undefined, (response) => this.#handleWriteResponse(response));
+      new AnnotationsDriverAdapter(
+        this._id,
+        this.rpc,
+        undefined,
+        (response) => this.#handleWriteResponse(response),
+        (update) => this.#emitLabelConfigCheckUpdated(update),
+      );
 
     // Build notes driver with observer-based push interface
     const notesAdapter = new NotesDriverAdapter(this._id);
@@ -406,6 +416,10 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     return conformToformat(value, property);
   }
 
+  labelConfigIssueLabel(code: string): string {
+    return labelConfigIssueLabel(code);
+  }
+
   // ── Mode management ───────────────────────────────────────────────────
 
   setMode(mode: string): void {
@@ -437,6 +451,15 @@ export class IdahDriverV2 implements IIdahDriverV2 {
   onSyncError(cb: (event: ISyncErrorEvent) => void): Unsubscribe {
     this.syncErrorListeners.add(cb);
     return () => this.syncErrorListeners.delete(cb);
+  }
+
+  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe {
+    this.labelConfigCheckListeners.add(cb);
+    return () => this.labelConfigCheckListeners.delete(cb);
+  }
+
+  #emitLabelConfigCheckUpdated(update: ILabelConfigCheckUpdate): void {
+    for (const cb of this.labelConfigCheckListeners) cb(update);
   }
 
   // ── Keyboard dispatch ──────────────────────────────────────────────────
@@ -551,6 +574,8 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       getFilteredConfig: driver.getFilteredConfig.bind(driver),
       requiredFullfilled: driver.requiredFullfilled.bind(driver),
       conformToformat: driver.conformToformat.bind(driver),
+      labelConfigIssueLabel: driver.labelConfigIssueLabel.bind(driver),
+      onLabelConfigCheckUpdated: driver.onLabelConfigCheckUpdated.bind(driver),
       handleKeydown: driver.handleKeydown.bind(driver),
       notifyActivity: driver.notifyActivity.bind(driver),
     };

@@ -7,6 +7,7 @@
   import Button from "@/components/ui/button/button.svelte";
   import Can from "@/security/can.svelte";
 
+  import { showToast } from "@/components/ui/toast/index.svelte";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
   import {
     LabelConfigTemplateRecord,
@@ -30,7 +31,8 @@
     try {
       const res = await labelConfigTemplateDataSource.list({
         fields: { [LabelConfigTemplateRecord.type]: ["name", "latest_version", "latest_version_id"] },
-        filters: { modality },
+        filters: { modality, organization_id: organizationId, archived: false },
+        noCache: true,
       });
       templates = res.data;
     } catch (error) {
@@ -40,8 +42,16 @@
 
   onMount(loadTemplates);
 
-  function updateTemplates(fetchedTemplates: LabelConfigTemplateRecord[]) {
-    templates = fetchedTemplates;
+  /** Apply a template's latest version, refusing one without a latest version. */
+  function applyTemplate(template: LabelConfigTemplateRecord): void {
+    if (!template.latest_version_id) {
+      showToast.error({
+        title: "No version to apply",
+        description: `"${template.name}" has no latest version to apply.`,
+      });
+      return;
+    }
+    void onApplyTemplate(template);
   }
 
   const applyItems = $derived<IDropdownMenuItem[]>(
@@ -50,7 +60,7 @@
       : templates.map((template) => ({
           label: template.name,
           icon: FileIcon,
-          action: () => onApplyTemplate(template),
+          action: () => applyTemplate(template),
         })),
   );
 
@@ -94,5 +104,5 @@
   bind:open={labelConfigTemplateManagementDialogOpen}
   datasetModality={modality}
   {organizationId}
-  onMutated={updateTemplates}
+  onMutated={loadTemplates}
 />

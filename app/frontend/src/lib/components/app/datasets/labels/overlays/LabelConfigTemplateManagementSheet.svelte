@@ -12,6 +12,7 @@
   import ResponseBlock from "@/components/app/blocks/response-block.svelte";
   import DatasetModalityBadge from "@/components/app/datasets/badges/DatasetModalityBadge.svelte";
   import LabelConfigEditor from "@/components/app/datasets/labels/label-config-editor.svelte";
+  import ApplyToDatasetsModal from "@/components/app/datasets/labels/overlays/apply-to-datasets-modal.svelte";
   import LabelConfigTemplateSaveModal from "@/components/app/datasets/labels/overlays/LabelConfigTemplateSaveModal.svelte";
   import EditableTextField from "@/components/app/forms/fields/editable-text/EditableTextField.svelte";
   import SingleSelectDatasourceField from "@/components/app/forms/fields/select/single/single-select-datasource-field.svelte";
@@ -40,7 +41,6 @@
   import { refetches } from "@/utils/refetch";
 
   import type { ModalityShapes, ModalityTagging } from "@/data/model/setting/plugin/types";
-  import type { IConfig } from "@/plugin/v2/types";
   import type { Resource, Scope } from "@/security/types";
 
   interface Props {
@@ -48,7 +48,8 @@
     /** Dataset modality used to scope the template picker to matching templates. */
     datasetModality: string;
     organizationId: number | string;
-    onMutated?: (templates: LabelConfigTemplateRecord[]) => void;
+    /** Called after a mutation, so the host (the template menu) reloads its list. */
+    onMutated?: () => void;
   }
   let { open = $bindable(), datasetModality, organizationId, onMutated }: Props = $props();
 
@@ -71,6 +72,7 @@
   let loaded = $state(false);
   let templates = $state<LabelConfigTemplateRecord[]>([]);
   let createModalOpen = $state(false);
+  let applyToDatasetsOpen = $state(false);
   let showArchived = $state(false);
   // The datasets on each version, keyed by version id.
   let datasetsByVersion = $state<Record<string, DatasetRecord[]>>({});
@@ -86,18 +88,23 @@
   const latestInvalid = $derived((selectedTemplate?.label_config_schema_errors?.length ?? 0) > 0);
   const archived = $derived(selectedTemplate?.archived ?? false);
 
-  /** Templates carry no modality field; derive it from the config keys
-   *  ("{modality}:{shapeKey}"), ignoring the special "entry:*" keys. */
-  function deriveModality(config: IConfig): string {
-    const key = Object.keys(config).find((k) => !k.startsWith("entry:"));
-    return key ? key.split(":")[0] : "";
-  }
+  /** The datasets on one of the template's older versions, to preselect in the apply modal. */
+  const datasetsOnOlderVersions = $derived(
+    versions
+      .filter((version) => version.id !== latestVersion?.id)
+      .flatMap((version) => datasetsByVersion[version.id] ?? []),
+  );
 
   async function loadTemplates() {
     try {
       const res = await labelConfigTemplateDataSource.list({
         fields: { [LabelConfigTemplateRecord.type]: ["name", "latest_version"] },
-        filters: { modality: datasetModality, ...(showArchived ? { archived: true } : {}) },
+        filters: {
+          modality: datasetModality,
+          organization_id: organizationId,
+          ...(showArchived ? { archived: true } : {}),
+        },
+        noCache: true,
       });
       templates = res.data;
     } catch (error) {
@@ -107,7 +114,7 @@
 
   async function refreshSheetData() {
     await loadTemplates();
-    onMutated?.(templates);
+    onMutated?.();
     if (selectedTemplateId) await loadTemplate(selectedTemplateId);
   }
 
@@ -157,7 +164,7 @@
       selectedTemplate = res.data;
       selectedTemplateName = res.data.name;
       controller.load(res.data.labeling_configuration);
-      modality = deriveModality(res.data.labeling_configuration);
+      modality = res.data.modality;
       if (modality) {
         const showModalityRes = await pluginsBackendDataSource.showModality(modality);
         shapes = showModalityRes.shapes;
@@ -256,34 +263,10 @@
     }
   }
 
-  /** Move every dataset on an older version onto the latest one. */
-  async function applyLatest() {
+  /** Move datasets onto the latest version: pick targets, those on older versions preselected. */
+  function applyLatest() {
     if (!latestVersion || latestInvalid) return;
-
-    const targets = versions
-      .filter((version) => version.id !== latestVersion.id)
-      .flatMap((version) =>
-        (datasetsByVersion[version.id] ?? []).map((dataset) => ({
-          id: dataset.id,
-          expected_version_id: version.id,
-        })),
-      );
-
-    if (targets.length === 0) {
-      showToast.info({ title: "Nothing to apply", description: "Every dataset is already on the latest version." });
-      return;
-    }
-
-    applying = true;
-    try {
-      await labelConfigVersionDataSource.apply(latestVersion.id, targets);
-      showToast.success({ title: "Version applied", description: "The datasets now use the latest version." });
-      await loadTemplate(selectedTemplateId);
-    } catch (error) {
-      showActionFailedToast(error);
-    } finally {
-      applying = false;
-    }
+    applyToDatasetsOpen = true;
   }
 
   function formatDate(value: Date | string | null): string {
@@ -468,3 +451,17 @@
     await loadTemplate(template.id);
   }}
 />
+
+{#if latestVersion && selectedTemplate}
+  <ApplyToDatasetsModal
+    action="create"
+    versionId={latestVersion.id}
+    modality={selectedTemplate.modality}
+    preselected={datasetsOnOlderVersions}
+    bind:open={applyToDatasetsOpen}
+    onApplied={async () => {
+      await loadTemplate(selectedTemplateId);
+      onMutated?.();
+    }}
+  />
+{/if}

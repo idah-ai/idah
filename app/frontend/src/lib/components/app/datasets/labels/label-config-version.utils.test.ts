@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   errorDetail,
+  invalidConfigErrors,
   isInvalidConfigError,
   isNotLatestError,
   isStaleError,
@@ -44,9 +45,26 @@ describe("isNotLatestError", () => {
 });
 
 describe("isInvalidConfigError", () => {
-  it("matches the fix-the-config rejection", () => {
+  it("matches the fix-the-config rejection as a prefix", () => {
     expect(isInvalidConfigError(rejected("fix the config first"))).toBe(true);
+    expect(isInvalidConfigError(rejected("fix the config first: unknown property 'foo'"))).toBe(true);
     expect(isInvalidConfigError(rejected("boom"))).toBe(false);
+    expect(isInvalidConfigError(rejected("not fix the config first"))).toBe(false);
+  });
+});
+
+describe("invalidConfigErrors", () => {
+  it("splits the schema errors appended to the detail", () => {
+    expect(invalidConfigErrors(rejected("fix the config first: error one; error two"))).toEqual([
+      "error one",
+      "error two",
+    ]);
+  });
+
+  it("returns an empty list for a bare detail or another error", () => {
+    expect(invalidConfigErrors(rejected("fix the config first"))).toEqual([]);
+    expect(invalidConfigErrors(rejected("boom"))).toEqual([]);
+    expect(invalidConfigErrors(new Error("boom"))).toEqual([]);
   });
 });
 

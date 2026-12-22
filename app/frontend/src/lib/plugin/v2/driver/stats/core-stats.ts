@@ -9,20 +9,18 @@
 import { pluginsBackendDataSource } from "@/data/model/setting/plugin/record";
 import type { Modalities } from "@/data/model/setting/plugin/types";
 
+import { labelConfigIssueLabel } from "../../utils/label-config-issue-labels";
 import type { IIdahDriverV2, IStatEntry } from "../../types";
 
-// Section presentation metadata for the core stat groups.
+// Section presentation metadata for the core stat groups. The label-config rows
+// live in the "Object" (annotation) section, right after "Total".
 const ANNOTATION_SECTION = { section: "annotation", sectionHeader: "Object", unitHeader: "Count" } as const;
 const CATEGORY_SECTION = { section: "category", unitHeader: "Count" } as const;
 const SHAPE_SECTION = { section: "shape", unitHeader: "Count" } as const;
-const LABEL_CONFIG_SECTION = {
-  section: "label_config_issue",
-  sectionHeader: "Label config",
-  unitHeader: "Count",
-} as const;
 
 // The issue codes the server validator can store (mirrors
-// AnnotationValidator::SEVERITIES). Every code is reported, zero-filled.
+// AnnotationValidator::SEVERITIES), in display order. Only codes with a count
+// above 0 are shown.
 const LABEL_CONFIG_ISSUE_CODES = [
   "unknown_tool",
   "unknown_category",
@@ -119,16 +117,17 @@ export async function computeCoreStats(driver: IIdahDriverV2): Promise<IStatEntr
     (a) => !a.deleted_at && !(typeof a.shape_type === "string" && systemShapes.has(a.shape_type)),
   ).length;
 
-  // The label-config issue keys and the orphan_category.count alias, read from
-  // the stored check columns (mirrors the backend LabelConfig::IssueStats), so
-  // every writer agrees. Counted over every live annotation, system shapes
-  // included — they carry no issues, so they only ever add to `unchecked`.
+  // The label-config issue counts, read from the stored check columns (mirrors
+  // the backend LabelConfig::IssueStats), so every writer agrees. Counted over
+  // live, non-system annotations only (a system shape carries no issues and is
+  // not "unchecked" either — mirrors the backend).
   const currentVersionId = driver.dataset?.label_config_version_id ?? null;
   let issueErrorCount = 0;
   let uncheckedCount = 0;
   const perCode = new Map<string, number>();
   for (const ann of annotations) {
     if (ann.deleted_at) continue;
+    if (typeof ann.shape_type === "string" && systemShapes.has(ann.shape_type)) continue;
     if (ann.label_config_has_errors === true) issueErrorCount += 1;
     const checked = ann.label_config_checked_version_id ?? null;
     if (checked === null || checked !== currentVersionId) uncheckedCount += 1;
@@ -138,41 +137,51 @@ export async function computeCoreStats(driver: IIdahDriverV2): Promise<IStatEntr
     }
   }
 
+  // The Object section: "Total" always shows, then a label-config row for each
+  // non-zero count — "With errors", one row per issue code, then "Unchecked"
+  // last. `order` pins that order (the modal otherwise sorts rows by key).
   const stats: IStatEntry[] = [
     {
       ...ANNOTATION_SECTION,
       key: "annotation.count",
       value: String(liveCount),
       label: "Total",
-    },
-    {
-      ...ANNOTATION_SECTION,
-      key: "orphan_category.count",
-      value: String(perCode.get("unknown_category") ?? 0),
-      label: "Label Not Found",
-    },
-    {
-      ...LABEL_CONFIG_SECTION,
-      key: "label_config_issue.count",
-      value: String(issueErrorCount),
-      label: "Flagged",
+      order: 0,
     },
   ];
 
-  for (const code of LABEL_CONFIG_ISSUE_CODES) {
+  let order = 1;
+  if (issueErrorCount > 0) {
     stats.push({
-      ...LABEL_CONFIG_SECTION,
-      key: `label_config_issue.${code}.count`,
-      value: String(perCode.get(code) ?? 0),
+      ...ANNOTATION_SECTION,
+      key: "label_config_issue.count",
+      value: String(issueErrorCount),
+      label: "With errors",
+      order: order++,
     });
   }
 
-  stats.push({
-    ...LABEL_CONFIG_SECTION,
-    key: "label_config_issue.unchecked.count",
-    value: String(uncheckedCount),
-    label: "Unchecked",
-  });
+  for (const code of LABEL_CONFIG_ISSUE_CODES) {
+    const count = perCode.get(code) ?? 0;
+    if (count === 0) continue;
+    stats.push({
+      ...ANNOTATION_SECTION,
+      key: `label_config_issue.${code}.count`,
+      value: String(count),
+      label: labelConfigIssueLabel(code),
+      order: order++,
+    });
+  }
+
+  if (uncheckedCount > 0) {
+    stats.push({
+      ...ANNOTATION_SECTION,
+      key: "label_config_issue.unchecked.count",
+      value: String(uncheckedCount),
+      label: "Unchecked",
+      order: order++,
+    });
+  }
 
   for (const [id, count] of categoryCounts) {
     stats.push({

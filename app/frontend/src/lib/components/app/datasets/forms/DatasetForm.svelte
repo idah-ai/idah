@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+  import { getContext } from "svelte";
 
   import InputField from "@/components/app/forms/fields/input/input-field.svelte";
   import MediaPicker from "@/components/app/datasets/upload/MediaPicker.svelte";
@@ -14,6 +15,7 @@
   import { DEFAULT_LOOSE_NAME } from "@/components/app/datasets/upload/dataset-groups";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import { labelConfigTemplateDataSource } from "@/data/model/dataset/label-config-template/record";
+  import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
   import { pluginsBackendDataSource } from "@/data/model/setting/plugin/record";
 
   import type { PickedFile } from "@/components/app/forms/fields/upload/file-upload.utils";
@@ -33,6 +35,9 @@
   // Variables
   const resource: Resource = "dataset:datasets";
   let projectId = $derived(page.params.projectId as string);
+  // Templates are scoped to the project's organization.
+  const project: ProjectRecord | undefined = getContext("project");
+  let organizationId = $derived(project?.organization_id);
   let { name, modality, delivery_date } = $derived(dataset);
   let selectedDatasetId = $state<string | null>(null);
   let selectedTemplateId = $state<string | null>(null);
@@ -124,7 +129,7 @@
         searchKeyWithOperation="name__match"
         dataSource={labelConfigTemplateDataSource}
         listOptions={{
-          filters: { modality },
+          filters: { modality, ...(organizationId != null ? { organization_id: organizationId } : {}) },
           sort: ["name"],
         }}
         disabled={!modality}

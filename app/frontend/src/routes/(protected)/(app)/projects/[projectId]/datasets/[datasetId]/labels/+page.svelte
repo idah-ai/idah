@@ -43,6 +43,7 @@
   import { refetches } from "@/utils/refetch";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
   import {
+    invalidConfigErrors,
     isInvalidConfigError,
     isNotLatestError,
     isStaleError,
@@ -64,7 +65,6 @@
   const controller = new LabelConfigController();
   let dataset = $state<DatasetRecord | null>(null);
   let template = $state<LabelConfigTemplateRecord | null>(null);
-  let ownVersions = $state<LabelConfigVersionRecord[]>([]);
   let saving = $state(false);
   let updatingTemplate = $state(false);
   let applying = $state(false);
@@ -112,7 +112,14 @@
   ]);
 
   // Functions
-  async function fetchData(): Promise<void> {
+  /**
+   * Fetch the dataset (and its template) and update the page. `editor` decides
+   * what happens to the editor: `load` (default) replaces the config and selects
+   * the first shape; `markSaved` keeps the current selection; `keep` leaves the
+   * editor untouched (used when only the counts changed, e.g. a sweep ended).
+   */
+  async function fetchData(options: { editor?: "load" | "markSaved" | "keep" } = {}): Promise<void> {
+    const editor = options.editor ?? "load";
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       included: ["label_config_version"],
       fields: {
@@ -136,10 +143,12 @@
     dataset = datasetRes.data;
     modality = dataset.modality;
 
-    const showModalityRes = await pluginsBackendDataSource.showModality(modality);
-    shapes = showModalityRes.shapes;
-    tagging = showModalityRes.tagging;
-    modalityLabel = showModalityRes.label ?? "";
+    if (!loaded) {
+      const showModalityRes = await pluginsBackendDataSource.showModality(modality);
+      shapes = showModalityRes.shapes;
+      tagging = showModalityRes.tagging;
+      modalityLabel = showModalityRes.label ?? "";
+    }
 
     const templateId = dataset.label_config_version?.template_id ?? null;
     if (templateId != null) {
@@ -155,37 +164,47 @@
       template = null;
     }
 
-    const versionsRes = await labelConfigVersionDataSource.list({
-      filters: { dataset_id: datasetId },
-      sort: ["-version"],
-      fields: { [LabelConfigVersionRecord.type]: ["version", "created_at", "created_by_id"] },
-      noCache: true,
-    });
-    ownVersions = versionsRes.data;
-
-    controller.load(dataset.labeling_configuration);
+    if (editor === "load") controller.load(dataset.labeling_configuration);
+    else if (editor === "markSaved") controller.markSaved(dataset.labeling_configuration);
     loaded = true;
+
+    // A sweep may already be running (e.g. the page was opened mid-sweep): make
+    // sure its end refreshes the counts too.
+    if (dataset.syncing_stats) datasetStatsSync.start(refreshCounts);
   }
 
   async function reload(): Promise<void> {
     await fetchData();
   }
 
+  /** Refresh the dataset's counts after a sweep ends, leaving the editor alone. */
+  function refreshCounts(): void {
+    void fetchData({ editor: "keep" });
+  }
+
+  /** Start polling the sweep, then reload the counts once it ends. */
+  function startStatsSync(): void {
+    datasetStatsSync.start(refreshCounts);
+  }
+
   /** A stale base / expected version: the page must reload to see the latest. */
   async function showReloadMessage(): Promise<void> {
     const choice = await showConfirmModal({
       title: "This page is out of date",
-      description: "The version changed since this page was loaded. Reload to see the latest version.",
+      description: "The version changed since this page was loaded. Reloading discards your unsaved edits.",
       confirmLabel: "Reload",
       destructive: false,
     });
     if (choice === ConfirmModalChoice.Confirm) await reload();
   }
 
-  function showFixConfigFirst(): void {
+  function showFixConfigFirst(error?: unknown): void {
+    const errors = error ? invalidConfigErrors(error) : [];
     showToast.error({
       title: "Fix the config first",
-      description: "This config fails the schema. Fix it and save before copying, applying or saving it as a template.",
+      description: errors.length
+        ? `This config fails the schema: ${errors.join("; ")}. Fix it and save before copying, applying or saving it as a template.`
+        : "This config fails the schema. Fix it and save before copying, applying or saving it as a template.",
     });
   }
 
@@ -212,11 +231,11 @@
         { showErrorToast: false },
       );
 
-      await reload();
+      await fetchData({ editor: "markSaved" });
       $refetches.entries.list = new Date();
       clearCache(resourcePath(entryStatsBasePath, null, undefined));
       clearCache(resourcePath(entriesBasePath, null, undefined));
-      if (dataset?.syncing_stats) datasetStatsSync.start();
+      startStatsSync();
 
       showToast.success({
         title: "Label configurations updated",
@@ -233,12 +252,22 @@
   async function applyLatest(): Promise<void> {
     if (!dataset || !template?.latest_version_id) return;
 
+    if (controller.hasUnsavedChanges) {
+      const choice = await showConfirmModal({
+        title: "Unsaved changes",
+        description: "Applying the latest version will discard your unsaved changes. Continue?",
+        confirmLabel: "Discard and apply",
+      });
+      if (choice === ConfirmModalChoice.Cancel) return;
+    }
+
     applying = true;
     try {
       await labelConfigVersionDataSource.apply(template.latest_version_id, [
         { id: datasetId, expected_version_id: dataset.label_config_version_id },
       ]);
       await reload();
+      startStatsSync();
       showToast.success({ title: "Version applied", description: "This dataset now uses the latest version." });
     } catch (error) {
       if (isStaleError(error)) await showReloadMessage();
@@ -304,6 +333,7 @@
       try {
         await labelConfigVersionDataSource.apply(newVersionId, [{ id: datasetId, expected_version_id: baseVersionId }]);
         await reload();
+        startStatsSync();
         showToast.success({
           title: "Template updated",
           description: "The template and this dataset have been updated.",
@@ -340,10 +370,11 @@
         { id: datasetId, expected_version_id: dataset.label_config_version_id },
       ]);
       await reload();
+      startStatsSync();
       showToast.success({ title: "Template applied", description: `This dataset now uses "${target.name}".` });
     } catch (error) {
       if (isStaleError(error)) await showReloadMessage();
-      else if (isInvalidConfigError(error)) showFixConfigFirst();
+      else if (isInvalidConfigError(error)) showFixConfigFirst(error);
       else showActionFailedToast(error);
     } finally {
       applying = false;
@@ -496,15 +527,6 @@
         </AlertDescription>
       </Alert>
     {/if}
-
-    {#if ownVersions.length > 0}
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Own versions</span>
-        {#each ownVersions as version (version.id)}
-          <Badge variant="outline">v{version.version}</Badge>
-        {/each}
-      </div>
-    {/if}
   </div>
 
   <LabelConfigEditor
@@ -526,6 +548,7 @@
     bind:open={saveAsTemplateOpen}
     onSaved={async () => {
       await reload();
+      startStatsSync();
     }}
   />
 {/await}

@@ -4,6 +4,7 @@
   import Tooltips from "$lib/components/ui/Tooltips/Tooltips.svelte";
 
   import { pluralizeUnit } from "$lib/utils/unit";
+  import { getDriver } from "$lib/state/driver.svelte";
 
   import type { IImageAnnotationRecord } from "$lib/types";
   import type { ILabelConfigIssue } from "$idah/v2/types";
@@ -19,19 +20,19 @@
     live.filter((a) => a.label_config_has_errors !== true && (a.label_config_issues?.length ?? 0) > 0).length,
   );
 
-  /** The stored issue codes of a severity, deduplicated and sorted. */
-  function codes(severity: ILabelConfigIssue["severity"]): string[] {
+  /** The readable labels of the stored issues of a severity, deduplicated and sorted. */
+  function labels(severity: ILabelConfigIssue["severity"]): string[] {
     const seen = new Set<string>();
     for (const ann of live) {
       for (const issue of ann.label_config_issues ?? []) {
-        if (issue.severity === severity) seen.add(issue.code);
+        if (issue.severity === severity) seen.add(getDriver().labelConfigIssueLabel(issue.code));
       }
     }
     return [...seen].sort();
   }
 
-  const errorCodes = $derived(codes("error"));
-  const warningCodes = $derived(codes("warning"));
+  const errorLabels = $derived(labels("error"));
+  const warningLabels = $derived(labels("warning"));
 </script>
 
 {#if errorCount > 0 || warningCount > 0}
@@ -54,11 +55,11 @@
         {#if warningCount > 0}
           <span>{warningCount} annotation {pluralizeUnit(warningCount, "warning")}</span>
         {/if}
-        {#if errorCodes.length > 0}
-          <span>Errors: {errorCodes.join(", ")}</span>
+        {#if errorLabels.length > 0}
+          <span>Errors: {errorLabels.join(", ")}</span>
         {/if}
-        {#if warningCodes.length > 0}
-          <span>Warnings: {warningCodes.join(", ")}</span>
+        {#if warningLabels.length > 0}
+          <span>Warnings: {warningLabels.join(", ")}</span>
         {/if}
       </div>
     {/snippet}

@@ -24,8 +24,12 @@
     modality: string;
     /** Current dataset id, excluded from the target list. */
     datasetId?: string;
+    /** Datasets to preselect when the modal opens (e.g. those on an older version). */
+    preselected?: DatasetRecord[];
+    /** Called after a successful apply, so the host can reload its data. */
+    onApplied?: () => void | Promise<void>;
   }
-  let { action, open = $bindable(), title, versionId, modality, datasetId }: Props = $props();
+  let { action, open = $bindable(), title, versionId, modality, datasetId, preselected, onApplied }: Props = $props();
 
   // Variables
   const resource: Resource = "dataset:datasets";
@@ -37,6 +41,21 @@
   // The selected datasets' records, so each apply carries the version it was shown on.
   let selectedRecords = $state<Array<DatasetRecord>>([]);
   let selectAll = $state(false);
+
+  // Seed the selection when the modal opens, once per open.
+  let seededForOpen = $state(false);
+  $effect(() => {
+    if (!open) {
+      seededForOpen = false;
+      return;
+    }
+    if (seededForOpen) return;
+    seededForOpen = true;
+    if (preselected && preselected.length > 0) {
+      selectedDatasets = preselected.map((dataset) => dataset.id);
+      selectedRecords = [...preselected];
+    }
+  });
 
   // Functions
   function closeThisModal(): void {
@@ -59,7 +78,7 @@
       if (selectAll) {
         const allDatasetsRes = await datasetsBackendDataSource.list({
           fields: {
-            [DatasetRecord.type]: ["id", "label_config_version_id"],
+            [DatasetRecord.type]: ["id", "name", "label_config_version_id"],
           },
           filters: {
             project_id: projectId,
@@ -90,6 +109,7 @@
         title: "Version applied",
         description: "The selected datasets now use this version.",
       });
+      await onApplied?.();
     } catch (error) {
       submitting = false;
       showActionFailedToast(error);
@@ -128,7 +148,7 @@
             modality,
           },
           fields: {
-            [DatasetRecord.type]: ["id", "label_config_version_id"],
+            [DatasetRecord.type]: ["id", "name", "label_config_version_id"],
           },
           sort: ["name"],
         }}

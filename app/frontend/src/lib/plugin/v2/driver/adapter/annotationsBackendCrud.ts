@@ -2,9 +2,17 @@
 
 import { JsonRpcDatasource } from "@/data/jsonrpc";
 import { annotationsBackendDataSource, type AnnotationRecord } from "@/data/model/dataset/annotations/record";
-import type { IAnnotationRecord, IAnnotationsDriverV2, IChangesQuery, IChangesResult, IFilter } from "../../types";
+import type {
+  IAnnotationRecord,
+  IAnnotationsDriverV2,
+  IChangesQuery,
+  IChangesResult,
+  IFilter,
+  ILabelConfigCheckUpdate,
+} from "../../types";
 import type { ICrudDriver } from "./idb-driver";
 import { createChangesAdapter, type ChangesAdapter } from "./changes";
+import { labelConfigCheckFieldsFromResponse } from "./write-response";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -132,8 +140,15 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
     private rpc: JsonRpcDatasource,
     changes?: ChangesAdapter,
     private onWriteResponse?: (response: unknown) => void,
+    private onLabelConfigCheckUpdated?: (update: ILabelConfigCheckUpdate) => void,
   ) {
     this.changesAdapter = changes ?? createChangesAdapter(entryId);
+  }
+
+  /** Hand a create/update response's check fields to the caller (no local cache here). */
+  private emitCheckUpdate(id: string, response: unknown): void {
+    const fields = labelConfigCheckFieldsFromResponse(response);
+    if (fields) this.onLabelConfigCheckUpdated?.({ id, ...fields });
   }
 
   registerField(name: string, fn: (ann: IAnnotationRecord) => unknown): void {
@@ -196,6 +211,7 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
 
     const response = await this.rpc.call({ method: "update", params: { id, entry_id: this.entryId, ...payload } });
     this.onWriteResponse?.(response);
+    this.emitCheckUpdate(id, response);
   }
 
   async delete(id: string): Promise<void> {
@@ -220,6 +236,7 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
       },
     });
     this.onWriteResponse?.(result);
+    this.emitCheckUpdate(data.id, result);
     return result as unknown as IAnnotationRecord;
   }
 

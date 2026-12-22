@@ -18,6 +18,7 @@
     setLabelConfigController,
     type LabelConfigController,
   } from "@/components/app/datasets/labels/label-config-controller.svelte";
+  import { groupConfigKeys } from "@/components/app/datasets/labels/label-config-groups";
   import ApplyToDatasetsModal from "@/components/app/datasets/labels/overlays/apply-to-datasets-modal.svelte";
   import DropdownMenus from "@/components/app/dropdown-menus/dropdown-menus.svelte";
   import Tooltips from "@/components/app/tooltips/tooltips.svelte";
@@ -73,29 +74,9 @@
 
   let orderedConfigKeys = $derived(controller.getOrderedConfigKeys(labelConfig));
 
-  /** Group label for a config key: "Shapes", "Tagging", or null for unknown. */
-  function getConfigGroupLabel(labelConfigKey: string): string | null {
-    if (labelConfigKey === "entry:root") return "Tagging";
-    const shapeKey = labelConfigKey.split(":").slice(1).join(":");
-    if (shapeKey in shapes) return "Shapes";
-    if (shapeKey in tagging) return "Tagging";
-    return null;
-  }
-
-  /** Config keys grouped by their section, preserving display order. */
-  let orderedConfigGroups = $derived.by(() => {
-    const groups: Array<{ group: string | null; keys: string[] }> = [];
-    for (const key of orderedConfigKeys) {
-      const group = getConfigGroupLabel(key);
-      const last = groups[groups.length - 1];
-      if (last && last.group === group) {
-        last.keys.push(key);
-      } else {
-        groups.push({ group, keys: [key] });
-      }
-    }
-    return groups;
-  });
+  /** Config keys grouped by their section (one group per section, in the order
+   *  the sections first appear). */
+  let orderedConfigGroups = $derived(groupConfigKeys(orderedConfigKeys, shapes, tagging));
 
   /** Drag-and-drop reorder state for the shape (configuration) list. */
   let shapeDragState = $state<{

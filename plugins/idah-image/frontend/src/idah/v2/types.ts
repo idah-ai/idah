@@ -354,6 +354,20 @@ export interface ILabelConfigIssue {
 }
 
 /**
+ * The read-only label-config check fields a create/update write response can
+ * carry, plus the annotation they belong to. Emitted by
+ * `IIdahDriverV2#onLabelConfigCheckUpdated` after they were written into the
+ * tool's cache.
+ */
+export interface ILabelConfigCheckUpdate {
+  id: string;
+  label_config_version_id?: string | null;
+  label_config_checked_version_id?: string | null;
+  label_config_issues?: ILabelConfigIssue[] | null;
+  label_config_has_errors?: boolean | null;
+}
+
+/**
  * A raw annotation record as stored and returned by the driver.
  *
  * Generic over two type parameters to mirror the DB structure:
@@ -495,6 +509,19 @@ export interface IAnnotationChange {
   changed_at: number;
   /** Diff payload: [op, path, old, new] entries. Only set when `fields` includes "changes". */
   changes?: ["+" | "-" | "~", string, unknown, unknown][];
+  /**
+   * The label-config versions this row's `changes` reference, keyed by version
+   * id, resolved to their number, owner and (for a template version) the
+   * template's name. A version that no longer exists is absent.
+   */
+  label_config_versions?: Record<string, ILabelConfigVersionLabel> | null;
+}
+
+/** One resolved label-config version referenced by a history row. */
+export interface ILabelConfigVersionLabel {
+  version: number;
+  owner: "template" | "dataset";
+  template_name: string | null;
 }
 
 /**
@@ -533,7 +560,8 @@ export type IAnnotationChangeField =
   | "op"
   | "version"
   | "changed_at"
-  | "changes";
+  | "changes"
+  | "label_config_versions";
 
 export interface IChangesResult {
   items: IAnnotationChange[];
@@ -931,6 +959,19 @@ export interface IIdahDriverV2<ShapeArgs = Record<string, unknown>, Properties =
    * type fails every format check.
    */
   conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean;
+
+  /**
+   * The display label for a stored label-config issue code (e.g. "Label not
+   * found"). Unknown codes fall back to the code itself.
+   */
+  labelConfigIssueLabel(code: string): string;
+
+  /**
+   * Fired after a create/update response's label-config check fields were
+   * written into the tool's cache, so a plugin can refresh the affected
+   * annotation's row (its error icon and the entry statistics).
+   */
+  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe;
 
   // ── Sub-modules ───────────────────────────────────────────────────────
   readonly command: ICommandDriverV2;

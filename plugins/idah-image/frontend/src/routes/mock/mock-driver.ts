@@ -17,6 +17,7 @@ import type {
   IChangesQuery,
   IChangesResult,
   IIdahDriverV2,
+  ILabelConfigCheckUpdate,
   IMediaInfo,
   IModeEvent,
   INoteAnchor,
@@ -593,6 +594,7 @@ export class IdahDriverV2 implements IIdahDriverV2<IImageAnnotationShape, IImage
   private modeChangeListeners: Set<(event: IModeEvent) => void> = new Set();
   private syncChangeListeners: Set<(event: ISyncEvent) => void> = new Set();
   private syncErrorListeners: Set<(event: ISyncErrorEvent) => void> = new Set();
+  private labelConfigCheckListeners: Set<(update: ILabelConfigCheckUpdate) => void> = new Set();
 
   constructor() {
     // Seed stores
@@ -804,6 +806,26 @@ export class IdahDriverV2 implements IIdahDriverV2<IImageAnnotationShape, IImage
       default:
         return false;
     }
+  }
+
+  /** Mirrors the host label map (the mock stands in for the host driver). */
+  labelConfigIssueLabel(code: string): string {
+    const labels: Record<string, string> = {
+      unknown_tool: "Unknown tool",
+      unknown_category: "Label not found",
+      unknown_property: "Unknown property",
+      type_mismatch: "Wrong value type",
+      unknown_option: "Unknown option",
+      out_of_range: "Out of range",
+      missing_required: "Missing required value",
+      hidden_value: "Hidden value (warning)",
+    };
+    return labels[code] ?? code;
+  }
+
+  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe {
+    this.labelConfigCheckListeners.add(cb);
+    return () => this.labelConfigCheckListeners.delete(cb);
   }
 
   // ── Mode management ───────────────────────────────────────────────────

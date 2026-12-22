@@ -588,6 +588,7 @@ let _annotations: AnnotationDataStore | null = $state(null);
 
 let _noteList: INoteRecord[] = $state([]);
 let _unsubNotes: (() => void) | null = null;
+let _unsubLabelConfigCheck: (() => void) | null = null;
 
 // ── Deleted-annotation map ────────────────────────────────────────────────
 // In-memory lookup from annotation id to its last known record (shape,
@@ -638,6 +639,18 @@ export function initDataStores(): void {
     _noteList = notes;
   });
 
+  // A save's response carries the annotation's new check result; merge it into
+  // the cached row so the error icon and the entry statistics update without
+  // reopening the entry. Only the check fields are taken, never the user's.
+  _unsubLabelConfigCheck = d.onLabelConfigCheckUpdated((update) => {
+    const store = _annotations;
+    if (!store) return;
+    const item = store.items.find((a) => a.id === update.id);
+    if (!item) return;
+    const { id: _id, ...fields } = update;
+    store.upsert({ ...item, ...fields });
+  });
+
   // Load the entry's tombstones so note markers and the History panel can keep
   // showing soft-deleted annotations.
   void loadDeletedAnnotations();
@@ -649,6 +662,8 @@ export function initDataStores(): void {
 export function destroyDataStores(): void {
   _unsubNotes?.();
   _unsubNotes = null;
+  _unsubLabelConfigCheck?.();
+  _unsubLabelConfigCheck = null;
   _annotations = null;
   _noteList = [];
 }
