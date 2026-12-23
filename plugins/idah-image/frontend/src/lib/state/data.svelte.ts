@@ -173,6 +173,14 @@ function syncSelectionOnDelete(deletedId: string): void {
   }
 }
 
+// Ids of annotations this tab created or updated since the last sync settle.
+// Their check result arrives in the write response and is written into the
+// host's cache; when the queue drains we read the four `label_config_*` fields
+// back and upsert them into this store, so the error icon and the entry
+// statistics update without a reopen. Only those fields are taken — never the
+// user's own fields.
+const pendingCheckIds = new Set<string>();
+
 export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataStore {
   const store = createDataStore<AnnotationItem>(async () => {
     const items = await driver.fetch();
@@ -238,6 +246,9 @@ export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataS
         store.remove(id);
         throw new Error("Failed to create annotation");
       }
+      // The create response carries this annotation's check result; read it back
+      // once the queue settles (see refreshLabelConfigChecks).
+      pendingCheckIds.add(id);
       return item;
     },
 
@@ -291,6 +302,9 @@ export function createAnnotationStore(driver: AnnotationDriver): AnnotationDataS
         if (old) originalUpsert(old);
         throw new Error("Failed to update annotation");
       }
+      // The update response carries this annotation's check result; read it back
+      // once the queue settles (see refreshLabelConfigChecks).
+      pendingCheckIds.add(item.id);
     },
 
     async setShape(annotationId: string, key: string, value: object | null): Promise<void> {
@@ -588,7 +602,7 @@ let _annotations: AnnotationDataStore | null = $state(null);
 
 let _noteList: INoteRecord[] = $state([]);
 let _unsubNotes: (() => void) | null = null;
-let _unsubLabelConfigCheck: (() => void) | null = null;
+let _unsubSync: (() => void) | null = null;
 
 // ── Deleted-annotation map ────────────────────────────────────────────────
 // In-memory lookup from annotation id to its last known record (shape,
@@ -639,16 +653,13 @@ export function initDataStores(): void {
     _noteList = notes;
   });
 
-  // A save's response carries the annotation's new check result; merge it into
-  // the cached row so the error icon and the entry statistics update without
-  // reopening the entry. Only the check fields are taken, never the user's.
-  _unsubLabelConfigCheck = d.onLabelConfigCheckUpdated((update) => {
-    const store = _annotations;
-    if (!store) return;
-    const item = store.items.find((a) => a.id === update.id);
-    if (!item) return;
-    const { id: _id, ...fields } = update;
-    store.upsert({ ...item, ...fields });
+  // A save's response carries the annotation's new check result, which the host
+  // writes into its cache. When the write queue settles, read the four
+  // `label_config_*` fields back for the ids this tab wrote and upsert them into
+  // this store, so the error icon and the entry statistics update without
+  // reopening the entry. Only those fields are taken, never the user's.
+  _unsubSync = d.onSyncChange((event) => {
+    if (event.queued === 0) void refreshLabelConfigChecks();
   });
 
   // Load the entry's tombstones so note markers and the History panel can keep
@@ -658,12 +669,48 @@ export function initDataStores(): void {
   // onFocusNote is registered in NoteMarkers.svelte onMount
 }
 
+/**
+ * Read the four `label_config_*` fields back for the annotations this tab wrote
+ * since the last settle, and upsert only those fields into the store. The host
+ * writes the check result into its cache from the write response; this picks it
+ * up so the error icon and the entry statistics update without a reopen.
+ *
+ * The filter does not support an id list, so the entry's annotations are fetched
+ * and the recorded ids picked out. A failed read keeps the ids for the next
+ * settle.
+ */
+async function refreshLabelConfigChecks(): Promise<void> {
+  const store = _annotations;
+  if (!store || pendingCheckIds.size === 0) return;
+  const ids = new Set(pendingCheckIds);
+  pendingCheckIds.clear();
+  try {
+    const records = await getDriver().annotations.fetch();
+    for (const record of records) {
+      if (!ids.has(record.id)) continue;
+      const item = store.items.find((a) => a.id === record.id);
+      if (!item) continue;
+      store.upsert({
+        ...item,
+        label_config_version_id: record.label_config_version_id,
+        label_config_checked_version_id: record.label_config_checked_version_id,
+        label_config_issues: record.label_config_issues,
+        label_config_has_errors: record.label_config_has_errors,
+      });
+    }
+  } catch {
+    // Offline: keep whatever we have and retry on the next settle.
+    for (const id of ids) pendingCheckIds.add(id);
+  }
+}
+
 /** Cleanup note subscriptions — call from plugin.close(). */
 export function destroyDataStores(): void {
   _unsubNotes?.();
   _unsubNotes = null;
-  _unsubLabelConfigCheck?.();
-  _unsubLabelConfigCheck = null;
+  _unsubSync?.();
+  _unsubSync = null;
+  pendingCheckIds.clear();
   _annotations = null;
   _noteList = [];
 }

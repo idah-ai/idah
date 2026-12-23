@@ -11,6 +11,7 @@
   import { cn } from "$lib/utils";
   import { categoryForShape, categoryValueToLabel } from "$lib/utils/annotation";
   import { getDriver } from "$lib/state/driver.svelte";
+  import { labelConfigIssueLabel } from "$lib/utils/label-config-issue-labels";
   import { getAnnotationActions } from "$lib/components/App/SelectionPanel/menus";
   import { resolveAnnotationLabel } from "$lib/utils/label";
   import { selection } from "$lib/state/selection.svelte";
@@ -32,7 +33,7 @@
     ...new Set(
       (annotation.label_config_issues ?? [])
         .filter((issue) => issue.severity === "error")
-        .map((issue) => getDriver().labelConfigIssueLabel(issue.code)),
+        .map((issue) => labelConfigIssueLabel(issue.code)),
     ),
   ]);
   const hasErrors = $derived(annotation.label_config_has_errors === true || isOrphan);

@@ -1,19 +1,20 @@
-import { getDriver } from "$lib/state/driver.svelte";
-
 import type { IConfigProperty, IConfigPropertyFormat } from "$idah/v2/types";
 
 /**
  * Check that all required properties have values.
  * Properties are expected to already be filtered by visibility via the driver.
- *
- * Delegates to the host shared check module through the driver contract, so the
- * server and the client agree (quirks included).
  */
 export function requiredFullfilled(
   value: Record<string, unknown> | undefined,
   properties: IConfigProperty[] = [],
 ): boolean {
-  return getDriver().requiredFullfilled(value, properties);
+  return properties
+    .filter((p) => p.required)
+    .every(
+      (p) =>
+        (value?.[p.id] as string | number | boolean | string[] | undefined) != undefined &&
+        conformToformat(value?.[p.id] as string | number | boolean | string[] | undefined, p),
+    );
 }
 
 export function propertyFullfilled(value: string | number | string[] | boolean | undefined, property: IConfigProperty) {
@@ -22,19 +23,9 @@ export function propertyFullfilled(value: string | number | string[] | boolean |
     : value == undefined || conformToformat(value, property);
 }
 
-/**
- * Whether a value conforms to a property's format. Delegates to the host shared
- * check module through the driver contract.
- */
-export function conformToformat(
-  value: string | number | string[] | boolean | undefined,
-  property: IConfigProperty,
-): boolean {
-  return getDriver().conformToformat(value, property);
-}
-
-// Per-key format validators, kept only for the error-message detail
-// `formatConformity` renders. The pass/fail check itself is the host module's.
+// Per-key format validators, shared by `conformToformat` (the pass/fail check)
+// and `formatConformity` (the error-message detail). One list, so the two can't
+// disagree.
 const formatValidators = new Map([
   [
     "text",
@@ -93,6 +84,29 @@ const formatValidators = new Map([
   ],
 ]);
 
+/**
+ * Whether a value conforms to a property's format. An unknown type fails every
+ * format check.
+ */
+export function conformToformat(
+  value: string | number | string[] | boolean | undefined,
+  propertyField: IConfigProperty,
+): boolean {
+  const validator = formatValidators.get(propertyField.type);
+
+  if (!validator) return false;
+
+  return Object.entries(propertyField.format).every(
+    ([k, _v]: [k: string, _v: string | number | Array<{ id: string; label: string }>]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const fn = (validator as Record<string, any>)[k];
+      if (!fn) return true;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (fn as (v: any, fmt: IConfigPropertyFormat) => boolean)(value, propertyField.format);
+    },
+  );
+}
+
 export function formatConformity(
   value: string | number | string[] | boolean | undefined,
   propertyField: IConfigProperty,
@@ -106,7 +120,9 @@ export function formatConformity(
   }
 
   for (const [k] of Object.entries(propertyField.format)) {
-    const fn = validator?.[k as keyof typeof validator];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fn = (validator as Record<string, any>)?.[k];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (!fn || !(fn as (v: any, fmt: IConfigPropertyFormat) => boolean)(value, propertyField.format)) {
       if (k === "options") {
         result.push([k, propertyField.format[k as "options"]?.map((o) => o.label)]);

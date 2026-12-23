@@ -34,6 +34,7 @@
   import ContextMenu from "$lib/components/App/ContextMenu/ContextMenu.svelte";
   import DebugConsole from "$lib/components/App/DebugConsole.svelte";
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
+  import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
   import ShapesContainer, { type OnAddNewNoteParams } from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
   import Video from "$lib/components/App/Viewport/Video.svelte";
   import VideoCanvas from "$lib/components/App/Viewport/VideoCanvas.svelte";
@@ -112,7 +113,7 @@
       getDriver().getFilteredConfig(shapeSelectionArgs[0], { category: pendingCategory, properties: pendingValue })
         ?.properties ?? [];
 
-    return getDriver().requiredFullfilled(pendingValue, properties);
+    return requiredFullfilled(pendingValue, properties);
   });
 
   let length = $state(0);
@@ -292,7 +293,7 @@
     if (!editable) return;
 
     const effectiveProperties = properties ?? annotationValue.properties;
-    let requirementFullfilled = getDriver().requiredFullfilled(
+    let requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
     );
@@ -448,7 +449,7 @@
 
       if (
         getDriver().config[type]?.values.some((v) => v.id == annotation_category_from) &&
-        getDriver().requiredFullfilled(
+        requiredFullfilled(
           annotation_properties_from,
           getDriver().getFilteredConfig(type, {
             category: annotation_category_from,
@@ -521,7 +522,7 @@
     // Only create/update when the category + required properties are valid.
     const properties =
       getDriver().getFilteredConfig(ENTRY_ROOT, value as unknown as Record<string, unknown>)?.properties ?? [];
-    if (!getDriver().requiredFullfilled(value.properties, properties)) return false;
+    if (!requiredFullfilled(value.properties, properties)) return false;
     const items = (data.annotations?.items ?? []) as unknown as IVideoAnnotationRecord[];
     const resolution = resolveEntryRoot(items, value);
     if (resolution.action === "update") {
@@ -541,7 +542,7 @@
     // Only create/update when the category + required properties are valid.
     const properties =
       getDriver().getFilteredConfig(VIDEO_FRAME, value as unknown as Record<string, unknown>)?.properties ?? [];
-    if (!getDriver().requiredFullfilled(value.properties, properties)) return false;
+    if (!requiredFullfilled(value.properties, properties)) return false;
     const frame = viewport.video.currentFrame.value;
     const items = (data.annotations?.items ?? []) as unknown as IVideoAnnotationRecord[];
     const resolution = resolveFrame(items, frame, value.category, value);
@@ -560,7 +561,7 @@
     // Editing must satisfy the same required-field gate as creation.
     const properties =
       getDriver().getFilteredConfig(VIDEO_FRAME, value as unknown as Record<string, unknown>)?.properties ?? [];
-    if (!getDriver().requiredFullfilled(value.properties, properties)) return false;
+    if (!requiredFullfilled(value.properties, properties)) return false;
     updateAnnotationValue(ann, value.category, value.properties);
     return true;
   }

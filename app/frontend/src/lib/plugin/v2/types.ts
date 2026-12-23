@@ -385,20 +385,6 @@ export interface ILabelConfigIssue {
   path?: string;
 }
 
-/**
- * The read-only label-config check fields a create/update write response can
- * carry, plus the annotation they belong to. Emitted by
- * `IIdahDriverV2#onLabelConfigCheckUpdated` after they were written into the
- * tool's cache.
- */
-export interface ILabelConfigCheckUpdate {
-  id: string;
-  label_config_version_id?: string | null;
-  label_config_checked_version_id?: string | null;
-  label_config_issues?: ILabelConfigIssue[] | null;
-  label_config_has_errors?: boolean | null;
-}
-
 export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properties = Record<string, unknown>> {
   id: string;
 
@@ -1192,37 +1178,6 @@ export interface IIdahDriverV2<ShapeArgs = Record<string, unknown>, Properties =
    * by visibility rules against the given value.
    */
   getFilteredConfig(shapeType: string, value: Record<string, unknown>, objectName?: string): IShapeConfig | undefined;
-
-  // ── Label configuration check (host shared module) ─────────────────────
-
-  /**
-   * Whether every required property in `properties` has a value that conforms
-   * to its format. Properties are expected to already be filtered by visibility
-   * (see `getFilteredConfig`). This is the single host implementation the plugins
-   * call; it keeps today's plugin behaviour, quirks included.
-   */
-  requiredFullfilled(value: Record<string, unknown> | undefined, properties?: IConfigProperty[]): boolean;
-
-  /**
-   * Whether a value conforms to a property's format. A property with an unknown
-   * type fails every format check. Single host implementation (see
-   * `requiredFullfilled`).
-   */
-  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean;
-
-  /**
-   * The display label for a stored label-config issue code (e.g. "Label not
-   * found"). Unknown codes fall back to the code itself. The single host source
-   * of the labels, so the plugins' tooltips and the stats modal agree.
-   */
-  labelConfigIssueLabel(code: string): string;
-
-  /**
-   * Fired after a create/update response's label-config check fields were
-   * written into the tool's cache, so a plugin can refresh the affected
-   * annotation's row (its error icon and the entry statistics).
-   */
-  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe;
 
   // ── Sub-modules ───────────────────────────────────────────────────────
   readonly command: ICommandDriverV2;

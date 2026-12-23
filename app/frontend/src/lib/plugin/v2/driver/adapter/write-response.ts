@@ -11,10 +11,15 @@
 // record is left as is.
 // ---------------------------------------------------------------------------
 
-import type { IAnnotationRecord, ILabelConfigCheckUpdate } from "../../types";
+import type { IAnnotationRecord } from "../../types";
 
 /** The read-only label-config check fields a write response can carry. */
-export type LabelConfigCheckFields = Omit<ILabelConfigCheckUpdate, "id">;
+export interface LabelConfigCheckFields {
+  label_config_version_id?: string | null;
+  label_config_checked_version_id?: string | null;
+  label_config_issues?: IAnnotationRecord["label_config_issues"];
+  label_config_has_errors?: boolean | null;
+}
 
 const CHECK_FIELDS = [
   "label_config_version_id",

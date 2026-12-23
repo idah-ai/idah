@@ -2,10 +2,10 @@
 // label-config-issue-labels.ts — human-readable labels for the check codes.
 // ---------------------------------------------------------------------------
 //
-// The single source of the display labels for the codes `AnnotationValidator`
-// stores (label_config_issue.<code>.count). Used by the entry-stats modal and,
-// through the driver contract (`IIdahDriverV2#labelConfigIssueLabel`), by the
-// plugins' error tooltips.
+// The display labels for the codes `AnnotationValidator` stores
+// (label_config_issue.<code>.count). Used by the entry-stats modal. The wording
+// is pinned by common/data/label_config_issue_labels.json; the test asserts this
+// copy equals it. Each plugin keeps its own copy for its error tooltips.
 
 /** The display label for each stored issue code. */
 export const LABEL_CONFIG_ISSUE_LABELS: Record<string, string> = {

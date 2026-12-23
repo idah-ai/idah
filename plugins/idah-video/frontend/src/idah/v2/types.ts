@@ -354,20 +354,6 @@ export interface ILabelConfigIssue {
 }
 
 /**
- * The read-only label-config check fields a create/update write response can
- * carry, plus the annotation they belong to. Emitted by
- * `IIdahDriverV2#onLabelConfigCheckUpdated` after they were written into the
- * tool's cache.
- */
-export interface ILabelConfigCheckUpdate {
-  id: string;
-  label_config_version_id?: string | null;
-  label_config_checked_version_id?: string | null;
-  label_config_issues?: ILabelConfigIssue[] | null;
-  label_config_has_errors?: boolean | null;
-}
-
-/**
  * A raw annotation record as stored and returned by the driver.
  *
  * Generic over two type parameters to mirror the DB structure:
@@ -993,33 +979,6 @@ export interface IIdahDriverV2<ShapeArgs = Record<string, unknown>, Properties =
    * by visibility rules against the given value.
    */
   getFilteredConfig(shapeType: string, value: Record<string, unknown>): IShapeConfig | undefined;
-
-  // ── Label configuration check (host shared module) ─────────────────────
-
-  /**
-   * Whether every required property in `properties` has a value that conforms
-   * to its format (the single host implementation; quirks included).
-   */
-  requiredFullfilled(value: Record<string, unknown> | undefined, properties?: IConfigProperty[]): boolean;
-
-  /**
-   * Whether a value conforms to a property's format. A property with an unknown
-   * type fails every format check.
-   */
-  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean;
-
-  /**
-   * The display label for a stored label-config issue code (e.g. "Label not
-   * found"). Unknown codes fall back to the code itself.
-   */
-  labelConfigIssueLabel(code: string): string;
-
-  /**
-   * Fired after a create/update response's label-config check fields were
-   * written into the tool's cache, so a plugin can refresh the affected
-   * annotation's row (its error icon and the entry statistics).
-   */
-  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe;
 
   // ── Sub-modules ───────────────────────────────────────────────────────
   readonly command: ICommandDriverV2;

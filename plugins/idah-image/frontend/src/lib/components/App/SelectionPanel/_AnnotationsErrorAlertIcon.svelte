@@ -4,7 +4,7 @@
   import Tooltips from "$lib/components/ui/Tooltips/Tooltips.svelte";
 
   import { pluralizeUnit } from "$lib/utils/unit";
-  import { getDriver } from "$lib/state/driver.svelte";
+  import { labelConfigIssueLabel } from "$lib/utils/label-config-issue-labels";
 
   import type { IImageAnnotationRecord } from "$lib/types";
   import type { ILabelConfigIssue } from "$idah/v2/types";
@@ -25,7 +25,7 @@
     const seen = new Set<string>();
     for (const ann of live) {
       for (const issue of ann.label_config_issues ?? []) {
-        if (issue.severity === severity) seen.add(getDriver().labelConfigIssueLabel(issue.code));
+        if (issue.severity === severity) seen.add(labelConfigIssueLabel(issue.code));
       }
     }
     return [...seen].sort();

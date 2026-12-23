@@ -28,7 +28,6 @@ import type {
   IModeEvent,
   ISyncEvent,
   ISyncErrorEvent,
-  ILabelConfigCheckUpdate,
   IShortcut,
   IEntryWorkTime,
   ICommandStackEntry,
@@ -820,7 +819,6 @@ export class IdahDriverV2 implements IIdahDriverV2<IVideoAnnotationShape, IVideo
   private modeChangeListeners: Set<(event: IModeEvent) => void> = new Set();
   private syncChangeListeners: Set<(event: ISyncEvent) => void> = new Set();
   private syncErrorListeners: Set<(event: ISyncErrorEvent) => void> = new Set();
-  private labelConfigCheckListeners: Set<(update: ILabelConfigCheckUpdate) => void> = new Set();
 
   constructor() {
     // Seed stores
@@ -1008,70 +1006,6 @@ export class IdahDriverV2 implements IIdahDriverV2<IVideoAnnotationShape, IVideo
         return ast.processAST(p.visibility);
       }),
     };
-  }
-
-  // ── Label configuration check (mirrors the host shared module) ─────────
-
-  requiredFullfilled(value: Record<string, unknown> | undefined, properties: IConfigProperty[] = []): boolean {
-    return properties
-      .filter((p) => p.required)
-      .every(
-        (p) =>
-          (value?.[p.id] as string | number | boolean | string[] | undefined) != undefined &&
-          this.conformToformat(value?.[p.id] as string | number | boolean | string[] | undefined, p),
-      );
-  }
-
-  conformToformat(value: string | number | string[] | boolean | undefined, property: IConfigProperty): boolean {
-    const format = property.format ?? {};
-    const minimum = format.minimum || 0;
-    const maximum = format.maximum;
-    const optionIds = format.options?.map((o) => o.id);
-    switch (property.type) {
-      case "text": {
-        const length = (value as string)?.length || 0;
-        return length >= minimum && length <= (maximum || length);
-      }
-      case "integer": {
-        const number = (value as number) || 0;
-        return number >= minimum && number <= (maximum || number);
-      }
-      case "boolean":
-        return true;
-      case "single-select":
-        return optionIds ? optionIds.includes(value as string) : true;
-      case "multi-select": {
-        const list = value as string[];
-        const length = list?.length || 0;
-        return (
-          length >= minimum &&
-          length <= (maximum || optionIds?.length || 0) &&
-          (optionIds ? list?.every((s) => optionIds.includes(s)) : true)
-        );
-      }
-      default:
-        return false;
-    }
-  }
-
-  /** Mirrors the host label map (the mock stands in for the host driver). */
-  labelConfigIssueLabel(code: string): string {
-    const labels: Record<string, string> = {
-      unknown_tool: "Unknown tool",
-      unknown_category: "Label not found",
-      unknown_property: "Unknown property",
-      type_mismatch: "Wrong value type",
-      unknown_option: "Unknown option",
-      out_of_range: "Out of range",
-      missing_required: "Missing required value",
-      hidden_value: "Hidden value (warning)",
-    };
-    return labels[code] ?? code;
-  }
-
-  onLabelConfigCheckUpdated(cb: (update: ILabelConfigCheckUpdate) => void): Unsubscribe {
-    this.labelConfigCheckListeners.add(cb);
-    return () => this.labelConfigCheckListeners.delete(cb);
   }
 
   // ── Mode management ───────────────────────────────────────────────────

@@ -21,7 +21,6 @@ import type {
   IChangesResult,
   IFilter,
   IFilterValue,
-  ILabelConfigCheckUpdate,
   IRangeOp,
 } from "../../types";
 import { uuidv7 } from "uuidv7";
@@ -367,12 +366,6 @@ export interface IndexedDbAnnotationsDriverConfig<
    * label-config version, so the caller can notice a version change.
    */
   onWriteResponse?: (response: unknown) => void;
-  /**
-   * Invoked with the check fields a create / update response carried, after they
-   * have been written into the cached record. The caller refreshes the plugins'
-   * data with them, so the error icon and statistics update without a reopen.
-   */
-  onLabelConfigCheckUpdated?: (update: ILabelConfigCheckUpdate) => void;
 }
 
 // ─── Internal type ────────────────────────────────────────────────────────────
@@ -416,9 +409,9 @@ export const IdbBackedAnnotationsDriverAdapter = <
   };
 
   // Write the check fields a create/update response carried into the cached
-  // record — only those fields, never the user's — and hand them to the caller.
-  // A later create/update to the same annotation owns the result, so its
-  // response wins and this one is dropped.
+  // record — only those fields, never the user's. A later create/update to the
+  // same annotation owns the result, so its response wins and this one is
+  // dropped.
   const applyWriteResponse = async (id: string, seq: number, response: unknown): Promise<void> => {
     if (writeSeq.get(id) !== seq) return;
     const fields = labelConfigCheckFieldsFromResponse(response);
@@ -428,7 +421,6 @@ export const IdbBackedAnnotationsDriverAdapter = <
     const existing = await idbGet<IAnnotationRecord<Shape, Annotation>>(db, entryId, id);
     if (!existing) return;
     await idbUpsertBatch(db, entryId, [{ ...existing, ...fields }]);
-    config.onLabelConfigCheckUpdated?.({ id, ...fields });
   };
 
   const notifyWriteResult = (id: string, seq: number, op: Promise<unknown>): Promise<unknown> =>
