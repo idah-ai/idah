@@ -26,6 +26,7 @@
   import CircleHandler from "./Circle/_CircleHandler.svelte";
   import CircleScaleHandler from "./Circle/_CircleScaleHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
   import { pointInCircle } from "./Circle/utils";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
@@ -38,6 +39,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps?: Record<string, unknown>) => void;
   };
@@ -49,6 +51,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -204,6 +207,20 @@
 </script>
 
 {#if baseCenter && baseRadius > 0}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <StackHighlight>
+      <circle
+        cx={baseCenter[0] * w}
+        cy={baseCenter[1] * h}
+        r={displayRadiusPx}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+      />
+    </StackHighlight>
+  {/if}
+
   <!-- Invisible wide hit area for the body (for selection ease) -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <circle

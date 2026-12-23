@@ -10,6 +10,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import BBoxHandler from "./BoundingBox/_BBoxHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
   import {
     boundingBoxHandle,
     inverseRotatePointN,
@@ -28,6 +29,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps: Record<string, unknown>) => void;
   };
@@ -39,6 +41,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -385,6 +388,20 @@
 </script>
 
 {#if pathD}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <StackHighlight>
+      <path
+        d={pathD}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+        style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
+        style:transform="rotate({currentAngle()}rad)"
+      />
+    </StackHighlight>
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <path
