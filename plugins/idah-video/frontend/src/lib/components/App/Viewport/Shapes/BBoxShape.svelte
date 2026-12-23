@@ -7,7 +7,7 @@
   import { media } from "$lib/state/media.svelte";
   import { getInterpolatedFrame } from "$lib/utils/interpolation";
   import type { IVideoAnnotationShape } from "$lib/types";
-  import { resolveAnnotationColor } from "$lib/utils/color";
+  import { annotationFillOpacity, resolveAnnotationColor } from "$lib/utils/color";
   import { resolveShapeStyles } from "$lib/utils/styles";
   import { ui } from "$lib/state/ui.svelte";
   import {
@@ -403,7 +403,7 @@
   <path
     d={pathD}
     fill={color}
-    fill-opacity={(selected ? 0.7 : 0.4) * (ui.annotationOpacity / 100)}
+    fill-opacity={annotationFillOpacity(ui.colorMode, selected, ui.annotationOpacity)}
     stroke={color.replace("0.5", "1")}
     stroke-width={selected ? 1.5 : 1}
     style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
