@@ -112,15 +112,7 @@
     try {
       const attributes = newRecord ? serializeAccountFields(draft) : getChangedAccountFields(accountRecord, draft);
       if (!newRecord && Object.keys(attributes).length === 0) return;
-      const validated = validateData(
-        schema,
-        newRecord
-          ? { ...attributes, email: draft.email }
-          : {
-              ...attributes,
-              role_name: attributes.role_scope ? draft.role_name : attributes.role_name,
-            },
-      );
+      const validated = validateData(schema, newRecord ? { ...attributes, email: draft.email } : attributes);
 
       if (!validated.success) {
         fieldErrors = getFieldErrors(validated.error);

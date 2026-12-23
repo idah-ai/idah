@@ -132,7 +132,7 @@
         listOptions={actorOrgIds ? { filters: { id__in: actorOrgIds } } : undefined}
         searchKeyWithOperation="name__match"
         searchable
-        required
+        required={newRecord || targetRole !== "org_owner"}
         errors={fieldErrors["role_scope"]}
         values={editableOrgIds}
       >

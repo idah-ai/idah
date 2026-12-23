@@ -48,8 +48,15 @@ describe("account form values", () => {
     expect(getChangedAccountFields(user, { ...user, name: "New name" })).toEqual({ name: "New name" });
   });
 
+  it("allows clearing the last organization without requesting a role change", () => {
+    const attributes = getChangedAccountFields(owner, { ...owner, role_scope: { org: [] } });
+    expect(attributes).toEqual({ role_scope: { org: [] } });
+    expect(updateAccountSchema.safeParse(attributes).success).toBe(true);
+  });
+
   it("requires organizations on an Organization Owner invite or assignment", () => {
     expect(createAccountSchema.safeParse(owner).success).toBe(true);
+    expect(createAccountSchema.safeParse({ ...owner, role_scope: { org: [] } }).success).toBe(false);
     expect(createAccountSchema.safeParse({ ...owner, role_scope: undefined }).success).toBe(false);
     expect(updateAccountSchema.safeParse({ role_name: "org_owner", role_scope: { org: [] } }).success).toBe(false);
     expect(updateAccountSchema.safeParse({ name: "New name" }).success).toBe(true);
