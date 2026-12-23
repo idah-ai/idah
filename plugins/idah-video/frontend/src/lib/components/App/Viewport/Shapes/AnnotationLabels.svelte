@@ -65,7 +65,7 @@
   type PositionedLabel = {
     id: string;
     anchorAt: (inset: number) => [number, number];
-    lines: string[];
+    lines: { text: string; isParent: boolean }[];
     unresolved: boolean;
     displayName: string;
   };
@@ -88,7 +88,16 @@
       out.push({
         id: ann.id,
         anchorAt,
-        lines: label.unresolved ? [] : label.segments.flatMap((segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)),
+        lines: label.unresolved
+          ? []
+          : label.segments.flatMap((segment, level) => {
+              const isParent = level < label.segments.length - 1;
+              const lines = wrapText(segment, MAX_WIDTH, LABEL_FONT);
+              return lines.map((text, i) => ({
+                text: isParent && i === lines.length - 1 ? `${text} /` : text,
+                isParent,
+              }));
+            }),
         unresolved: label.unresolved,
         displayName: label.text,
       });
@@ -158,7 +167,7 @@
         style:user-select="none"
       >
         {#each label.lines as line, i (i)}
-          <tspan x={0} dy={i === 0 ? 0 : LINE_HEIGHT}>{line}</tspan>
+          <tspan x={0} dy={i === 0 ? 0 : LINE_HEIGHT} opacity={line.isParent ? 0.8 : 1}>{line.text}</tspan>
         {/each}
       </text>
     {/if}
