@@ -24,7 +24,7 @@
     truncateLength = 30,
     dataSource,
     displayKey = "name",
-    variant = "default",
+    variant = "outline",
     href,
   }: Props = $props();
 
@@ -44,11 +44,11 @@
 <div class="flex w-full gap-1">
   {#if !dataSource}
     {#each values.slice(0, maxShown) as value, index (index)}
-      <Badge {variant}>{humanize(truncate(String(value), truncateLength))}</Badge>
+      <Badge {variant} rounded="full">{humanize(truncate(String(value), truncateLength))}</Badge>
     {/each}
 
     {#if values.slice(maxShown).length}
-      <Badge {variant}>+{values.slice(maxShown).length} more...</Badge>
+      <Badge {variant} rounded="full">+{values.slice(maxShown).length} more...</Badge>
     {/if}
   {/if}
 
@@ -57,13 +57,13 @@
       <Spinner size="sm"></Spinner>
     {:then _}
       {#each records.slice(0, maxShown) as record, index (index)}
-        <Badge {variant} href={href?.(record)} class={href ? "hover:underline" : undefined}>
+        <Badge {variant} rounded="full" href={href?.(record)} class={href ? "hover:underline" : undefined}>
           {humanize(truncate(record[displayKey], truncateLength))}
         </Badge>
       {/each}
 
       {#if records.length > maxShown}
-        <Badge {variant}>+{records.length - maxShown} more...</Badge>
+        <Badge {variant} rounded="full">+{records.length - maxShown} more...</Badge>
       {/if}
     {/await}
   {/if}
