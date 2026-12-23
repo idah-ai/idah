@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { onMount } from "svelte";
+  import { get } from "svelte/store";
+
+  import { getTablePreferences } from "@/components/app/datasource-table/datasource-table.stores.svelte";
+  import { cleanAuditLogFilters } from "@/data/model/audit/logs/filters";
   import DatasourceTable from "@/components/app/datasource-table/datasource-table.svelte";
   import PageHeader from "@/components/app/page/page-header.svelte";
   import PageProvider from "@/components/app/page/page-provider.svelte";
-
   import { logColumns } from "@/components/app/audit/audits/datasource-tables/log-columns";
   import { pageBreadcrumbsStore } from "@/components/app/page/breadcrumbs/stores";
   import { LogRecord, logsBackendDataSource } from "@/data/model/audit/logs/record";
@@ -14,38 +20,49 @@
   import { OrganizationRecord, organizationsBackendDataSource } from "@/data/model/iam/organizations/record";
   import { mediaBackendDataSource, MediaRecord } from "@/data/model/media/medias/medias-record";
   import { Record } from "@/data/model/Record";
+  import { StorageTargetRecord, storageTargetsBackendDataSource } from "@/data/model/setting/storage_target/record";
   import { ExportRecord, ExportsBackendDataSource } from "@/data/model/sync/exports/record";
   import { refetches } from "@/utils/refetch";
+  import AuditLogsToolbar from "@/components/app/audit/audits/toolbars/AuditLogsToolbar.svelte";
 
   import type { CollectionResponse } from "@/data/model/types";
   import type { Hash } from "@/utils/types";
 
   // Variables
   const logDatasourceTableId = "audit-logs";
+  let tableReady = $state(false);
+
+  onMount(async () => {
+    const preferences = getTablePreferences(logDatasourceTableId);
+    const saved = get(preferences);
+    const { filters, url } = cleanAuditLogFilters(saved.filters, page.url);
+    if (Object.keys(filters).length !== Object.keys(saved.filters).length) {
+      preferences.set({ ...saved, filters });
+    }
+    if (url.href !== page.url.href) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- url comes from the current route
+      await goto(url, { replaceState: true, keepFocus: true, noScroll: true, state: page.state });
+    }
+    tableReady = true;
+  });
 
   pageBreadcrumbsStore.set([{ label: "Audit Logs" }]);
-
-  // Functions
-  // async function downloadAudits() {
-  //   const auditDataSourceTable = getTablePreferences(logDatasourceTableId);
-  //   auditDataSourceTable.subscribe((preferences) => {
-  //     console.log(preferences.filters);
-  //   });
-  // }
 
   async function onLoadSetContexts<T extends Record = LogRecord>(response: CollectionResponse<T>) {
     /** Fetch related accounts from actorAccountId */
     const actorAccountIds = Array.from(new Set(response.data.map((log) => log.actor_account_id)));
     const accounts: AccountRecord[] = [];
-    const accountsRes = await accountsBackendDataSource.list({
-      fields: {
-        [AccountRecord.type]: ["name", "email", "pciture_url"],
-      },
-      filters: {
-        id__in: actorAccountIds,
-      },
-    });
-    accounts.push(...accountsRes.data);
+    if (actorAccountIds.length) {
+      const accountsRes = await accountsBackendDataSource.list({
+        fields: {
+          [AccountRecord.type]: ["name", "email", "picture_url"],
+        },
+        filters: {
+          id__in: actorAccountIds,
+        },
+      });
+      accounts.push(...accountsRes.data);
+    }
 
     /** Dynamically fetch name, email or resource name based on the logRecord.resource_type */
     const ids: Hash = {
@@ -59,8 +76,13 @@
       entries: [],
       medias: [],
       exports: [],
+      storage_targets: [],
     };
     response.data.forEach((log) => {
+      if (log.project_id) ids["projects"].push(log.project_id);
+      if (log.dataset_id) ids["datasets"].push(log.dataset_id);
+      if (log.entry_id) ids["entries"].push(log.entry_id);
+
       switch (log.resource_type) {
         case "accounts": {
           if (["logged_in", "logged_out"].includes(log.action)) break;
@@ -109,6 +131,10 @@
           ids["exports"].push(log.resource_id);
           break;
         }
+        case "storage_targets": {
+          ids["storage_targets"].push(log.resource_id);
+          break;
+        }
         default: {
           break;
         }
@@ -122,6 +148,7 @@
     const entries: EntryRecord[] = [];
     const medias: MediaRecord[] = [];
     const exports: ExportRecord[] = [];
+    const storageTargets: StorageTargetRecord[] = [];
     /** Fetch each resource by ids */
     await Promise.all(
       Object.entries(ids).map(async ([resource, _ids]) => {
@@ -168,15 +195,17 @@
             break;
           }
           case "projects": {
-            const projectsRes = await projectsBackendDataSource.list({
-              fields: {
-                [ProjectRecord.type]: ["id", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            projects.push(...projectsRes.data);
+            const projectsRes = await projectsBackendDataSource
+              .list({
+                fields: {
+                  [ProjectRecord.type]: ["id", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (projectsRes) projects.push(...projectsRes.data);
             break;
           }
           case "project_members": {
@@ -192,27 +221,31 @@
             break;
           }
           case "datasets": {
-            const datasetsRes = await datasetsBackendDataSource.list({
-              fields: {
-                [DatasetRecord.type]: ["id", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            datasets.push(...datasetsRes.data);
+            const datasetsRes = await datasetsBackendDataSource
+              .list({
+                fields: {
+                  [DatasetRecord.type]: ["id", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (datasetsRes) datasets.push(...datasetsRes.data);
             break;
           }
           case "entries": {
-            const entriesRes = await entriesBackendDataSource.list({
-              fields: {
-                [EntryRecord.type]: ["id", "resource", "name"],
-              },
-              filters: {
-                id: Array.from(new Set(_ids)),
-              },
-            });
-            entries.push(...entriesRes.data);
+            const entriesRes = await entriesBackendDataSource
+              .list({
+                fields: {
+                  [EntryRecord.type]: ["id", "resource", "name"],
+                },
+                filters: {
+                  id: Array.from(new Set(_ids)),
+                },
+              })
+              .catch(() => undefined);
+            if (entriesRes) entries.push(...entriesRes.data);
             break;
           }
           case "medias": {
@@ -244,6 +277,23 @@
             exports.push(...exportsRes.data);
             break;
           }
+          case "storage_targets": {
+            // Names only: the rows fall back to the id if they can't be read.
+            try {
+              const storageTargetsRes = await storageTargetsBackendDataSource.list({
+                fields: {
+                  [StorageTargetRecord.type]: ["id", "name"],
+                },
+                filters: {
+                  id__in: Array.from(new Set(_ids)),
+                },
+              });
+              storageTargets.push(...storageTargetsRes.data);
+            } catch {
+              // Keep the ids.
+            }
+            break;
+          }
           default: {
             break;
           }
@@ -251,62 +301,53 @@
       }),
     );
 
-    return { accounts, organizations, projects, projectMembers, datasets, entries, medias, exports };
+    return { accounts, organizations, projects, projectMembers, datasets, entries, medias, exports, storageTargets };
   }
 </script>
 
 <PageProvider name="audit-logs" roles={["admin"]} action="read" resource="audit:logs">
-  <PageHeader title="Audit Logs">
-    <!-- {#snippet actions()}
-      <Button onclick={downloadAudits}>
-        <DownloadIcon />
+  <PageHeader title="Audit Logs" />
 
-        Download
-
-        {#if Object.keys(tablePreferences?.filters || {}).includes("event_timestamp__gte")}
-          <span class="text-muted-foreground text-xs">
-            (
-            {format(tablePreferences?.filters["event_timestamp__gte"], "MMM dd, yyyy")} -
-            {format(tablePreferences?.filters["event_timestamp__lte"], "MMM dd, yyyy")}
-            )
-          </span>
-        {:else}
-          All
-        {/if}
-      </Button>
-    {/snippet} -->
-  </PageHeader>
-
-  {#key $refetches.logs.list}
-    <DatasourceTable
-      id={logDatasourceTableId}
-      name="log"
-      refetchKey="logs"
-      columns={logColumns}
-      dataSource={logsBackendDataSource}
-      listOptions={{
-        fields: {
-          [LogRecord.type]: [
-            "id",
-            "actor_account_id",
-            "actor_account_email",
-            "action",
-            "resource_type",
-            "resource_id",
-            "organization_id",
-            "project_id",
-            "dataset_id",
-            "entry_id",
-            "event_timestamp",
-          ],
-        },
-        filters: {
-          actor_account_role_name__nin: ["system"],
-        },
-        sort: ["-event_timestamp"],
-        noCache: true,
-      }}
-      {onLoadSetContexts}
-    ></DatasourceTable>
-  {/key}
+  <div class="min-w-0 [&_#datasource-table-content>table>thead>tr>th:last-child]:w-full">
+    {#if tableReady}
+      {#key $refetches.logs.list}
+        <DatasourceTable
+          id={logDatasourceTableId}
+          name="log"
+          refetchKey="logs"
+          showResultRange
+          columns={logColumns}
+          dataSource={logsBackendDataSource}
+          listOptions={{
+            fields: {
+              [LogRecord.type]: [
+                "id",
+                "actor_account_id",
+                "actor_account_email",
+                "action",
+                "resource_type",
+                "resource_id",
+                "organization_id",
+                "project_id",
+                "dataset_id",
+                "entry_id",
+                "event_timestamp",
+                "metadata",
+              ],
+            },
+            filters: {
+              actor_account_role_name__nin: ["system"],
+            },
+            sort: ["-event_timestamp"],
+            noCache: true,
+          }}
+          {onLoadSetContexts}
+        >
+          {#snippet actions({ tablePreferences, onFilter })}
+            <AuditLogsToolbar {tablePreferences} {onFilter} />
+          {/snippet}
+        </DatasourceTable>
+      {/key}
+    {/if}
+  </div>
 </PageProvider>

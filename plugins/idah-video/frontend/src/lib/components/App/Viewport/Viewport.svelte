@@ -5,6 +5,7 @@
   import { VIDEO_BOUNDING_BOX as IDAH_VIDEO_BOUNDING_BOX } from "$lib/types";
 
   import SyncIndicator from "./SyncIndicator.svelte";
+  import GridOverlay from "./GridOverlay.svelte";
   import { type Point } from "$lib/utils/math/point";
   import LoadingIndicator from "./LoadingIndicator.svelte";
 
@@ -222,6 +223,7 @@
     style:transform-origin="top left"
     style:transform={`translate(${viewport.workspace.transform.translate[0]}px, ${viewport.workspace.transform.translate[1]}px)  scale(${viewport.workspace.transform.scale})`}
   >
+    <GridOverlay />
     {@render children()}
   </div>
 </div>

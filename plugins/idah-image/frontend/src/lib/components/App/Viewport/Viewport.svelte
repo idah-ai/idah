@@ -5,6 +5,7 @@
   import { DEFAULT_MODE, IMAGE_BOUNDING_BOX as IDAH_IMAGE_BOUNDING_BOX, IMAGE_POLYGON, NOTE_MODE } from "$lib/types";
 
   import SyncIndicator from "./SyncIndicator.svelte";
+  import GridOverlay from "./GridOverlay.svelte";
 
   import { type Point } from "$lib/utils/math/point";
 
@@ -219,6 +220,7 @@
     style:transform-origin="top left"
     style:transform={`translate(${viewport.workspace.transform.translate[0]}px, ${viewport.workspace.transform.translate[1]}px)  scale(${viewport.workspace.transform.scale})`}
   >
+    <GridOverlay />
     {@render children()}
   </div>
 </div>

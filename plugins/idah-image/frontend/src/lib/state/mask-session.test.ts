@@ -278,8 +278,7 @@ describe("maskSession", () => {
       handlePopoverCancel(
         [IMAGE_MASK, [], undefined],
         {
-          setPendingValue: vi.fn(),
-          setPendingCategory: vi.fn(),
+          resetPending: vi.fn(),
           clearShapeSelectionArgs: vi.fn(),
           setShowPopOver: vi.fn(),
           selectAnnotation: vi.fn(),

@@ -129,6 +129,43 @@ RSpec.describe LogsExpo, type: :exposition, as: :system do
     end
   end
 
+  describe "storage target events" do
+    let(:content) do
+      {
+        args: [],
+        resource_id: "0194f5a2-0000-7000-8000-000000000001",
+        metadata: {
+          at: Time.now,
+          actor_account_id: 1,
+          actor_account_email: "admin@example.com",
+          actor_account_role_name: "admin",
+          secret_changed: true
+        }
+      }
+    end
+
+    %w[created updated deleted].each do |event|
+      it "logs a storage target #{event} event against the target" do
+        expect(service).to receive(:create).with(
+          hash_including(
+            action: event,
+            resource_service: "setting",
+            resource_type: "storage_targets",
+            resource_id: "0194f5a2-0000-7000-8000-000000000001",
+            actor_account_id: 1
+          )
+        )
+
+        Verse.publish_resource_event(
+          resource_type: Resource::Setting::StorageTargets,
+          resource_id: content[:resource_id],
+          event:,
+          payload: content
+        )
+      end
+    end
+  end
+
   describe "project events" do
     before do
       @resource_type = "dataset:projects"
@@ -297,6 +334,73 @@ RSpec.describe LogsExpo, type: :exposition, as: :system do
         event: "submitted",
         payload: @content
       )
+    end
+  end
+
+  describe "annotation events" do
+    before do
+      @resource_type = "dataset:annotations"
+      @annotation_id = UUIDv7.generate
+      @project_id = UUIDv7.generate
+      @dataset_id = UUIDv7.generate
+      @entry_id = UUIDv7.generate
+      @content = {
+        args: [],
+        resource_id: @annotation_id,
+        metadata: {
+          expo: "AnnotationsExpo",
+          service: "Annotation::Service",
+          at: Time.now,
+          account_id: 1,
+          actor_account_id: 1,
+          actor_account_email: "test@example.com",
+          actor_account_role_name: "annotator",
+          organization_id: 1,
+          project_id: @project_id,
+          dataset_id: @dataset_id,
+          entry_id: @entry_id
+        }
+      }
+    end
+
+    %w[created deleted restored].each do |event|
+      it "processes annotation #{event} event" do
+        expect_any_instance_of(LogsExpo).to receive(:log_attributes)
+        expect(service).to receive(:create)
+
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @annotation_id,
+          event: event,
+          payload: @content
+        )
+      end
+    end
+
+    it "processes annotation updated event via upsert" do
+      expect(service).to receive(:create_or_increment_annotation_update)
+
+      Verse.publish_resource_event(
+        resource_type: @resource_type,
+        resource_id: @annotation_id,
+        event: "updated",
+        payload: @content
+      )
+    end
+
+    it "skips annotation event without actor_account_id" do
+      @content[:metadata].delete(:actor_account_id)
+      expect(service).not_to receive(:create)
+      expect(service).not_to receive(:create_or_increment_annotation_update)
+
+      expect {
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @annotation_id,
+          event: "deleted",
+          payload: @content
+        )
+      }.not_to raise_error
     end
   end
 end
