@@ -29,8 +29,8 @@
   import { isAnnotationLabelVisible, prepareLabelAnchor, resolveAnnotationLabel } from "$lib/utils/label";
   import { LABEL_FONT, wrapText } from "$lib/utils/text-wrap";
 
-  type Props = { annotations: IAnnotationRecord[] };
-  let { annotations }: Props = $props();
+  type Props = { annotations: IAnnotationRecord[]; editingAnnotationId?: string };
+  let { annotations, editingAnnotationId }: Props = $props();
 
   // Screen-space constants. The label group is counter-scaled against the
   // viewport transform, so these stay physically constant at any zoom.
@@ -140,7 +140,7 @@
           <AnnotationLabelNotFound displayName={label.displayName} />
         </HoverCard.Content>
       </HoverCard.Root>
-    {:else if label.lines.length}
+    {:else if label.id !== editingAnnotationId && label.lines.length}
       <!--
         paint-order:stroke draws the outline behind the glyphs, which is what
         keeps the text readable over arbitrary image content. Same treatment as
