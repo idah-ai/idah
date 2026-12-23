@@ -2,13 +2,18 @@
   import * as Field from "$lib/components/ui/Field";
   import * as Select from "$lib/components/ui/Select";
 
-  import { formatConformity, propertyFullfilled } from "$lib/components/App/SelectionPanel";
+  import {
+    formatConformity,
+    previousValueText,
+    propertyFullfilled,
+    valueForProperty,
+  } from "$lib/components/App/SelectionPanel";
 
   import type { IConfigProperty } from "$idah/v2/types";
 
   interface Props {
     property: IConfigProperty;
-    value: string | undefined;
+    value: unknown;
     onValueChange: (v: string | undefined) => void;
     disabled: boolean;
     placeholder?: string;
@@ -18,6 +23,9 @@
   let { property, value, onValueChange, disabled, placeholder, validationOverride }: Props = $props();
 
   const options = $derived(property.format.options);
+  // Only a well-typed value reaches the select; a wrong-typed one is put aside.
+  const safeValue = $derived(valueForProperty(value, property) as string | undefined);
+  const putAside = $derived(value != undefined && safeValue === undefined);
   const invalid = $derived(validationOverride ?? !propertyFullfilled(value, property));
   const format = $derived(invalid ? formatConformity(value, property) : []);
   const formatters = new Map<string, (v: unknown) => string>([
@@ -32,13 +40,13 @@
     {property.label}
   </Field.Label>
 
-  <Select.Root type="single" {value} {onValueChange} {disabled}>
+  <Select.Root type="single" value={safeValue} {onValueChange} {disabled}>
     <Select.Trigger
       aria-invalid={invalid}
       class="data-placeholder:text-secondary-foreground bg-background w-full text-xs"
       {placeholder}
     >
-      {options?.find(({ id }) => id == value)?.label || placeholder || "Select property"}
+      {options?.find(({ id }) => id == safeValue)?.label || placeholder || "Select property"}
     </Select.Trigger>
     <Select.Content>
       <Select.Group>
@@ -48,6 +56,10 @@
       </Select.Group>
     </Select.Content>
   </Select.Root>
+
+  {#if putAside}
+    <p class="text-amber-600 text-[10px]">Previous value: {previousValueText(value)}, no longer valid</p>
+  {/if}
 
   {#if property.description}
     <Field.Description class="text-[10px]">{property.description}</Field.Description>

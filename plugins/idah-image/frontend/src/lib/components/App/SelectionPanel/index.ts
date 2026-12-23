@@ -17,7 +17,7 @@ export function requiredFullfilled(
     );
 }
 
-export function propertyFullfilled(value: string | number | string[] | boolean | undefined, property: IConfigProperty) {
+export function propertyFullfilled(value: unknown, property: IConfigProperty) {
   return property.required
     ? value != undefined && conformToformat(value, property)
     : value == undefined || conformToformat(value, property);
@@ -38,6 +38,33 @@ const TYPE_CHECKS: Record<string, (value: unknown) => boolean> = {
 export function typeMatches(value: unknown, type: string): boolean {
   const check = TYPE_CHECKS[type];
   return check ? check(value) : false;
+}
+
+/**
+ * The value a property component should display: the stored value when it
+ * matches the property's type, otherwise undefined. A wrong-typed value is put
+ * aside (shown as unset) instead of being handed to bits-ui or an input, so
+ * nothing throws. The stored value is left unchanged until the annotator edits
+ * it.
+ */
+export function valueForProperty(
+  value: unknown,
+  property: IConfigProperty,
+): string | number | string[] | boolean | undefined {
+  if (value == undefined) return undefined;
+  if (!typeMatches(value, property.type)) return undefined;
+  return value as string | number | string[] | boolean;
+}
+
+/** A short, read-only rendering of a value that was put aside (cut at 40 chars). */
+export function previousValueText(value: unknown): string {
+  let json: string;
+  try {
+    json = JSON.stringify(value) ?? String(value);
+  } catch {
+    json = String(value);
+  }
+  return json.length > 40 ? `${json.slice(0, 40)}…` : json;
 }
 
 // Per-key format validators, shared by `conformToformat` (the pass/fail check)
@@ -105,10 +132,7 @@ const formatValidators = new Map([
  * Whether a value conforms to a property's format. An unknown type fails every
  * format check.
  */
-export function conformToformat(
-  value: string | number | string[] | boolean | undefined,
-  propertyField: IConfigProperty,
-): boolean {
+export function conformToformat(value: unknown, propertyField: IConfigProperty): boolean {
   if (!typeMatches(value, propertyField.type)) return false;
 
   const validator = formatValidators.get(propertyField.type);
@@ -126,10 +150,7 @@ export function conformToformat(
   );
 }
 
-export function formatConformity(
-  value: string | number | string[] | boolean | undefined,
-  propertyField: IConfigProperty,
-): [string, unknown][] {
+export function formatConformity(value: unknown, propertyField: IConfigProperty): [string, unknown][] {
   const result: [string, unknown][] = [];
 
   if (propertyField.required && value == undefined) {
