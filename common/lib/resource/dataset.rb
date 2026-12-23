@@ -19,6 +19,7 @@ module Resource
     EntryTimeSlots = "dataset:entry_time_slots"
     EntryWorkTimes = "dataset:entry_work_times"
     FeedbackConfigTemplates = "dataset:feedback_config_templates"
+    AccessChecks = "dataset:access_checks"
     # rubocop:enable Naming/ConstantName
   end
 end
