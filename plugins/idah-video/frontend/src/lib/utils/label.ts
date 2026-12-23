@@ -73,7 +73,7 @@ export function annotationLabel(
   const segments = parts.map((part, index) => {
     path = index === 0 ? part : `${path}/${part}`;
     const level = index === parts.length - 1 ? category : getCategory(path);
-    return humanize(level?.label || part);
+    return level?.label || humanize(part);
   });
 
   return { text: segments.join(" / "), segments, unresolved: !category };
@@ -86,14 +86,13 @@ export function resolveAnnotationLabel(annotation: LabelAnnotation): AnnotationL
   );
 }
 
-/** Inset top-left label anchor in media pixels for the displayed frame. */
-export function labelAnchorPx(
+/** Capture media geometry once. Only the screen-space inset changes on zoom. */
+export function prepareLabelAnchor(
   annotation: { shape_args?: unknown; shape_type?: string },
   w: number,
   h: number,
   frame: number,
-  inset: number,
-): Point | null {
+): ((inset: number) => Point) | null {
   const shape = annotation.shape_args as IVideoAnnotationShape | undefined;
   if (!shape) return null;
 
@@ -102,26 +101,41 @@ export function labelAnchorPx(
 
   switch (annotation.shape_type) {
     case VIDEO_BOUNDING_BOX:
-      return boxAnchor(points, frameData?.angle ?? 0, inset);
+      return boxAnchor(points, frameData?.angle ?? 0);
 
     case VIDEO_POLYGON:
-      return polygonAnchor(points, inset);
+      return polygonAnchor(points);
 
     default:
       return null;
   }
 }
 
-function boxAnchor(points: Point[], angle: number, inset: number): Point | null {
+function boxAnchor(points: Point[], angle: number): ((inset: number) => Point) | null {
   if (points.length < 4) return null;
   const center = centroid(points);
-  const x = Math.min(...points.map(([x]) => x));
-  const y = Math.min(...points.map(([, y]) => y));
-  return rotatePoint([Math.min(x + inset, center[0]), Math.min(y + inset, center[1])], center, angle);
+  const corners = points.map((point) => rotatePoint(point, center, angle));
+  const corner = points[corners.indexOf(topLeft(corners))];
+  // Inset along the two local edges, clamping each at the centre for tiny boxes.
+  const dx = center[0] - corner[0];
+  const dy = center[1] - corner[1];
+  return (inset) =>
+    rotatePoint(
+      [
+        corner[0] + Math.sign(dx) * Math.min(inset, Math.abs(dx)),
+        corner[1] + Math.sign(dy) * Math.min(inset, Math.abs(dy)),
+      ],
+      center,
+      angle,
+    );
 }
 
 function topLeft(points: Point[]): Point {
-  return points.reduce((best, point) => (point[0] + point[1] < best[0] + best[1] ? point : best));
+  return points.reduce((best, point) => {
+    const delta = point[0] + point[1] - (best[0] + best[1]);
+    // At 45 degrees prefer the left end of the diagonal for horizontal text.
+    return (Math.abs(delta) < 1e-8 ? point[0] < best[0] : delta < 0) ? point : best;
+  });
 }
 
 function towardCenter([x, y]: Point, [cx, cy]: Point, inset: number): Point {
@@ -130,10 +144,13 @@ function towardCenter([x, y]: Point, [cx, cy]: Point, inset: number): Point {
   return [x + (cx - x) * fraction, y + (cy - y) * fraction];
 }
 
-function polygonAnchor(points: Point[], inset: number): Point | null {
+function polygonAnchor(points: Point[]): ((inset: number) => Point) | null {
   if (points.length < 2) return null;
   const center = polygonVisualCenter(points);
-  const anchor = towardCenter(topLeft(points), center, inset);
-  // A concave outline can put the inset point outside the polygon.
-  return pointInPolygon(anchor, points) ? anchor : center;
+  const start = topLeft(points);
+  return (inset) => {
+    const anchor = towardCenter(start, center, inset);
+    // A concave outline can put the inset point outside the polygon.
+    return pointInPolygon(anchor, points) ? anchor : center;
+  };
 }

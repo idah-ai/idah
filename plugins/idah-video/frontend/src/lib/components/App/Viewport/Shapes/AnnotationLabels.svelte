@@ -26,7 +26,7 @@
   import { selection } from "$lib/state/selection.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
-  import { isAnnotationLabelVisible, labelAnchorPx, resolveAnnotationLabel } from "$lib/utils/label";
+  import { isAnnotationLabelVisible, prepareLabelAnchor, resolveAnnotationLabel } from "$lib/utils/label";
   import { LABEL_FONT, wrapText } from "$lib/utils/text-wrap";
 
   type Props = { annotations: IAnnotationRecord[] };
@@ -64,8 +64,7 @@
 
   type PositionedLabel = {
     id: string;
-    x: number;
-    y: number;
+    anchorAt: (inset: number) => [number, number];
     lines: string[];
     unresolved: boolean;
     displayName: string;
@@ -76,23 +75,20 @@
 
     const out: PositionedLabel[] = [];
     for (const ann of annotations) {
-      const anchor = labelAnchorPx(ann, w, h, frame, SHAPE_INSET * invScale);
-      if (!anchor) continue;
-
       const label = resolveAnnotationLabel(ann);
       if (!label) continue;
 
       if (!isAnnotationLabelVisible(label, ui.labelVisibility, isVisible(ann.id))) continue;
 
+      const anchorAt = prepareLabelAnchor(ann, w, h, frame);
+      if (!anchorAt) continue;
+
       // An unresolved category id is a data problem worth surfacing — render a
       // warning icon (with a hover card) instead of a blank or misleading text.
       out.push({
         id: ann.id,
-        x: anchor[0],
-        y: anchor[1],
-        lines: label.unresolved
-          ? []
-          : label.segments.flatMap((segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT, true)),
+        anchorAt,
+        lines: label.unresolved ? [] : label.segments.flatMap((segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)),
         unresolved: label.unresolved,
         displayName: label.text,
       });
@@ -102,8 +98,9 @@
 </script>
 
 {#each labels as label (label.id)}
+  {@const [x, y] = label.anchorAt(SHAPE_INSET * invScale)}
   <!-- Counter-scale so the text size and line spacing stay constant on screen. -->
-  <g transform="translate({label.x} {label.y}) scale({invScale})">
+  <g transform="translate({x} {y}) scale({invScale})">
     {#if label.unresolved}
       <!--
         The card content is portaled to <body> by HoverCardPortal, so it escapes

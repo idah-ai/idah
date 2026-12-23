@@ -14,32 +14,14 @@
 export const LABEL_FONT = "bold 12px sans-serif";
 
 /**
- * Split a formatted category path into wrap tokens.
- *
- * `categoryValueToLabel` emits "Vehicle / Commercial / Truck". Breaking on
- * whitespace alone would strand a lone "/" at the start of a line, so the
- * separator is kept attached to the segment before it — slashes end lines,
- * matching the design.
- */
-export function tokenize(text: string): string[] {
-  const segments = text.split(" / ");
-  return segments.map((segment, i) => (i < segments.length - 1 ? `${segment} /` : segment)).filter((t) => t.length > 0);
-}
-
-/**
  * Greedy wrap using an injected width function. Pure — this is the tested core.
  *
  * A token wider than `maxWidth` on its own gets its own line and is allowed to
  * overflow; splitting mid-word would hurt readability more than the overflow
  * does, and the alternative (retrying forever) would hang.
  */
-export function wrapTextWith(
-  text: string,
-  maxWidth: number,
-  measure: (s: string) => number,
-  wrapWords = false,
-): string[] {
-  const tokens = wrapWords ? text.split(/\s+/).filter(Boolean) : tokenize(text);
+export function wrapTextWith(text: string, maxWidth: number, measure: (s: string) => number): string[] {
+  const tokens = text.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
 
   const lines: string[] = [];
@@ -101,17 +83,12 @@ const _cache = new Map<string, string[]>();
  * The returned array is the cached instance — callers must treat it as
  * read-only so repeated renders of the same label stay reference-stable.
  */
-export function wrapText(
-  text: string,
-  maxWidth: number,
-  font: string = LABEL_FONT,
-  wrapWords = false,
-): string[] {
-  const key = `${font}|${maxWidth}|${wrapWords}|${text}`;
+export function wrapText(text: string, maxWidth: number, font: string = LABEL_FONT): string[] {
+  const key = `${font}|${maxWidth}|${text}`;
   const cached = _cache.get(key);
   if (cached) return cached;
 
-  const lines = wrapTextWith(text, maxWidth, (s) => measureText(s, font), wrapWords);
+  const lines = wrapTextWith(text, maxWidth, (s) => measureText(s, font));
   _cache.set(key, lines);
   return lines;
 }

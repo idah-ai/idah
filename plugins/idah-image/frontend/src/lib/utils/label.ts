@@ -69,7 +69,7 @@ export function annotationLabel(
   const segments = parts.map((part, index) => {
     path = index === 0 ? part : `${path}/${part}`;
     const level = index === parts.length - 1 ? category : getCategory(path);
-    return humanize(level?.label || part);
+    return level?.label || humanize(part);
   });
 
   return { text: segments.join(" / "), segments, unresolved: !category };
@@ -82,55 +82,89 @@ export function resolveAnnotationLabel(annotation: LabelAnnotation): AnnotationL
   );
 }
 
-/** Inset top-left label anchor in media pixels. */
-export function labelAnchorPx(annotation: LabelAnnotation, w: number, h: number, inset: number): Point | null {
+/** Capture media geometry once. Only the screen-space inset changes on zoom. */
+export function prepareLabelAnchor(
+  annotation: LabelAnnotation,
+  w: number,
+  h: number,
+): ((inset: number) => Point) | null {
   const shape = annotation.shape_args;
   const points = (shape?.points ?? []).map(([x, y]): Point => [x * w, y * h]);
 
   switch (annotation.shape_type) {
     case IMAGE_BOUNDING_BOX:
-      return boxAnchor(points, shape?.angle ?? 0, inset);
+      return boxAnchor(points, shape?.angle ?? 0);
 
     case IMAGE_ELLIPSE: {
       if (points.length < 2) return null;
       const [center, [rx, ry]] = points;
-      const anchor: Point = [
-        center[0] - Math.max(0, rx - inset) * Math.SQRT1_2,
-        center[1] - Math.max(0, ry - inset) * Math.SQRT1_2,
-      ];
-      return rotatePoint(anchor, center, shape?.angle ?? 0);
+      const angle = shape?.angle ?? 0;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      return (inset) => {
+        const a = rx - inset;
+        const b = ry - inset;
+        if (a <= 0 || b <= 0) return center;
+        // Aim toward the screen-space upper left of the inset ellipse's bounds.
+        // Intersect that ray with the ellipse in its unrotated coordinates.
+        const dx = Math.hypot(a * cos, b * sin);
+        const dy = Math.hypot(a * sin, b * cos);
+        const scale = Math.hypot((dx * cos + dy * sin) / a, (dy * cos - dx * sin) / b);
+        return [center[0] - dx / scale, center[1] - dy / scale];
+      };
     }
 
     case IMAGE_CIRCLE: {
       if (!points.length) return null;
       const [x, y] = points[0];
       const radius = (shape?.radius ?? 0.1) * Math.min(w, h);
-      const offset = Math.max(0, radius - inset) * Math.SQRT1_2;
-      return [x - offset, y - offset];
+      return (inset) => {
+        const offset = Math.max(0, radius - inset) * Math.SQRT1_2;
+        return [x - offset, y - offset];
+      };
     }
 
     case IMAGE_POLYGON:
-      return polygonAnchor(points, inset);
+      return polygonAnchor(points);
 
-    case IMAGE_LINE:
+    case IMAGE_LINE: {
       // A line has no interior. Keep its label attached to the upper-left end.
-      return points.length < 2 ? null : towardCenter(topLeft(points), centroid(points), inset);
+      if (points.length < 2) return null;
+      const start = topLeft(points);
+      const center = centroid(points);
+      return (inset) => towardCenter(start, center, inset);
+    }
 
     default:
       return null;
   }
 }
 
-function boxAnchor(points: Point[], angle: number, inset: number): Point | null {
+function boxAnchor(points: Point[], angle: number): ((inset: number) => Point) | null {
   if (points.length < 4) return null;
   const center = centroid(points);
-  const x = Math.min(...points.map(([x]) => x));
-  const y = Math.min(...points.map(([, y]) => y));
-  return rotatePoint([Math.min(x + inset, center[0]), Math.min(y + inset, center[1])], center, angle);
+  const corners = points.map((point) => rotatePoint(point, center, angle));
+  const corner = points[corners.indexOf(topLeft(corners))];
+  // Inset along the two local edges, clamping each at the centre for tiny boxes.
+  const dx = center[0] - corner[0];
+  const dy = center[1] - corner[1];
+  return (inset) =>
+    rotatePoint(
+      [
+        corner[0] + Math.sign(dx) * Math.min(inset, Math.abs(dx)),
+        corner[1] + Math.sign(dy) * Math.min(inset, Math.abs(dy)),
+      ],
+      center,
+      angle,
+    );
 }
 
 function topLeft(points: Point[]): Point {
-  return points.reduce((best, point) => (point[0] + point[1] < best[0] + best[1] ? point : best));
+  return points.reduce((best, point) => {
+    const delta = point[0] + point[1] - (best[0] + best[1]);
+    // At 45 degrees prefer the left end of the diagonal for horizontal text.
+    return (Math.abs(delta) < 1e-8 ? point[0] < best[0] : delta < 0) ? point : best;
+  });
 }
 
 function towardCenter([x, y]: Point, [cx, cy]: Point, inset: number): Point {
@@ -139,10 +173,13 @@ function towardCenter([x, y]: Point, [cx, cy]: Point, inset: number): Point {
   return [x + (cx - x) * fraction, y + (cy - y) * fraction];
 }
 
-function polygonAnchor(points: Point[], inset: number): Point | null {
+function polygonAnchor(points: Point[]): ((inset: number) => Point) | null {
   if (points.length < 2) return null;
   const center = polygonVisualCenter(points);
-  const anchor = towardCenter(topLeft(points), center, inset);
-  // A concave outline can put the inset point outside the polygon.
-  return pointInPolygon(anchor, points) ? anchor : center;
+  const start = topLeft(points);
+  return (inset) => {
+    const anchor = towardCenter(start, center, inset);
+    // A concave outline can put the inset point outside the polygon.
+    return pointInPolygon(anchor, points) ? anchor : center;
+  };
 }
