@@ -27,6 +27,7 @@
   const invalid = $derived(validationOverride ?? !propertyFullfilled(value, property));
   const format = $derived(invalid ? formatConformity(value, property) : []);
   const formatters = new Map<string, (v: unknown) => string>([
+    ["type", (_: unknown) => `${property.label}: the stored value doesn't match this property's type`],
     ["required", (_: unknown) => [property.label, "is required"].join(" ")],
     ["minimum", (v: unknown) => [property.label, "minimum value:", v].join(" ")],
     ["maximum", (v: unknown) => [property.label, "maximum value:", v].join(" ")],

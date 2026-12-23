@@ -28,6 +28,7 @@
   let checked = $derived(value ?? false);
 
   const formatters = new Map<string, (v: unknown) => string>([
+    ["type", (_: unknown) => `${property.label}: the stored value doesn't match this property's type`],
     ["required", (_: unknown) => [property.label, "is required"].join(" ")],
   ]);
 </script>

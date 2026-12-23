@@ -170,9 +170,13 @@ describe("bulk category preparation", () => {
       ...driver,
       getFilteredConfig: (_shape: string, value: { properties: Record<string, unknown> }) => ({
         values: [],
-        properties: [property("occluded"), property("score"), property("note"),
+        properties: [
+          { ...property("occluded"), type: "boolean" },
+          { ...property("score"), type: "integer" },
+          property("note"),
           ...(value.properties.occluded === true && Number(value.properties.score) > 4 && value.properties.note !== ""
-            ? [dependent] : [])],
+            ? [dependent] : []),
+        ],
       }),
     } as IIdahDriverV2;
     const items = [

@@ -35,7 +35,7 @@ module AnnotationValidator
     "integer" => ->(value) { value.is_a?(Integer) },
     "boolean" => ->(value) { [true, false].include?(value) },
     "single-select" => ->(value) { value.is_a?(String) },
-    "multi-select" => ->(value) { value.is_a?(Array) }
+    "multi-select" => ->(value) { value.is_a?(Array) && value.all? { |item| item.is_a?(String) } }
   }.freeze
 
   module_function
@@ -118,8 +118,12 @@ module AnnotationValidator
   end
 
   # Port of the plugins' `conformToformat`: the value conforms to every format
-  # key present on the property. An unknown type fails every format check.
+  # key present on the property. A value of the wrong type fails before any
+  # per-key validator runs (the validators assume the right type), and an unknown
+  # type fails every format check.
   def conform_to_format?(value, property)
+    return false unless type_ok?(value, property[:type])
+
     validator = FORMAT_VALIDATORS[property[:type].to_s]
     return false unless validator
 

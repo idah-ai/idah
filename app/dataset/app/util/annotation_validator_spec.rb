@@ -125,7 +125,7 @@ RSpec.describe AnnotationValidator do
         "integer" => ->(v) { v.is_a?(Integer) },
         "boolean" => ->(v) { [true, false].include?(v) },
         "single-select" => ->(v) { v.is_a?(String) },
-        "multi-select" => ->(v) { v.is_a?(Array) }
+        "multi-select" => ->(v) { v.is_a?(Array) && v.all? { |item| item.is_a?(String) } }
       }
       candidates = ["abc", 5, true, false, [], ["a"], {}]
 

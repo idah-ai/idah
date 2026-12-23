@@ -23,6 +23,23 @@ export function propertyFullfilled(value: string | number | string[] | boolean |
     : value == undefined || conformToformat(value, property);
 }
 
+// The type rule for each property type, mirroring AnnotationValidator::TYPE_CHECKS
+// (app/dataset/app/util/annotation_validator.rb). A value of the wrong type fails
+// conformance before any per-key validator runs, so nothing can throw.
+const TYPE_CHECKS: Record<string, (value: unknown) => boolean> = {
+  text: (v) => typeof v === "string",
+  integer: (v) => Number.isInteger(v),
+  boolean: (v) => v === true || v === false,
+  "single-select": (v) => typeof v === "string",
+  "multi-select": (v) => Array.isArray(v) && v.every((item) => typeof item === "string"),
+};
+
+/** Whether a value matches a property type. An unknown type never matches. */
+export function typeMatches(value: unknown, type: string): boolean {
+  const check = TYPE_CHECKS[type];
+  return check ? check(value) : false;
+}
+
 // Per-key format validators, shared by `conformToformat` (the pass/fail check)
 // and `formatConformity` (the error-message detail). One list, so the two can't
 // disagree.
@@ -92,6 +109,8 @@ export function conformToformat(
   value: string | number | string[] | boolean | undefined,
   propertyField: IConfigProperty,
 ): boolean {
+  if (!typeMatches(value, propertyField.type)) return false;
+
   const validator = formatValidators.get(propertyField.type);
 
   if (!validator) return false;
@@ -111,13 +130,19 @@ export function formatConformity(
   value: string | number | string[] | boolean | undefined,
   propertyField: IConfigProperty,
 ): [string, unknown][] {
-  const validator = formatValidators.get(propertyField.type);
-
   const result: [string, unknown][] = [];
 
   if (propertyField.required && value == undefined) {
     result.push(["required", propertyField.required]);
   }
+
+  // A wrong-typed value fails conformance before any per-key validator runs, so
+  // the format validators (which assume the right type) never see it.
+  if (value != undefined && !typeMatches(value, propertyField.type)) {
+    return [["type", propertyField.type]];
+  }
+
+  const validator = formatValidators.get(propertyField.type);
 
   for (const [k] of Object.entries(propertyField.format)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
