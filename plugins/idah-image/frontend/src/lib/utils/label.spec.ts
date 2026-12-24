@@ -3,7 +3,10 @@
 // ---------------------------------------------------------------------------
 import { describe, it, expect, vi } from "vitest";
 import * as polylabel from "./math/polylabel";
-import { annotationLabel, isAnnotationLabelVisible, prepareLabelAnchor } from "./label";
+import { pointInPolygon } from "$lib/components/App/Viewport/Shapes/Polygon/utils";
+import type { Point } from "./math/point";
+import { wrapTextWith } from "./text-wrap";
+import { annotationLabel, buildLabelLines, isAnnotationLabelVisible, prepareLabelAnchor } from "./label";
 import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_MASK, IMAGE_POLYGON } from "$lib/types";
 
 const W = 1000;
@@ -20,6 +23,45 @@ const box = (x1: number, y1: number, x2: number, y2: number) => [
 function labelAnchorPx(ann: Parameters<typeof prepareLabelAnchor>[0], w: number, h: number, inset: number) {
   return prepareLabelAnchor(ann, w, h)?.(inset) ?? null;
 }
+
+describe("buildLabelLines", () => {
+  const wrap = (text: string) => wrapTextWith(text, 10, (line) => line.length);
+
+  it("leaves a single category unchanged", () => {
+    expect(buildLabelLines(["SUV"], wrap)).toEqual([{ text: "SUV", isParent: false }]);
+  });
+
+  it("adds a separator only to the parent", () => {
+    expect(buildLabelLines(["Vehicle", "Car"], wrap)).toEqual([
+      { text: "Vehicle /", isParent: true },
+      { text: "Car", isParent: false },
+    ]);
+  });
+
+  it("marks every parent in a nested path", () => {
+    expect(buildLabelLines(["Vehicle", "Car", "SUV"], wrap)).toEqual([
+      { text: "Vehicle /", isParent: true },
+      { text: "Car /", isParent: true },
+      { text: "SUV", isParent: false },
+    ]);
+  });
+
+  it("keeps the separator on the final wrapped parent line", () => {
+    expect(buildLabelLines(["Heavy commercial", "Truck"], wrap)).toEqual([
+      { text: "Heavy", isParent: true },
+      { text: "commercial /", isParent: true },
+      { text: "Truck", isParent: false },
+    ]);
+  });
+
+  it("keeps every wrapped leaf line free of separators", () => {
+    expect(buildLabelLines(["Vehicle", "Delivery truck"], wrap)).toEqual([
+      { text: "Vehicle /", isParent: true },
+      { text: "Delivery", isParent: false },
+      { text: "truck", isParent: false },
+    ]);
+  });
+});
 
 describe("prepareLabelAnchor", () => {
   describe("bounding box", () => {
@@ -140,6 +182,31 @@ describe("prepareLabelAnchor", () => {
   });
 
   describe("polygon and line", () => {
+    it("falls back to the visual centre when the inset crosses a concave notch", () => {
+      // The upper-left vertex is on the narrow arm of this U. The centre is in the wide arm.
+      const pixels: Point[] = [
+        [0, 0],
+        [10, 0],
+        [10, 90],
+        [40, 90],
+        [40, 0],
+        [120, 0],
+        [120, 100],
+        [0, 100],
+      ];
+      const points = pixels.map(([x, y]) => [x / W, y / H]);
+      const center = polylabel.polygonVisualCenter(pixels);
+      const inset = 25;
+      const fraction = inset / Math.hypot(...center);
+      const candidate: Point = [center[0] * fraction, center[1] * fraction];
+      expect(pointInPolygon(candidate, pixels)).toBe(false);
+
+      const ann = { shape_type: IMAGE_POLYGON, shape_args: { points } };
+      const anchor = labelAnchorPx(ann, W, H, inset)!;
+      expect(anchor).toEqual(center);
+      expect(pointInPolygon(anchor, pixels)).toBe(true);
+    });
+
     it("insets the polygon anchor near its upper-left vertex", () => {
       const ann = {
         shape_type: IMAGE_POLYGON,

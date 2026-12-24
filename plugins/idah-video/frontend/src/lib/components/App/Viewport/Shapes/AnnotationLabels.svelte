@@ -26,11 +26,16 @@
   import { selection } from "$lib/state/selection.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
-  import { isAnnotationLabelVisible, prepareLabelAnchor, resolveAnnotationLabel } from "$lib/utils/label";
+  import {
+    buildLabelLines,
+    isAnnotationLabelVisible,
+    prepareLabelAnchor,
+    resolveAnnotationLabel,
+  } from "$lib/utils/label";
   import { LABEL_FONT, wrapText } from "$lib/utils/text-wrap";
 
-  type Props = { annotations: IAnnotationRecord[]; editingAnnotationId?: string };
-  let { annotations, editingAnnotationId }: Props = $props();
+  type Props = { annotations: IAnnotationRecord[]; editingSelection: boolean };
+  let { annotations, editingSelection }: Props = $props();
 
   // Screen-space constants. The label group is counter-scaled against the
   // viewport transform, so these stay physically constant at any zoom.
@@ -75,6 +80,8 @@
 
     const out: PositionedLabel[] = [];
     for (const ann of annotations) {
+      if (editingSelection && selection.isAnnotationSelected(ann.id)) continue;
+
       const label = resolveAnnotationLabel(ann);
       if (!label) continue;
 
@@ -90,14 +97,7 @@
         anchorAt,
         lines: label.unresolved
           ? []
-          : label.segments.flatMap((segment, level) => {
-              const isParent = level < label.segments.length - 1;
-              const lines = wrapText(segment, MAX_WIDTH, LABEL_FONT);
-              return lines.map((text, i) => ({
-                text: isParent && i === lines.length - 1 ? `${text} /` : text,
-                isParent,
-              }));
-            }),
+          : buildLabelLines(label.segments, (segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)),
         unresolved: label.unresolved,
         displayName: label.text,
       });
@@ -141,7 +141,7 @@
           <AnnotationLabelNotFound displayName={label.displayName} />
         </HoverCard.Content>
       </HoverCard.Root>
-    {:else if label.id !== editingAnnotationId && label.lines.length}
+    {:else if label.lines.length}
       <!--
         paint-order:stroke draws the outline behind the glyphs, which is what
         keeps the text readable over arbitrary video content. Same treatment as

@@ -30,6 +30,18 @@ export interface AnnotationLabel {
   unresolved: boolean;
 }
 
+/** Wrap each level separately so the separator stays on its parent's last line. */
+export function buildLabelLines(segments: string[], wrap: (segment: string) => string[]) {
+  return segments.flatMap((segment, level) => {
+    const isParent = level < segments.length - 1;
+    const lines = wrap(segment);
+    return lines.map((text, i) => ({
+      text: isParent && i === lines.length - 1 ? `${text} /` : text,
+      isParent,
+    }));
+  });
+}
+
 /**
  * Decide whether an annotation label should be rendered.
  *
