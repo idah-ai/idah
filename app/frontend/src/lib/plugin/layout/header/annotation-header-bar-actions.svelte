@@ -173,10 +173,13 @@
     driver.settingsAdapter?.invalidate();
   }
 
-  /** Reset every item in a section that has a declared default back to that default. */
+  /** Reset every item in a section that has a declared default back to that default.
+   *  Skips subSectionHeader items (e.g. the grid on/off switch) — those control
+   *  section visibility and resetting them would hide the restored defaults. */
   function resetSection(items: ISettingItem[]): void {
     let changed = false;
     for (const item of items) {
+      if (item.subSectionHeader) continue;
       if (item.default !== undefined && item.get() !== item.default) {
         item.set(item.default as never);
         if (item.type === "slider") {

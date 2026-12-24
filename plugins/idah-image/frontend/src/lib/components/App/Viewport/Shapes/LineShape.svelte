@@ -18,7 +18,8 @@
   import { resolveShapeStyles } from "$lib/utils/styles";
   import { type Point } from "$lib/utils/math/point";
   import LineHandler from "./Line/_LineHandler.svelte";
-  import { hitTestLine } from "./Line/utils";
+  import StackHighlight from "./StackHighlight.svelte";
+  import { hitTestLine, LINE_HIT_RADIUS_PX } from "./Line/utils";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
 
@@ -30,6 +31,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps: Record<string, unknown>) => void;
   };
@@ -41,6 +43,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -114,15 +117,12 @@
     onEditComplete?.(pts as Point[], {});
   }
 
-  // ── Constants for hit testing ─────────────────────────────────────────
-  const HIT_RADIUS_PX = 12; // Wide invisible hit zone for easier line selection
-
   // ── Selection API ─────────────────────────────────────────────────────
   export function startSelection(start: Point, _altKey?: boolean): boolean {
     if (!editable || points.length < 2) return false;
 
     // Check if cursor is within hit radius of the line
-    if (!hitTestLine(start, points, w, h, HIT_RADIUS_PX, viewport.workspace.transform.scale)) {
+    if (!hitTestLine(start, points, w, h, LINE_HIT_RADIUS_PX, viewport.workspace.transform.scale)) {
       return false;
     }
 
@@ -170,6 +170,21 @@
 </script>
 
 {#if displayPoints.length >= 2}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <StackHighlight>
+      <line
+        x1={displayPoints[0][0] * w}
+        y1={displayPoints[0][1] * h}
+        x2={displayPoints[1][0] * w}
+        y2={displayPoints[1][1] * h}
+        stroke-width={5}
+        stroke-linecap="round"
+        vector-effect="non-scaling-stroke"
+      />
+    </StackHighlight>
+  {/if}
+
   <!-- Invisible wide hit area for easy selection -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <line
@@ -178,7 +193,7 @@
     x2={displayPoints[1][0] * w}
     y2={displayPoints[1][1] * h}
     stroke="transparent"
-    stroke-width={24}
+    stroke-width={LINE_HIT_RADIUS_PX * 2}
     vector-effect="non-scaling-stroke"
     style:outline="none"
     onmouseenter={() => hover.setHovered(annotation.id)}

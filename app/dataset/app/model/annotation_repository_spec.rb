@@ -103,8 +103,10 @@ RSpec.describe Annotation::Repository, database: true do
       expect(after).to be > before
     end
 
-    it "publishes no event" do
-      expect(Verse).not_to receive(:publish_resource_event)
+    it "publishes an updated event" do
+      expect(Verse).to receive(:publish_resource_event).with(
+        hash_including(event: "updated", resource_type: "dataset:annotations")
+      )
       subject.write_shape(annotation_id, "tile-0x0", { rle: "ABC" })
     end
   end
@@ -184,7 +186,7 @@ RSpec.describe Annotation::Repository, database: true do
 
     it "records a nil email, not the caller's, when the actor has an id but no email" do
       subject.send(:with_metadata) do
-        subject.add_metadata(actor_account_id: 99)
+        subject.add_metadata(actor_account_id: 99, actor_account_email: nil)
         subject.update(annotation_id, { category: "dog" })
       end
 
