@@ -8,10 +8,10 @@
 // ---------------------------------------------------------------------------
 import { describe, expect, it } from "vitest";
 
-import type { IConfigProperty } from "$idah/v2/types";
+import type { IConfigProperty, IConfigPropertyType } from "$idah/v2/types";
 import { previousValueText, valueForProperty } from "./index";
 
-const property = (type: string): IConfigProperty => ({
+const property = (type: IConfigPropertyType): IConfigProperty => ({
   id: "p",
   label: "P",
   description: "",
@@ -45,7 +45,7 @@ describe("valueForProperty", () => {
     };
     for (const [type, values] of Object.entries(wrong)) {
       for (const value of values) {
-        expect(valueForProperty(value, property(type))).toBeUndefined();
+        expect(valueForProperty(value, property(type as IConfigPropertyType))).toBeUndefined();
       }
     }
   });

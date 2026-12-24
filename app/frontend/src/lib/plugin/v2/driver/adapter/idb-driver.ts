@@ -424,9 +424,13 @@ export const IdbBackedAnnotationsDriverAdapter = <
   };
 
   const notifyWriteResult = (id: string, seq: number, op: Promise<unknown>): Promise<unknown> =>
-    op.then((response) => {
+    op.then(async (response) => {
       config.onWriteResponse?.(response);
-      void applyWriteResponse(id, seq, response).catch((err) =>
+      // Await the cache write so the enqueued op settles only once the check
+      // result is readable. The plugin reads the four `label_config_*` fields
+      // back when the queue drains (onSyncChange queued === 0); a fire-and-forget
+      // write here would race that read and leave a fixed annotation flagged.
+      await applyWriteResponse(id, seq, response).catch((err) =>
         console.error("[idb-driver] failed to apply the check result", err),
       );
       return response;

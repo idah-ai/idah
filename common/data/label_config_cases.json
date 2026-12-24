@@ -8,7 +8,9 @@
     "(conformToformat) and server_only (validator codes the frontend does not check).",
     "A case with `quirk` pins a known quirk of today's plugin checks; both suites run it",
     "and report it as a warning. A case with `server_only: true` is skipped by the",
-    "frontend suites and only run by RSpec."
+    "frontend suites and only run by RSpec.",
+    "The `clean` section (cleanProperties) is run by each plugin's suite: config,",
+    "input, expected properties and the removed reasons."
   ],
   "visibility": [
     {
@@ -2050,6 +2052,293 @@
       "expected_issues": [
         "hidden_value"
       ]
+    }
+  ],
+  "clean": [
+    {
+      "name": "a key that isn't defined for the tool is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1,
+        "q": 2
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": [
+        {
+          "id": "q",
+          "reason": "unknown_property"
+        }
+      ]
+    },
+    {
+      "name": "a value of the wrong type is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": "x"
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "type_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "a hidden value is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "integer",
+              "format": {},
+              "visibility": [
+                "eq",
+                [
+                  [
+                    "get",
+                    [
+                      "category"
+                    ]
+                  ],
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "hidden_value"
+        }
+      ]
+    },
+    {
+      "name": "a single-select value that is no longer an option is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": "c"
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a multi-select keeps only the ids that still exist",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": [
+          "a",
+          "c"
+        ]
+      },
+      "expected": {
+        "p": [
+          "a"
+        ]
+      },
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a multi-select with no surviving id is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": [
+          "c",
+          "d"
+        ]
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a value that still conforms is kept",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": []
+    },
+    {
+      "name": "a tool that no longer exists leaves the input unchanged",
+      "config": {},
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": []
     }
   ]
 }

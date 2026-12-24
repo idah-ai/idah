@@ -8,6 +8,8 @@
   import { getDriver } from "$lib/state/driver.svelte";
   import { selection } from "$lib/state/selection.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
+  import { cleanNotice } from "$lib/state/clean-notice.svelte";
+  import { cleanProperties } from "$lib/utils/clean-properties";
   import { DEFAULT_MODE, IMAGE_MASK, NON_DRAWABLE_SHAPE_TYPES } from "$lib/types";
 
   import type { IConfigProperty } from "$idah/v2/types";
@@ -116,7 +118,50 @@
   function reselectCategory(reselectedCategoryId?: string) {
     if (reselectedCategoryId != undefined) onReSelectCategory?.(reselectedCategoryId);
   }
+
+  // The values the configuration no longer has (hidden, unknown, wrong type or a
+  // gone option) for the selected annotation. Drives the Clean button, which is
+  // only shown when there is something to drop.
+  let staleCount = $derived.by(() => {
+    if (!sel || isTaggingAnnotation) return 0;
+    try {
+      return cleanProperties(
+        getDriver(),
+        shapeType ?? "",
+        annotationValue.category ?? "",
+        (annotationValue.properties ?? {}) as Record<string, unknown>,
+      ).removed.length;
+    } catch {
+      return 0;
+    }
+  });
+
+  /** Drop the values the configuration no longer has, without changing the
+   *  category or a property. */
+  function cleanStaleValues() {
+    // Re-run the write with the current values: onEditValue cleans them first.
+    onEditValue({ ...annotationValue });
+  }
 </script>
+
+{#if cleanNotice.message || staleCount > 0}
+  <div class="flex items-center gap-2 px-1 pb-2">
+    {#if cleanNotice.message}
+      <p class="text-amber-600 text-xs">{cleanNotice.message}</p>
+    {/if}
+    {#if staleCount > 0}
+      <button
+        type="button"
+        class="text-muted-foreground hover:text-foreground ml-auto shrink-0 text-xs underline disabled:no-underline disabled:opacity-50"
+        onclick={cleanStaleValues}
+        {disabled}
+        title="Remove values no longer in the configuration"
+      >
+        Clean
+      </button>
+    {/if}
+  </div>
+{/if}
 
 {#if !sel || isTaggingAnnotation}
   <!-- Default mode: list of annotations on the current frame -->

@@ -1,5 +1,6 @@
 import type { IAnnotationRecord, IConfig, IConfigProperty, IConfigValue, IIdahDriverV2 } from "$idah/v2/types";
 import { annotationLabel } from "./label";
+import { cleanProperties } from "./clean-properties";
 
 export interface BulkCategoryUpdate {
   id: string;
@@ -25,20 +26,17 @@ export function bulkPropertyValidity(
       else properties[id] = value;
     }
 
-    for (;;) {
-      const filtered = driver.getFilteredConfig(item.shape_type, {
-        category: category ?? item.category,
-        properties,
-      });
-      if (!filtered) return false;
-      const visibleIds = new Set(filtered.properties.map((property) => property.id));
-      const hiddenKeys = Object.keys(properties).filter((id) => !visibleIds.has(id));
-      if (!hiddenKeys.length) {
-        const targetField = filtered.properties.find((property) => property.id === field.id);
-        return !targetField || propertyValid(properties[field.id] as PropertyValue, targetField);
-      }
-      for (const id of hiddenKeys) delete properties[id];
-    }
+    // Drop the values the configuration no longer has (unknown, hidden, wrong
+    // type, unknown option) before checking the field, the same cleaning the
+    // editor does.
+    const { properties: cleaned } = cleanProperties(driver, item.shape_type, category ?? item.category, properties);
+    const filtered = driver.getFilteredConfig(item.shape_type, {
+      category: category ?? item.category,
+      properties: cleaned,
+    });
+    if (!filtered) return false;
+    const targetField = filtered.properties.find((property) => property.id === field.id);
+    return !targetField || propertyValid(cleaned[field.id] as PropertyValue, targetField);
   });
 }
 

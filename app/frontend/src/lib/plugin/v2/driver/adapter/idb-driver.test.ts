@@ -296,6 +296,39 @@ describe("IdbBackedAnnotationsDriverAdapter check-result merge", () => {
     expect((await fetchOne(driver)).label_config_has_errors).toBe(false);
   });
 
+  it("settles a write only after its check result is in the cache", async () => {
+    const backend = makeBackend({
+      update: vi.fn().mockResolvedValue({
+        id: "ann-1",
+        label_config_checked_version_id: "v2",
+        label_config_has_errors: false,
+      }),
+    });
+    const ops: Promise<unknown>[] = [];
+    const driver = IdbBackedAnnotationsDriverAdapter<IAnnotationRecord["shape_args"], IAnnotationRecord["properties"]>({
+      entryId: ENTRY_ID,
+      pluginId: PLUGIN_ID,
+      backend,
+      enqueue: (op) => ops.push(op),
+    });
+    if (!driver) throw new Error("driver is null");
+    vi.mocked(backend.list).mockResolvedValueOnce({
+      data: [makeRecord({ id: "ann-1", label_config_checked_version_id: "v1", label_config_has_errors: true })],
+    });
+    await driver.fetch();
+
+    await driver.update("ann-1", { category: "vehicles/truck" });
+    // The plugin reads the four `label_config_*` fields back when the queue
+    // drains (onSyncChange queued === 0). The enqueued op must not settle before
+    // applyWriteResponse wrote them, or the read-back sees the stale result and
+    // a fixed annotation stays flagged.
+    await Promise.all(ops);
+
+    const fresh = await fetchOne(driver);
+    expect(fresh.label_config_checked_version_id).toBe("v2");
+    expect(fresh.label_config_has_errors).toBe(false);
+  });
+
   it("leaves the record as is for a write_shapes response", async () => {
     const backend = makeBackend({
       setShapes: vi.fn().mockResolvedValue({ dataset_label_config_version_id: "v2" }),

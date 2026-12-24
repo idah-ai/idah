@@ -63,6 +63,7 @@ export const labelConfigTemplateDataSource = createBackendDataSource<
     const res = await fetch(`${resourcePath(labelConfigTemplateBasePath, id)}/unarchive`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: "{}",
     });
 
     const body = await res.json();
