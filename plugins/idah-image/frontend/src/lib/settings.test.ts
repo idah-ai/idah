@@ -40,6 +40,7 @@ describe("image settings", () => {
     }
 
     const opacity = items.find((item: { key: string }) => item.key === "annotation-opacity");
+    expect(opacity.default).toBe(100);
     opacity.set(0);
     expect(opacity.get()).toBe(0);
     expect(accountSettings.upsertShared).not.toHaveBeenCalled();

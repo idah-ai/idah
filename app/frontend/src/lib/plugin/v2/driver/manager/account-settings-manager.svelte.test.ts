@@ -142,7 +142,9 @@ describe("AccountSettingsManager", () => {
     upsert.mockImplementation(async (_key: string, value: unknown) => ({ data: { id: "setting", value } }));
     const settings = new AccountSettingsManager("idah-video", "video-entry");
 
-    await settings.upsertShared("annotation-opacity", 0);
+    const saved = settings.upsertShared("annotation-opacity", 0);
+    settings.flushShared();
+    await saved;
 
     expect(upsert).toHaveBeenCalledExactlyOnceWith("annotation-opacity", 0, "", { keepalive: true });
     expect(settings.getShared<number>("annotation-opacity")).toBe(0);

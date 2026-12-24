@@ -226,6 +226,11 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     return this.#settingsAdapter;
   }
 
+  /** @internal Used by IdahPlugin when the editor closes or the page is left. */
+  flushAccountSettings(): void {
+    this.accountSettingsMgr.flushShared();
+  }
+
   /**
    * @internal Used by core.reset command only.
    * Clears the IDB cache. Not on IIdahDriverV2; not reachable from the

@@ -12,6 +12,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { accountSettingBackendDataSource, commandShortcutKey } from "@/data/model/setting/account_setting/record";
 import type { AccountSettingValue } from "@/data/model/setting/account_setting/types";
 import { EntrySettingsStore } from "./entry-settings-store";
+import { LatestValueWriter } from "./latest-value-writer";
 
 export class AccountSettingsManager {
   // All loaded settings, keyed by (plugin, key) → { id, value }. A composite key
@@ -20,7 +21,10 @@ export class AccountSettingsManager {
   private entrySettings = new SvelteMap<string, AccountSettingValue>();
   private entryStore?: EntrySettingsStore;
   private sharedSettings = new SvelteMap<string, AccountSettingValue>();
-  private pendingWrites = new SvelteMap<string, Promise<void>>();
+  private sharedWriter = new LatestValueWriter<AccountSettingValue>(async (key, value) => {
+    const { data } = await accountSettingBackendDataSource.upsert(key, value, "", { keepalive: true });
+    this.sharedSettings.set(key, data.value);
+  });
 
   // Live command-name → shortcut map. SAME reactive object handed to
   // CommandManagerV2. Mutated in place so the reference never changes.
@@ -66,21 +70,11 @@ export class AccountSettingsManager {
   }
 
   async upsertShared(key: string, value: AccountSettingValue): Promise<void> {
-    await this.#orderedWrite(`shared:${key}`, async () => {
-      const { data } = await accountSettingBackendDataSource.upsert(key, value, "", { keepalive: true });
-      this.sharedSettings.set(key, data.value);
-    });
+    await this.sharedWriter.write(key, value);
   }
 
-  async #orderedWrite(key: string, write: () => Promise<void>): Promise<void> {
-    const previous = this.pendingWrites.get(key);
-    const pending = previous ? previous.catch(() => {}).then(write) : write();
-    this.pendingWrites.set(key, pending);
-    try {
-      await pending;
-    } finally {
-      if (this.pendingWrites.get(key) === pending) this.pendingWrites.delete(key);
-    }
+  flushShared(): void {
+    this.sharedWriter.flush();
   }
 
   async load(accountId: string): Promise<void> {

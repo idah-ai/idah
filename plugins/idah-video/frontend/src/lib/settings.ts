@@ -12,6 +12,7 @@ import { ui } from "./state/ui.svelte";
 // Account-settings key for the persisted category label visibility.
 const CATEGORY_LABEL_VISIBILITY_KEY = "annotation:category.label-visibility";
 const ANNOTATION_OPACITY_KEY = "annotation-opacity";
+const ANNOTATION_OPACITY_DEFAULT = 100;
 
 const VIDEO_DEFAULTS = {
   "video-opacity": 100,
@@ -230,6 +231,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             description:
               "Fade the fill of annotations — the border stroke stays fully visible. Shared across image and video entries.",
             subSection: "Annotations",
+            default: ANNOTATION_OPACITY_DEFAULT,
             min: 0,
             max: 100,
             step: 1,
@@ -296,7 +298,7 @@ export function hydrateSettings(driver: IIdahDriverV2): void {
   );
   ui.videoGamma = savedSlider(settings.getForEntry?.("video-gamma"), VIDEO_DEFAULTS["video-gamma"], -100);
   ui.videoHue = savedSlider(settings.getForEntry?.("video-hue"), VIDEO_DEFAULTS["video-hue"], -100);
-  ui.annotationOpacity = savedSlider(settings.getShared?.(ANNOTATION_OPACITY_KEY), 100, 0);
+  ui.annotationOpacity = savedSlider(settings.getShared?.(ANNOTATION_OPACITY_KEY), ANNOTATION_OPACITY_DEFAULT, 0);
 
   const v = driver.accountSettings.get<LabelVisibility>(CATEGORY_LABEL_VISIBILITY_KEY);
   ui.labelVisibility = v === "always" || v === "hover" ? v : "never";
