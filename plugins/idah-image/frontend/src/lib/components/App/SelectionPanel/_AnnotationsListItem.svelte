@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { CircleAlertIcon, TriangleAlertIcon } from "@lucide/svelte";
+	import { CircleAlertIcon } from "@lucide/svelte";
 
   import * as Item from "$lib/components/ui/Item/index"
   import * as HoverCard from "$lib/components/ui/HoverCard/index"
 
+  import AnnotationIssues from "$lib/components/App/Error/_AnnotationIssues.svelte";
   import AnnotationLabelNotFound from "$lib/components/App/Error/AnnotationLabelNotFound.svelte";
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
   import ShapeIcon from "$lib/components/App/SelectionPanel/_ShapeIcon.svelte";
@@ -11,7 +12,6 @@
   import { cn } from "$lib/utils";
   import { categoryForShape, categoryValueToLabel } from "$lib/utils/annotation";
   import { getDriver } from "$lib/state/driver.svelte";
-  import { labelConfigIssueLabel } from "$lib/utils/label-config-issue-labels";
   import { getAnnotationActions } from "$lib/components/App/SelectionPanel/menus";
   import { resolveAnnotationLabel } from "$lib/utils/label";
   import { selection } from "$lib/state/selection.svelte";
@@ -27,15 +27,12 @@
 	const config = $derived(getDriver().config);
 	const category = $derived(categoryForShape(config, shapeType, annotation.category));
 	const isOrphan = $derived(category === undefined);
+	// The card is the "Annotation errors" card, so it only shows the errors.
+	const hasErrorIssues = $derived(
+		(annotation.label_config_issues ?? []).some((issue) => issue.severity === "error"),
+	);
 	// Any stored error flags the row, not just an unknown category; an orphan not
 	// yet swept still highlights (the client-side check).
-	const errorLabels = $derived([
-		...new Set(
-			(annotation.label_config_issues ?? [])
-				.filter((issue) => issue.severity === "error")
-				.map((issue) => labelConfigIssueLabel(issue.code)),
-		),
-	]);
 	const hasErrors = $derived(annotation.label_config_has_errors === true || isOrphan);
 	const categoryColor = $derived(category?.color ?? null);
 	// `{label}-{idLastPart}`, the same naming as the History cards, so
@@ -101,18 +98,8 @@
 		</HoverCard.Trigger>
 
 		<HoverCard.Content align="center" side="left">
-			{#if errorLabels.length > 0}
-				<div class="flex flex-col gap-2">
-					<div class="text-destructive inline-flex items-center gap-1">
-						<TriangleAlertIcon class="size-4 shrink-0" />
-						<span class="font-semibold">Annotation errors</span>
-					</div>
-					<ul class="list-disc pl-4 text-xs">
-						{#each errorLabels as label (label)}
-							<li>{label}</li>
-						{/each}
-					</ul>
-				</div>
+			{#if hasErrorIssues}
+				<AnnotationIssues annotations={[annotation]} errorsOnly />
 			{:else}
 				<AnnotationLabelNotFound displayName={parentLabel} />
 			{/if}

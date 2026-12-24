@@ -9,7 +9,8 @@
 // ---------------------------------------------------------------------------
 import { describe, expect, it } from "vitest";
 
-import { labelConfigIssueLabel } from "$lib/utils/label-config-issue-labels";
+import type { IIdahDriverV2 } from "$idah/v2/types";
+import { groupIssueMessages } from "$lib/utils/label-config-issue-message";
 import type { IVideoAnnotationRecord } from "$lib/types";
 
 /** A record as an older host returns it: no label_config_* fields at all. */
@@ -20,6 +21,9 @@ const bareRecord = {
   category: "vehicle/car",
 } as unknown as IVideoAnnotationRecord;
 
+/** A driver as an older host would have it: no configuration. */
+const driver = { config: {} } as unknown as IIdahDriverV2;
+
 describe("a record without the new label-config fields", () => {
   it("counts no errors and no warnings (the error icon)", () => {
     const live = [bareRecord].filter((a) => !a.deleted_at);
@@ -29,16 +33,11 @@ describe("a record without the new label-config fields", () => {
     ).length;
     expect(errorCount).toBe(0);
     expect(warningCount).toBe(0);
+    expect(groupIssueMessages(live, driver)).toEqual([]);
   });
 
-  it("yields no readable error labels (the list item)", () => {
-    const errorLabels = [
-      ...new Set(
-        (bareRecord.label_config_issues ?? [])
-          .filter((issue) => issue.severity === "error")
-          .map((issue) => labelConfigIssueLabel(issue.code)),
-      ),
-    ];
-    expect(errorLabels).toEqual([]);
+  it("yields no readable error groups (the list item)", () => {
+    const errorGroups = groupIssueMessages([bareRecord], driver).filter((group) => group.severity === "error");
+    expect(errorGroups).toEqual([]);
   });
 });

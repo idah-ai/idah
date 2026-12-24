@@ -20,15 +20,19 @@
     live.filter((a) => a.label_config_has_errors !== true && (a.label_config_issues?.length ?? 0) > 0).length,
   );
 
-  /** The readable labels of the stored issues of a severity, deduplicated and sorted. */
-  function labels(severity: ILabelConfigIssue["severity"]): string[] {
-    const seen = new Set<string>();
+  /** The readable labels of the stored issues of a severity, with the number of annotations that have each. */
+  function labels(severity: ILabelConfigIssue["severity"]): { label: string; count: number }[] {
+    const counts = new Map<string, number>();
     for (const ann of live) {
+      const codes = new Set<string>();
       for (const issue of ann.label_config_issues ?? []) {
-        if (issue.severity === severity) seen.add(labelConfigIssueLabel(issue.code));
+        if (issue.severity === severity) codes.add(issue.code);
       }
+      for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
     }
-    return [...seen].sort();
+    return [...counts.entries()]
+      .map(([code, count]) => ({ label: labelConfigIssueLabel(code), count }))
+      .sort((a, b) => a.label.localeCompare(b.label));
   }
 
   const errorLabels = $derived(labels("error"));
@@ -56,10 +60,24 @@
           <span>{warningCount} annotation {pluralizeUnit(warningCount, "warning")}</span>
         {/if}
         {#if errorLabels.length > 0}
-          <span>Errors: {errorLabels.join(", ")}</span>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-semibold">Errors</span>
+            <ul class="list-disc pl-4">
+              {#each errorLabels as entry (entry.label)}
+                <li>{entry.count} {entry.label}</li>
+              {/each}
+            </ul>
+          </div>
         {/if}
         {#if warningLabels.length > 0}
-          <span>Warnings: {warningLabels.join(", ")}</span>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-semibold">Warnings</span>
+            <ul class="list-disc pl-4">
+              {#each warningLabels as entry (entry.label)}
+                <li>{entry.count} {entry.label}</li>
+              {/each}
+            </ul>
+          </div>
         {/if}
       </div>
     {/snippet}

@@ -37,7 +37,7 @@
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
   import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
   import { cleanProperties, cleanNoticeText } from "$lib/utils/clean-properties";
-  import { cleanNotice } from "$lib/state/clean-notice.svelte";
+  import { showToast } from "$lib/components/ui/Toast/index.svelte";
   import Image from "$lib/components/App/Viewport/Image.svelte";
   import ShapesContainer, { type OnAddNewNoteParams } from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
@@ -270,14 +270,15 @@
     | [type: string, _points: Point[], extraProps: Record<string, unknown> | undefined]
     | undefined = $state();
 
-  /** Clean the properties for a write, and record the notice shown in the panel. */
+  /** Clean the properties for a write, and warn when values were dropped. */
   function cleanForWrite(
     shapeType: string,
     category: string,
     properties: Record<string, unknown>,
   ): Record<string, unknown> {
     const { properties: cleaned, removed } = cleanProperties(getDriver(), shapeType, category, properties);
-    cleanNotice.set(cleanNoticeText(removed, getDriver().config[shapeType]?.properties ?? []));
+    const notice = cleanNoticeText(removed, getDriver().config[shapeType]?.properties ?? []);
+    if (notice) showToast.warning({ title: notice });
     return cleaned;
   }
 

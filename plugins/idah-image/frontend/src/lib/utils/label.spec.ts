@@ -2,7 +2,7 @@
 // label.spec.ts — Unit tests for category label text and centre geometry
 // ---------------------------------------------------------------------------
 import { describe, it, expect } from "vitest";
-import { annotationLabel, isAnnotationLabelVisible, labelCenterPx } from "./label";
+import { annotationHasErrors, annotationLabel, isAnnotationLabelVisible, labelCenterPx } from "./label";
 import {
   IMAGE_BOUNDING_BOX,
   IMAGE_CIRCLE,
@@ -192,5 +192,32 @@ describe("isAnnotationLabelVisible", () => {
 
   it("keeps resolved labels hidden when category labels are disabled", () => {
     expect(isAnnotationLabelVisible({ text: "Car", unresolved: false }, "never", true)).toBe(false);
+  });
+});
+
+describe("annotationHasErrors", () => {
+  it("flags an unresolved category even before the sweep stores its issue", () => {
+    expect(annotationHasErrors({}, true)).toBe(true);
+  });
+
+  it("is false for a resolved annotation without stored check fields", () => {
+    expect(annotationHasErrors({}, false)).toBe(false);
+    expect(annotationHasErrors({ label_config_has_errors: null, label_config_issues: null }, false)).toBe(false);
+  });
+
+  it("flags a stored error flag", () => {
+    expect(annotationHasErrors({ label_config_has_errors: true }, false)).toBe(true);
+  });
+
+  // The reported bug: only an unresolved category surfaced on canvas, so a
+  // missing required property (or any other error) was omitted.
+  it("flags a stored error issue other than a missing label", () => {
+    const issues = [{ code: "missing_required", severity: "error", path: "properties.color" }];
+    expect(annotationHasErrors({ label_config_issues: issues }, false)).toBe(true);
+  });
+
+  it("does not flag warnings alone", () => {
+    const issues = [{ code: "hidden_value", severity: "warning", path: "properties.color" }];
+    expect(annotationHasErrors({ label_config_issues: issues }, false)).toBe(false);
   });
 });

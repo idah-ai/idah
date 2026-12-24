@@ -10,7 +10,9 @@
     "and report it as a warning. A case with `server_only: true` is skipped by the",
     "frontend suites and only run by RSpec.",
     "The `clean` section (cleanProperties) is run by each plugin's suite: config,",
-    "input, expected properties and the removed reasons."
+    "input, expected properties and the removed reasons.",
+    "The `messages` section (issueMessage) is run by each plugin's suite: annotation,",
+    "config, the stored issue and the expected sentence."
   ],
   "visibility": [
     {
@@ -2339,6 +2341,796 @@
         "p": 1
       },
       "removed": []
+    }
+  ],
+  "messages": [
+    {
+      "name": "a tool that is no longer in the configuration",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {},
+      "issue": {
+        "code": "unknown_tool",
+        "severity": "error",
+        "path": "shape_type"
+      },
+      "expected": "Tool no longer in the configuration: \"t:box\""
+    },
+    {
+      "name": "a category that is no longer in the tool's values",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "z",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": []
+        }
+      },
+      "issue": {
+        "code": "unknown_category",
+        "severity": "error",
+        "path": "category"
+      },
+      "expected": "Label \"z\" not found"
+    },
+    {
+      "name": "a property key with no definition",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "q": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_property",
+        "severity": "error",
+        "path": "properties.q"
+      },
+      "expected": "Unknown property \"q\""
+    },
+    {
+      "name": "a value of the wrong type",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abc"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: wrong value type (expected a whole number, got text)"
+    },
+    {
+      "name": "a single-select option that no longer exists",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "c"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Color",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Color: option \"c\" no longer exists"
+    },
+    {
+      "name": "several multi-select options that no longer exist",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a",
+            "c",
+            "d"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: option \"c\", \"d\" no longer exists"
+    },
+    {
+      "name": "an integer below the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 3
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 3 is below the minimum 5"
+    },
+    {
+      "name": "an integer above the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 9
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "maximum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 9 is above the maximum 5"
+    },
+    {
+      "name": "an integer that is not a multiple of the step",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 3
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 0,
+                "step": 2
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 3 is not a multiple of 2"
+    },
+    {
+      "name": "a text shorter than the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abc"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note: 3 characters, minimum 5"
+    },
+    {
+      "name": "a text longer than the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abcdef"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "format": {
+                "maximum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note: 6 characters, maximum 5"
+    },
+    {
+      "name": "a multi-select with fewer options than the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "minimum": 2,
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  },
+                  {
+                    "id": "c"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: 1 option, minimum 2"
+    },
+    {
+      "name": "a multi-select with more options than the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "maximum": 2,
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  },
+                  {
+                    "id": "c"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: 3 options, maximum 2"
+    },
+    {
+      "name": "a required property with no value",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "required": true,
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "missing_required",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note is required"
+    },
+    {
+      "name": "a hidden property that is set",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {},
+              "visibility": [
+                "eq",
+                [
+                  [
+                    "get",
+                    [
+                      "category"
+                    ]
+                  ],
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "hidden_value",
+        "severity": "warning",
+        "path": "properties.p"
+      },
+      "expected": "Count has a value but is hidden by the configuration (warning)"
+    },
+    {
+      "name": "an issue for a property the configuration no longer defines",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "gone": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.gone"
+      },
+      "expected": "Wrong value type: gone"
+    },
+    {
+      "name": "a type mismatch the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 5
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Wrong value type: Count"
+    },
+    {
+      "name": "an out-of-range issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 6
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Out of range: Count"
+    },
+    {
+      "name": "an unknown-option issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "a"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Color",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Unknown option: Color"
+    },
+    {
+      "name": "a missing-required issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "x"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "required": true,
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "missing_required",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Missing required value: Note"
+    },
+    {
+      "name": "a hidden-value issue the configuration no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {},
+              "visibility": true
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "hidden_value",
+        "severity": "warning",
+        "path": "properties.p"
+      },
+      "expected": "Hidden value (warning): Count"
+    },
+    {
+      "name": "an issue code the plugin does not know",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "something_new",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "something_new: Count"
     }
   ]
 }
