@@ -3,6 +3,9 @@
 // ---------------------------------------------------------------------------
 import { distance, midpoint, type Point } from "$lib/utils/math/point";
 
+/** Hit-test radius for lines in screen pixels — matches the wide invisible stroke. */
+export const LINE_HIT_RADIUS_PX = 12;
+
 /** Generate handle positions: [midpoint] for panning. Endpoints are handled separately. */
 export function lineMidpoint(pts: Point[]): Point | undefined {
   if (pts.length < 2) return undefined;

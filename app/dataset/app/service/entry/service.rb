@@ -410,18 +410,20 @@ module Entry
 
             if with_annotations
               annotations.chunked_index({ entry_id: duping_entry.id }).each do |annotation|
-                annotations.create(
-                  {
-                    **annotation.fields,
-                    id: UUIDv7.generate,
-                    project_id: duping_entry.project_id,
-                    dataset_id: dataset_id,
-                    entry_id: entry_id,
-                    created_at: now,
-                    updated_at: now,
-                  },
-                  update_stats: false
-                )
+                annotations.no_event {
+                  annotations.create(
+                    {
+                      **annotation.fields,
+                      id: UUIDv7.generate,
+                      project_id: duping_entry.project_id,
+                      dataset_id: dataset_id,
+                      entry_id: entry_id,
+                      created_at: now,
+                      updated_at: now,
+                    },
+                    update_stats: false
+                  )
+                }
               end
               # Refresh the new entry's issue stats once, after its last copy,
               # instead of once per copied annotation.

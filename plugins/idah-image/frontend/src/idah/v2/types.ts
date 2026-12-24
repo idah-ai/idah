@@ -139,6 +139,7 @@ export interface IConfigPropertyFormat {
   step?: number;
   info?: string;
   options?: IConfigPropertyOption[];
+  default_option_id?: string;
 }
 
 /** A property definition for a shape type. */
@@ -867,7 +868,12 @@ export interface ISettingsDriverV2 {
 // ─── V2 Driver — Account settings submodule ───────────────────────────────
 
 export type AccountSettingValue =
-  string | number | boolean | null | AccountSettingValue[] | { [key: string]: AccountSettingValue };
+  | string
+  | number
+  | boolean
+  | null
+  | AccountSettingValue[]
+  | { [key: string]: AccountSettingValue };
 
 /**
  * Loads & persists the current user's account settings. A generic store

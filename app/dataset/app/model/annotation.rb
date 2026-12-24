@@ -52,6 +52,8 @@ module Annotation
   end
 
   class Repository < Verse::Sequel::Repository
+    include ActorEventMetadata
+
     self.table = "annotations"
     self.resource = Resource::Dataset::Annotations
 
@@ -168,7 +170,15 @@ module Annotation
             attributes = attributes.merge(checked)
           end
 
-          id = super(attributes)
+          id = nil
+          with_metadata do
+            add_metadata(
+              project_id: attributes[:project_id],
+              dataset_id: attributes[:dataset_id],
+              entry_id: attributes[:entry_id]
+            )
+            id = super(attributes)
+          end
 
           # The insert fired the cascade trigger, which holds the dataset row
           # until commit, so the version read now is final. If it moved since the
@@ -358,7 +368,12 @@ module Annotation
         next false if row[:deleted_at] # already deleted: no write, no history row, no event
 
         # Context for the `deleted` event (entry-stats listener).
-        add_metadata(entry_id: row[:entry_id], dataset_id: row[:dataset_id], shape_type: row[:shape_type])
+        add_metadata(
+          entry_id: row[:entry_id],
+          dataset_id: row[:dataset_id],
+          project_id: row[:project_id],
+          shape_type: row[:shape_type]
+        )
         update(id, { deleted_at: Time.now.utc, deleted_by_email: }, scope: scoped(:delete), op: :deleted) or
           raise Verse::Error::RecordNotFound, id
       end
@@ -379,6 +394,7 @@ module Annotation
         add_metadata(
           entry_id: row[:entry_id],
           dataset_id: row[:dataset_id],
+          project_id: row[:project_id],
           category: row[:category],
           shape_type: row[:shape_type]
         )
@@ -389,7 +405,7 @@ module Annotation
 
     # Write (upsert) or delete a single annotation_shape row: a Hash value
     # upserts, nil deletes (idempotent — deleting a non-existent key succeeds
-    # silently). Publishes no event.
+    # silently). Delegates to write_shapes, which publishes an updated event.
     def write_shape(annotation_id, key, value)
       raise Verse::Error::ValidationFailed, "key is required" if key.nil? || key.empty?
 
@@ -403,7 +419,9 @@ module Annotation
 
     # Write (upsert) or delete several annotation_shape rows as one write.
     # Locks the annotation row, so a concurrent soft-delete cannot slip between
-    # the service's guard and this write. Publishes no event.
+    # the service's guard and this write. Publishes a `dataset:annotations:updated`
+    # event via the decorated #touch_after_shape_write so the audit service
+    # captures shape-only updates.
     #
     # The label configuration check reads only `shape_type`, `category` and
     # `properties`, none of which this write touches, so it re-checks only when
@@ -412,6 +430,8 @@ module Annotation
     # version so the tool can show a reload notice when it differs from the
     # version it loaded.
     def write_shapes(annotation_id, entries)
+      now = Time.now.utc
+
       with_db_mode(:rw) do
         transaction do
           row = scoped(:update).where(id: annotation_id).for_update.first
@@ -455,8 +475,6 @@ module Annotation
             return { dataset_label_config_version_id: dataset_current_version(row[:dataset_id]) }
           end
 
-          now = Time.now.utc
-
           client do |db|
             entries.each do |entry|
               key = entry[:key]
@@ -477,40 +495,51 @@ module Annotation
 
           # Touch the parent annotation's updated_at (the IDB sync mechanism
           # uses updated_at__gt) and bump version once for the whole call.
-          # update_impl writes the two columns directly, skipping the `update`
-          # override, and publishes nothing.
+          # Context for the `updated` event (audit service).  Uses the
+          # decorated #touch_after_shape_write so the event goes through
+          # Verse's standard dispatch (honours no_event and, in production's
+          # :on_commit mode, waits for the outermost transaction to commit).
           version = row[:version] + 1
-          update_impl(
-            annotation_id,
-            { updated_at: now, version: },
-            scope: scoped(:update)
-          ) or raise Verse::Error::RecordNotFound, annotation_id
 
-          # The write fired the cascade trigger, which holds the dataset row
-          # until commit, so this read is final.
-          current_version = dataset_current_version(row[:dataset_id])
-          checked = nil
-          if row[:label_config_checked_version_id] != current_version
-            checked = check_columns_for(row, current_version, row[:label_config_version_id])
-            write_check_columns(annotation_id, checked)
+          current_version = nil
+          with_metadata do
+            add_metadata(
+              project_id: row[:project_id],
+              dataset_id: row[:dataset_id],
+              entry_id: row[:entry_id],
+              shape_type: row[:shape_type]
+            )
+
+            touch_after_shape_write(annotation_id, { updated_at: now, version: }) or
+              raise Verse::Error::RecordNotFound, annotation_id
+
+            # The touch fired the cascade trigger, which holds the dataset row
+            # until commit, so this read is final.
+            current_version = dataset_current_version(row[:dataset_id])
+            checked = nil
+            if row[:label_config_checked_version_id] != current_version
+              checked = check_columns_for(row, current_version, row[:label_config_version_id])
+              write_check_columns(annotation_id, checked)
+            end
+
+            # write_shapes now publishes an `updated` event, but no listener
+            # updates the issue stats, so they are still updated here, inside
+            # the write's transaction, when the re-check changed the check
+            # columns.
+            update_issue_stats(row[:entry_id]) if checked
+
+            tracked = changes.dup
+            tracked << stamp_change(row, checked) if stamp_changed?(row, checked)
+
+            record_change!(
+              annotation_id,
+              op: "updated",
+              changes: tracked,
+              version:,
+              entry_id: row[:entry_id],
+              project_id: row[:project_id]
+            )
           end
-
-          # write_shapes publishes no event, so the entry's issue stats are
-          # updated here, inside the write's transaction, when the re-check
-          # changed the check columns.
-          update_issue_stats(row[:entry_id]) if checked
-
-          tracked = changes.dup
-          tracked << stamp_change(row, checked) if stamp_changed?(row, checked)
-
-          record_change!(
-            annotation_id,
-            op: "updated",
-            changes: tracked,
-            version:,
-            entry_id: row[:entry_id],
-            project_id: row[:project_id]
-          )
 
           { dataset_label_config_version_id: current_version }
         end
@@ -735,6 +764,15 @@ module Annotation
     # would run the check again). `encode` turns `label_config_issues` into jsonb.
     def write_check_columns(id, columns)
       update_impl(id, encode(columns), scope: scoped(:update))
+    end
+
+    # Touch the annotation row after a shape write and publish the `updated`
+    # event through Verse's standard event decorator (which honours no_event
+    # and, in production's :on_commit mode, waits for the outermost transaction
+    # to commit). The attributes hash lands as args[0] in the event payload.
+    event(name: "updated")
+    def touch_after_shape_write(id, attributes)
+      update_impl(id, attributes, scope: scoped(:update))
     end
 
     # Remove keys from `attributes[:shape_args]` that exist in annotation_shape

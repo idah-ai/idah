@@ -11,6 +11,7 @@
 
   import PolygonHandler from "./Polygon/_PolygonHandler.svelte";
   import PolygonScaleHandler from "./Polygon/_PolygonScaleHandler.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
 
   import { DEFAULT_MODE, type IImageAnnotationShape } from "$lib/types";
   import { type Point } from "$lib/utils/math/point";
@@ -22,6 +23,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: {
@@ -31,6 +33,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps?: Record<string, unknown>) => void;
   } = $props();
@@ -265,6 +268,13 @@
 />
 
 {#if pathD}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <StackHighlight>
+      <path d={pathD} fill="none" stroke-width={3} vector-effect="non-scaling-stroke" />
+    </StackHighlight>
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <path

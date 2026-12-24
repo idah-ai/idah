@@ -53,7 +53,7 @@
     buildStart = undefined;
 
     // Minimum size threshold: at least 1px width and 1px height
-    const pixelWidth  = Math.abs(x2 - x1) * mediaWidth;
+    const pixelWidth = Math.abs(x2 - x1) * mediaWidth;
     const pixelHeight = Math.abs(y2 - y1) * mediaHeight;
     if (pixelWidth < 1 || pixelHeight < 1) return false;
 

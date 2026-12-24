@@ -9,6 +9,7 @@
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
 
   import { getDriver } from "$lib/state/driver.svelte";
+  import { createPropertyDraft, updatePropertyDraft } from "$lib/utils/property-defaults";
   import { annotation } from "$lib/state/annotation.svelte";
   import { selection } from "$lib/state/selection.svelte";
 
@@ -47,7 +48,9 @@
   // annotation exists. Synced from the existing annotations so edits to an
   // existing record are reflected here.
   let rootDraft = $state<IVideoAnnotationValue>({});
+  let rootDraftInput: Record<string, unknown> = {};
   let frameCreateDraft = $state<IVideoAnnotationValue>({});
+  let frameDraftInput: Record<string, unknown> = {};
   let frameEditDraft = $state<IVideoAnnotationValue>({});
 
   // Visible feedback when a change can't be saved because a required field is
@@ -61,6 +64,7 @@
     if (currentFrame !== prevFrame) {
       prevFrame = currentFrame;
       frameCreateDraft = {};
+      frameDraftInput = createPropertyDraft().input;
     }
   });
 
@@ -75,6 +79,7 @@
   });
 
   $effect(() => {
+    rootDraftInput = createPropertyDraft().input;
     rootDraft = entryRootAnnotation
       ? { category: entryRootAnnotation.category, properties: entryRootAnnotation.properties }
       : {};
@@ -115,7 +120,12 @@
 
   // The workspace owns the required-field gate (single place per shape type); here
   // we only surface feedback when a change was dropped because it was incomplete.
-  function onRootChange(next: IVideoAnnotationValue) {
+  function onRootChange(next: IVideoAnnotationValue, propertyId?: string) {
+    if (!entryRootAnnotation) {
+      const draft = updatePropertyDraft(getDriver(), ENTRY_ROOT, next.category, rootDraftInput, next.properties, propertyId);
+      rootDraftInput = draft.input;
+      next = { ...next, properties: draft.properties };
+    }
     rootDraft = next;
     saveError = null;
     if (onEntryRootChange?.(next) === false) {
@@ -123,7 +133,12 @@
     }
   }
 
-  function handleFrameCreate(next: IVideoAnnotationValue) {
+  function handleFrameCreate(next: IVideoAnnotationValue, propertyId?: string) {
+    if (next.category && !usedFrameCategories.has(next.category)) {
+      const draft = updatePropertyDraft(getDriver(), VIDEO_FRAME, next.category, frameDraftInput, next.properties, propertyId);
+      frameDraftInput = draft.input;
+      next = { ...next, properties: draft.properties };
+    }
     frameCreateDraft = next;
     saveError = null;
     const ok = onFrameCreate?.(next);
@@ -132,6 +147,7 @@
     } else {
       // Successful create (or no handler): return to the frame list view.
       frameCreateDraft = {};
+      frameDraftInput = createPropertyDraft().input;
     }
   }
 
@@ -169,7 +185,12 @@
               icon={annotation.isLocked(entryRootAnnotation) ? LockIcon : LockOpenIcon}
               onclick={() => annotation.toggleLocked(entryRootAnnotation.id, !annotation.isLocked(entryRootAnnotation))}
             />
-            <CategoryAction label="Delete video tag" icon={Trash2Icon} {disabled} onclick={() => onEntryRootDelete?.()} />
+            <CategoryAction
+              label="Delete video tag"
+              icon={Trash2Icon}
+              {disabled}
+              onclick={() => onEntryRootDelete?.()}
+            />
           </div>
         {/if}
       </div>
@@ -189,10 +210,13 @@
           properties={rootProperties}
           annotationValue={rootDraft}
           onValueChange={(property, v) =>
-            onRootChange({
-              ...rootDraft,
-              properties: { ...(rootDraft.properties ?? {}), [property.id]: v },
-            })}
+            onRootChange(
+              {
+                ...rootDraft,
+                properties: { ...(rootDraft.properties ?? {}), [property.id]: v },
+              },
+              property.id,
+            )}
           {disabled}
         />
       {/if}
@@ -214,7 +238,7 @@
         >
           <Badge variant="secondary">{currentFrameAnnotations.length}</Badge>
         </button>
-        <Text class="ml-auto text-muted-foreground">on Frame: {currentFrame + 1}</Text>
+        <Text class="text-muted-foreground ml-auto">on Frame: {currentFrame + 1}</Text>
       </div>
 
       {#if selectedFrameAnnotation}
@@ -292,10 +316,13 @@
               properties={frameProperties}
               annotationValue={frameCreateDraft}
               onValueChange={(property, v) =>
-                handleFrameCreate({
-                  ...frameCreateDraft,
-                  properties: { ...(frameCreateDraft.properties ?? {}), [property.id]: v },
-                })}
+                handleFrameCreate(
+                  {
+                    ...frameCreateDraft,
+                    properties: { ...(frameCreateDraft.properties ?? {}), [property.id]: v },
+                  },
+                  property.id,
+                )}
               {disabled}
             />
           {/if}

@@ -23,7 +23,7 @@
     annotationValue: IVideoAnnotationValue;
     onSelectCategory: (selectedCategoryId?: string) => void;
     onReSelectCategory?: (reselectedCategoryId: string) => void;
-    onEditValue: (value?: IVideoAnnotationValue) => void;
+    onEditValue: (value?: IVideoAnnotationValue, propertyId?: string) => void;
     disabled: boolean;
     /** Override the shape type (defaults to viewport.mode when no selection). */
     shapeTypeOverride?: string;
@@ -171,7 +171,7 @@
         [property.id]: v,
       },
     };
-    onEditValue(newValue);
+    onEditValue(newValue, property.id);
   }
 
   function reselectCategory(reselectedCategoryId?: string) {

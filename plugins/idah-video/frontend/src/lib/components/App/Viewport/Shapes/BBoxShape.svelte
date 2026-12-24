@@ -439,7 +439,7 @@
   />
 
   <!-- Pixel dimension label at top-left corner of the bounding box -->
-  {#if selected || selection.isAnnotationSelected(annotation.id) || hover.isHovered(annotation.id)}
+  {#if resizeHandleIndex !== undefined}
     {@const allX = displayPoints.map((p) => p[0])}
     {@const allY = displayPoints.map((p) => p[1])}
     {@const minX = Math.min(...allX)}
