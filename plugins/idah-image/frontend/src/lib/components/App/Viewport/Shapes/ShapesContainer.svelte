@@ -1654,10 +1654,7 @@
       Category labels last, so they sit above every shape. `visibleAnnotations`
       already excludes hidden annotations, so their labels disappear with them.
     -->
-    <AnnotationLabels
-      annotations={visibleAnnotations}
-      editingAnnotationId={isEditingShape ? selAnnotation?.id : undefined}
-    />
+    <AnnotationLabels annotations={visibleAnnotations} editingSelection={_anySelectedEditing} />
   </svg>
 
   <!-- Layer 3: Brush cursor overlay (above everything) -->
