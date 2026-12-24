@@ -13,6 +13,7 @@ describe("AccountSettingsManager", () => {
   beforeEach(() => {
     list.mockReset();
     upsert.mockReset();
+    localStorage.clear();
   });
 
   it("persists settings in its constructor-provided plugin namespace", async () => {
@@ -75,34 +76,75 @@ describe("AccountSettingsManager", () => {
     expect(settings.get<Record<string, string>>("command:shortcut")).toEqual({ "timeline.play": "K" });
   });
 
-  it("loads current-entry settings and shares account opacity across modalities", async () => {
-    list.mockImplementation(async ({ filters }) => ({
-      data: filters.entry_id
-        ? [{ id: "entry-setting", key: "video-opacity", plugin: "idah-video", value: 35 }]
-        : [{ id: "shared-setting", key: "annotation-opacity", plugin: "", value: 0 }],
-    }));
+  it("shares account opacity across modalities and requests account settings once", async () => {
+    list.mockResolvedValue({
+      data: [{ id: "shared-setting", key: "annotation-opacity", plugin: "", value: 0 }],
+    });
     const video = new AccountSettingsManager("idah-video", "video-entry");
     const image = new AccountSettingsManager("idah-image", "image-entry");
 
-    await Promise.all([video.load("account-1"), image.load("account-1")]);
+    await video.load("account-1");
+    expect(list).toHaveBeenCalledExactlyOnceWith({ filters: { account_id: "account-1" }, noCache: true });
+    await image.load("account-1");
 
-    expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ filters: { account_id: "account-1", entry_id: "video-entry" } }),
-    );
-    expect(video.getForEntry<number>("video-opacity")).toBe(35);
-    expect(image.getForEntry<number>("video-opacity")).toBeUndefined();
     expect(video.getShared<number>("annotation-opacity")).toBe(0);
     expect(image.getShared<number>("annotation-opacity")).toBe(0);
   });
 
-  it("writes entry media and shared annotation opacity to the correct scopes", async () => {
+  it("saves entry values in this browser without calling the API", async () => {
+    list.mockResolvedValue({ data: [] });
+    const settings = new AccountSettingsManager("idah-video", "video-entry");
+    await settings.load("account-1");
+
+    await settings.upsertForEntry("video-opacity", 35, 100);
+
+    expect(upsert).not.toHaveBeenCalled();
+    expect(settings.getForEntry<number>("video-opacity")).toBe(35);
+
+    const reopened = new AccountSettingsManager("idah-video", "video-entry");
+    const other = new AccountSettingsManager("idah-video", "other-entry");
+    await Promise.all([reopened.load("account-1"), other.load("account-1")]);
+    expect(reopened.getForEntry<number>("video-opacity")).toBe(35);
+    expect(other.getForEntry<number>("video-opacity")).toBeUndefined();
+  });
+
+  it("loads entry values even when the account settings request fails", async () => {
+    list.mockResolvedValueOnce({ data: [] });
+    const settings = new AccountSettingsManager("idah-video", "video-entry");
+    await settings.load("account-1");
+    await settings.upsertForEntry("video-opacity", 35, 100);
+
+    list.mockRejectedValue(new Error("offline"));
+    const reopened = new AccountSettingsManager("idah-video", "video-entry");
+
+    await expect(reopened.load("account-1")).rejects.toThrow("offline");
+    expect(reopened.getForEntry<number>("video-opacity")).toBe(35);
+  });
+
+  it("clears the previous entry values when reloading for another account", async () => {
+    list.mockResolvedValue({ data: [] });
+    const settings = new AccountSettingsManager("idah-video", "video-entry");
+    await settings.load("account-1");
+    await settings.upsertForEntry("video-opacity", 35, 100);
+
+    await settings.load("account-2");
+
+    expect(settings.getForEntry<number>("video-opacity")).toBeUndefined();
+  });
+
+  it("rejects an entry value when there is no active entry", async () => {
+    await expect(new AccountSettingsManager("idah-video").upsertForEntry("video-opacity", 35, 100)).rejects.toThrow(
+      "active entry",
+    );
+  });
+
+  it("still saves annotation opacity through the API", async () => {
     upsert.mockImplementation(async (_key: string, value: unknown) => ({ data: { id: "setting", value } }));
-    const video = new AccountSettingsManager("idah-video", "video-entry");
+    const settings = new AccountSettingsManager("idah-video", "video-entry");
 
-    await video.upsertForEntry("video-opacity", 35);
-    await video.upsertShared("annotation-opacity", 0);
+    await settings.upsertShared("annotation-opacity", 0);
 
-    expect(upsert).toHaveBeenCalledWith("video-opacity", 35, "idah-video", { entryId: "video-entry", keepalive: true });
-    expect(upsert).toHaveBeenCalledWith("annotation-opacity", 0, "", { keepalive: true });
+    expect(upsert).toHaveBeenCalledExactlyOnceWith("annotation-opacity", 0, "", { keepalive: true });
+    expect(settings.getShared<number>("annotation-opacity")).toBe(0);
   });
 });

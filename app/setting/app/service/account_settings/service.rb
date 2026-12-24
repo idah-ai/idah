@@ -6,7 +6,7 @@ module AccountSettings
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
       account_settings.index(
-        { entry_id: nil }.merge(filter),
+        filter,
         included: included,
         page: page,
         items_per_page: items_per_page,
@@ -33,18 +33,20 @@ module AccountSettings
       account_settings.index({ account_id: })
     end
 
-    def upsert(key, value, plugin: "", entry_id: nil)
+    # Create-or-update the current account's setting addressed by its natural
+    # key (account_id, key, plugin). account_id is taken from the auth context
+    # so callers can only write their own settings. Returns the upserted record.
+    def upsert(key, value, plugin: "")
       account_id = auth_context.metadata[:id]
-      account_settings.set(key, value, account_id:, plugin:, entry_id:)
-      account_settings.index({ account_id:, key:, plugin:, entry_id: }).first
+      account_settings.set(key, value, account_id:, plugin:)
+      account_settings.index({ account_id:, key:, plugin: }).first
     end
 
     def delete(account_id)
-      account_settings.delete_for_account(account_id)
-    end
-
-    def delete_for_entry(entry_id)
-      account_settings.delete_for_entry(entry_id)
+      settings = account_settings.index({ account_id: })
+      settings.each do |setting|
+        account_settings.delete(setting.id)
+      end
     end
   end
 end

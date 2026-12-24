@@ -53,7 +53,6 @@ class UIState {
   #renderMode = createLocalStorageStore<RenderMode>("idah-image:settings:render-mode", "bilinear");
   #timeDisplay = createLocalStorageStore<TimeDisplay>("idah-image:settings:time-display", "frames");
 
-  // The settings descriptors hydrate and save these reactive fields.
   annotationOpacity = $state(100);
   imageOpacity = $state(100);
   imageContrast = $state(0);

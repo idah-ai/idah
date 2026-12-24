@@ -10,7 +10,6 @@ export const accountSettingsType = "setting:account_settings";
 @type(accountSettingsType)
 export class AccountSettingRecord extends Record {
   @field() public account_id!: string;
-  @field() public entry_id!: string | null;
   @field() public key!: string;
   @field() public plugin!: string;
   @field() public value!: AccountSettingValue;
@@ -34,7 +33,7 @@ export const accountSettingBackendDataSource = createBackendDataSource(AccountSe
     key: string,
     value: AccountSettingRecord["value"],
     plugin = "",
-    options: { entryId?: string; keepalive?: boolean } = {},
+    options: { keepalive?: boolean } = {},
   ) => {
     const res = await fetch(`${accountSettingsBasePath}/upsert`, {
       method: "POST",
@@ -42,7 +41,7 @@ export const accountSettingBackendDataSource = createBackendDataSource(AccountSe
       body: JSON.stringify({
         data: {
           type: accountSettingsType,
-          attributes: { key, plugin, value, entry_id: options.entryId },
+          attributes: { key, plugin, value },
         },
       }),
       headers: { "Content-Type": "application/vnd.api+json" },

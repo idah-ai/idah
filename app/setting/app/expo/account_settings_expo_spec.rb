@@ -99,37 +99,6 @@ RSpec.describe AccountSettingsExpo, type: :exposition, as: :system do
     expect(last_response.status).to eq 200
   end
 
-  it "passes a validated entry ID to the service" do
-    entry_id = UUIDv7.generate
-    expect(service).to receive(:upsert).with(
-      "video-opacity",
-      0,
-      plugin: "idah-video",
-      entry_id:
-    ).and_return(account_setting_record)
-
-    post "/account_settings/upsert",
-         {
-           data: {
-             type: Resource::Setting::AccountSettings,
-             attributes: { key: "video-opacity", value: 0, plugin: "idah-video", entry_id: }
-           }
-         }
-    expect(last_response.status).to eq 200
-  end
-
-  it "clears preferences when an entry is deleted" do
-    entry_id = UUIDv7.generate
-    expect(service).to receive(:delete_for_entry).with(entry_id)
-
-    Verse.publish_resource_event(
-      resource_type: Resource::Dataset::Entries,
-      resource_id: entry_id,
-      event: "deleted",
-      payload: { resource_id: entry_id }
-    )
-  end
-
   describe "on account created" do
     it "creates account settings for the new account" do
       expect(service).to receive(:create).with("1")

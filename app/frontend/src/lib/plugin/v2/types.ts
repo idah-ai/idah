@@ -878,9 +878,10 @@ export interface IAccountSettingsDriverV2 {
    */
   upsert(key: string, value: AccountSettingValue): Promise<void>;
 
-  /** Media preferences scoped to the active entry and plugin. */
+  /** Media preferences scoped to the active entry, kept in this browser. */
   getForEntry<T extends AccountSettingValue>(key: string): T | undefined;
-  upsertForEntry(key: string, value: AccountSettingValue): Promise<void>;
+  /** Values equal to `defaultValue` are not stored. */
+  upsertForEntry(key: string, value: AccountSettingValue, defaultValue: AccountSettingValue): Promise<void>;
 
   /** Account preferences shared across annotation plugins. */
   getShared<T extends AccountSettingValue>(key: string): T | undefined;

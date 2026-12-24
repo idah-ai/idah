@@ -51,7 +51,6 @@ class UIState {
   #renderMode = createLocalStorageStore<RenderMode>("idah-video:settings:render-mode", "bilinear");
   #timeDisplay = createLocalStorageStore<TimeDisplay>("idah-video:settings:time-display", "frames");
 
-  // The settings descriptors hydrate and save these reactive fields.
   annotationOpacity = $state(100);
   videoOpacity = $state(100);
   videoContrast = $state(0);

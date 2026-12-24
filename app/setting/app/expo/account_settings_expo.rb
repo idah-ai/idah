@@ -14,23 +14,22 @@ class AccountSettingsExpo < BaseExpo
     show
     index do
       allowed_filters :account_id,
-                      :key,
-                      :entry_id
+                      :key
     end
   end
 
+  # Create-or-update by natural key (account_id, key, plugin). Replaces the
+  # REST update-by-id path: every write goes through this single upsert, so new
+  # settings need no backfill — a row is created on first write, updated after.
   # account_id is derived from the auth context, never the request body.
   expose on_http(:post, "/upsert") do
-    desc "Create or update the current account's setting by key, plugin, and optional entry ID."
+    desc "Create or update the current account's setting addressed by (key, plugin)."
     input do
       field :data, Hash do
         field(:type, String).rule("type invalid") { |x| x == Resource::Setting::AccountSettings }
         field :attributes, Hash do
           field(:key, String)
           field?(:plugin, String)
-          field?(:entry_id, String).rule("invalid entry ID") do |value|
-            value.match?(/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i)
-          end
           field(:value, [Hash, Array, String, Integer, Float, TrueClass, FalseClass, NilClass])
         end
       end
@@ -39,12 +38,10 @@ class AccountSettingsExpo < BaseExpo
   end
   def upsert
     attributes = params.dig(:data, :attributes)
-    scope = { plugin: attributes[:plugin] || "" }
-    scope[:entry_id] = attributes[:entry_id] if attributes.key?(:entry_id)
     service.upsert(
       attributes[:key],
       attributes[:value],
-      **scope
+      plugin: attributes[:plugin] || ""
     )
   end
 
@@ -56,10 +53,5 @@ class AccountSettingsExpo < BaseExpo
   expose on_resource_event("iam:accounts", "deleted")
   def delete_account_settings
     service.delete(params[:resource_id])
-  end
-
-  expose on_resource_event(Resource::Dataset::Entries, "deleted")
-  def delete_entry_settings
-    service.delete_for_entry(params[:resource_id])
   end
 end

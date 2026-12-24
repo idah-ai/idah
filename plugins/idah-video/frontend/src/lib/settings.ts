@@ -13,6 +13,15 @@ import { ui } from "./state/ui.svelte";
 const CATEGORY_LABEL_VISIBILITY_KEY = "annotation:category.label-visibility";
 const ANNOTATION_OPACITY_KEY = "annotation-opacity";
 
+const VIDEO_DEFAULTS = {
+  "video-opacity": 100,
+  "video-contrast": 0,
+  "video-brightness": 0,
+  "video-saturation": 0,
+  "video-gamma": 0,
+  "video-hue": 0,
+} as const;
+
 export function registerSettings(driver: IIdahDriverV2): void {
   // NOTE: these descriptors are NOT type-checked here — the setting types are
   // kept only in core (not duplicated into this plugin). The canonical shape
@@ -28,90 +37,95 @@ export function registerSettings(driver: IIdahDriverV2): void {
             type: "slider",
             key: "video-opacity",
             label: "Opacity",
-            description: "Fade the video image. Saved for this entry.",
+            description: "Fade the video image. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 100,
+            default: VIDEO_DEFAULTS["video-opacity"],
             min: 0,
             max: 100,
             step: 1,
             get: () => ui.videoOpacity,
             set: (v: number) => (ui.videoOpacity = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-opacity", v),
+            persist: (v: number) =>
+              driver.accountSettings.upsertForEntry("video-opacity", v, VIDEO_DEFAULTS["video-opacity"]),
           },
           {
             type: "slider",
             key: "video-contrast",
             label: "Contrast",
             description:
-              "Adjust the video image contrast. 0 is normal; -100 is fully gray; +100 is double the contrast. Saved for this entry.",
+              "Adjust the video image contrast. 0 is normal; -100 is fully gray; +100 is double the contrast. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 0,
+            default: VIDEO_DEFAULTS["video-contrast"],
             min: -100,
             max: 100,
             step: 1,
             get: () => ui.videoContrast,
             set: (v: number) => (ui.videoContrast = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-contrast", v),
+            persist: (v: number) =>
+              driver.accountSettings.upsertForEntry("video-contrast", v, VIDEO_DEFAULTS["video-contrast"]),
           },
           {
             type: "slider",
             key: "video-brightness",
             label: "Brightness",
             description:
-              "Adjust the video image brightness. 0 is normal; -100 is fully black; +100 is double the brightness. Saved for this entry.",
+              "Adjust the video image brightness. 0 is normal; -100 is fully black; +100 is double the brightness. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 0,
+            default: VIDEO_DEFAULTS["video-brightness"],
             min: -100,
             max: 100,
             step: 1,
             get: () => ui.videoBrightness,
             set: (v: number) => (ui.videoBrightness = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-brightness", v),
+            persist: (v: number) =>
+              driver.accountSettings.upsertForEntry("video-brightness", v, VIDEO_DEFAULTS["video-brightness"]),
           },
           {
             type: "slider",
             key: "video-saturation",
             label: "Saturation",
             description:
-              "Adjust the video color saturation. 0 is normal; -100 is grayscale; +100 is double the saturation. Saved for this entry.",
+              "Adjust the video color saturation. 0 is normal; -100 is grayscale; +100 is double the saturation. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 0,
+            default: VIDEO_DEFAULTS["video-saturation"],
             min: -100,
             max: 100,
             step: 1,
             get: () => ui.videoSaturation,
             set: (v: number) => (ui.videoSaturation = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-saturation", v),
+            persist: (v: number) =>
+              driver.accountSettings.upsertForEntry("video-saturation", v, VIDEO_DEFAULTS["video-saturation"]),
           },
           {
             type: "slider",
             key: "video-gamma",
             label: "Gamma",
             description:
-              "Adjust the video gamma correction. 0 is normal; negative values brighten shadows; positive values deepen shadows. Saved for this entry.",
+              "Adjust the video gamma correction. 0 is normal; negative values brighten shadows; positive values deepen shadows. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 0,
+            default: VIDEO_DEFAULTS["video-gamma"],
             min: -100,
             max: 100,
             step: 1,
             get: () => ui.videoGamma,
             set: (v: number) => (ui.videoGamma = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-gamma", v),
+            persist: (v: number) =>
+              driver.accountSettings.upsertForEntry("video-gamma", v, VIDEO_DEFAULTS["video-gamma"]),
           },
           {
             type: "slider",
             key: "video-hue",
             label: "Hue",
             description:
-              "Rotate the video hue. 0 is normal; -100 shifts hues -180°; +100 shifts hues +180°. Saved for this entry.",
+              "Rotate the video hue. 0 is normal; -100 shifts hues -180°; +100 shifts hues +180°. Saved for this entry in this browser.",
             subSection: "Video",
-            default: 0,
+            default: VIDEO_DEFAULTS["video-hue"],
             min: -100,
             max: 100,
             step: 1,
             get: () => ui.videoHue,
             set: (v: number) => (ui.videoHue = v),
-            persist: (v: number) => driver.accountSettings.upsertForEntry("video-hue", v),
+            persist: (v: number) => driver.accountSettings.upsertForEntry("video-hue", v, VIDEO_DEFAULTS["video-hue"]),
           },
           {
             type: "options",
@@ -240,12 +254,20 @@ export function registerSettings(driver: IIdahDriverV2): void {
 // cannot leave values behind when the plugin is reused.
 export function hydrateSettings(driver: IIdahDriverV2): void {
   const settings = driver.accountSettings;
-  ui.videoOpacity = savedSlider(settings.getForEntry?.("video-opacity"), 100, 0);
-  ui.videoContrast = savedSlider(settings.getForEntry?.("video-contrast"), 0, -100);
-  ui.videoBrightness = savedSlider(settings.getForEntry?.("video-brightness"), 0, -100);
-  ui.videoSaturation = savedSlider(settings.getForEntry?.("video-saturation"), 0, -100);
-  ui.videoGamma = savedSlider(settings.getForEntry?.("video-gamma"), 0, -100);
-  ui.videoHue = savedSlider(settings.getForEntry?.("video-hue"), 0, -100);
+  ui.videoOpacity = savedSlider(settings.getForEntry?.("video-opacity"), VIDEO_DEFAULTS["video-opacity"], 0);
+  ui.videoContrast = savedSlider(settings.getForEntry?.("video-contrast"), VIDEO_DEFAULTS["video-contrast"], -100);
+  ui.videoBrightness = savedSlider(
+    settings.getForEntry?.("video-brightness"),
+    VIDEO_DEFAULTS["video-brightness"],
+    -100,
+  );
+  ui.videoSaturation = savedSlider(
+    settings.getForEntry?.("video-saturation"),
+    VIDEO_DEFAULTS["video-saturation"],
+    -100,
+  );
+  ui.videoGamma = savedSlider(settings.getForEntry?.("video-gamma"), VIDEO_DEFAULTS["video-gamma"], -100);
+  ui.videoHue = savedSlider(settings.getForEntry?.("video-hue"), VIDEO_DEFAULTS["video-hue"], -100);
   ui.annotationOpacity = savedSlider(settings.getShared?.(ANNOTATION_OPACITY_KEY), 100, 0);
 
   const v = driver.accountSettings.get<LabelVisibility>(CATEGORY_LABEL_VISIBILITY_KEY);
@@ -253,7 +275,5 @@ export function hydrateSettings(driver: IIdahDriverV2): void {
 }
 
 function savedSlider(value: unknown, fallback: number, min: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= 100
-    ? value
-    : fallback;
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= 100 ? value : fallback;
 }

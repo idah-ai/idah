@@ -11,12 +11,14 @@
 import { SvelteMap } from "svelte/reactivity";
 import { accountSettingBackendDataSource, commandShortcutKey } from "@/data/model/setting/account_setting/record";
 import type { AccountSettingValue } from "@/data/model/setting/account_setting/types";
+import { EntrySettingsStore } from "./entry-settings-store";
 
 export class AccountSettingsManager {
   // All loaded settings, keyed by (plugin, key) → { id, value }. A composite key
   // is required because the same key can appear under several plugins.
   private settings = new SvelteMap<string, { id: string; value: AccountSettingValue }>();
   private entrySettings = new SvelteMap<string, AccountSettingValue>();
+  private entryStore?: EntrySettingsStore;
   private sharedSettings = new SvelteMap<string, AccountSettingValue>();
   private pendingWrites = new SvelteMap<string, Promise<void>>();
 
@@ -56,16 +58,11 @@ export class AccountSettingsManager {
     return this.sharedSettings.get(key) as T | undefined;
   }
 
-  async upsertForEntry(key: string, value: AccountSettingValue): Promise<void> {
+  // Async because callers handle failures with `.catch()`.
+  async upsertForEntry(key: string, value: AccountSettingValue, defaultValue: AccountSettingValue): Promise<void> {
     if (!this.entryId) throw new Error("Entry settings require an active entry");
-    const entryId = this.entryId;
-    await this.#orderedWrite(`entry:${key}`, async () => {
-      const { data } = await accountSettingBackendDataSource.upsert(key, value, this.plugin, {
-        entryId,
-        keepalive: true,
-      });
-      this.entrySettings.set(key, data.value);
-    });
+    this.entrySettings.set(key, value);
+    this.entryStore?.set(this.entryId, key, value, defaultValue);
   }
 
   async upsertShared(key: string, value: AccountSettingValue): Promise<void> {
@@ -75,7 +72,6 @@ export class AccountSettingsManager {
     });
   }
 
-  // Preserve commit order when repeated changes to one slider overlap.
   async #orderedWrite(key: string, write: () => Promise<void>): Promise<void> {
     const previous = this.pendingWrites.get(key);
     const pending = previous ? previous.catch(() => {}).then(write) : write();
@@ -90,34 +86,28 @@ export class AccountSettingsManager {
   async load(accountId: string): Promise<void> {
     if (!accountId) return;
 
-    const [account, entry] = await Promise.allSettled([
-      accountSettingBackendDataSource.list({ filters: { account_id: accountId }, noCache: true }),
-      this.entryId
-        ? accountSettingBackendDataSource.list({
-            filters: { account_id: accountId, entry_id: this.entryId },
-            noCache: true,
-          })
-        : undefined,
-    ]);
+    // Read before the request so entry values stay available when it fails.
+    this.entrySettings.clear();
+    this.entryStore = new EntrySettingsStore(accountId);
+    if (this.entryId) {
+      for (const [key, value] of Object.entries(this.entryStore.open(this.entryId))) {
+        this.entrySettings.set(key, value);
+      }
+    }
+
+    const { data } = await accountSettingBackendDataSource.list({
+      filters: { account_id: accountId },
+      noCache: true,
+    });
 
     this.settings.clear();
     this.sharedSettings.clear();
-    this.entrySettings.clear();
-    if (account.status === "fulfilled") {
-      for (const rec of account.value.data) {
-        if (rec.plugin === "") this.sharedSettings.set(rec.key, rec.value);
-        if (rec.plugin === this.plugin) this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
-      }
-    }
-    if (entry.status === "fulfilled") {
-      for (const rec of entry.value?.data ?? []) {
-        if (rec.plugin === this.plugin) this.entrySettings.set(rec.key, rec.value);
-      }
+    for (const rec of data) {
+      if (rec.plugin === "") this.sharedSettings.set(rec.key, rec.value);
+      if (rec.plugin === this.plugin) this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
     }
 
     this.#syncOverridesFromStore();
-    if (account.status === "rejected") throw account.reason;
-    if (entry.status === "rejected") throw entry.reason;
   }
 
   async setShortcut(name: string, shortcut: string): Promise<void> {

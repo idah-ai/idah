@@ -28,13 +28,15 @@ describe("image settings", () => {
     registerSettings({ settings: { register }, accountSettings } as unknown as IIdahDriverV2);
     const [{ items }] = register.mock.calls[0][0].collect();
 
-    for (const key of ["opacity", "contrast", "brightness", "saturation", "gamma", "hue"]) {
+    const defaults = { opacity: 100, contrast: 0, brightness: 0, saturation: 0, gamma: 0, hue: 0 };
+    for (const [key, defaultValue] of Object.entries(defaults)) {
       const slider = items.find((item: { key: string }) => item.key === `image-${key}`);
+      expect(slider.default).toBe(defaultValue);
       slider.set(30);
       expect(slider.get()).toBe(30);
-      expect(accountSettings.upsertForEntry).not.toHaveBeenCalledWith(`image-${key}`, 30);
+      expect(accountSettings.upsertForEntry).not.toHaveBeenCalledWith(`image-${key}`, 30, defaultValue);
       await slider.persist(30);
-      expect(accountSettings.upsertForEntry).toHaveBeenCalledWith(`image-${key}`, 30);
+      expect(accountSettings.upsertForEntry).toHaveBeenCalledWith(`image-${key}`, 30, defaultValue);
     }
 
     const opacity = items.find((item: { key: string }) => item.key === "annotation-opacity");

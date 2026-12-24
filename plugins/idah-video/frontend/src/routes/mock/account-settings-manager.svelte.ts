@@ -34,7 +34,7 @@ export class AccountSettingsManager implements IAccountSettingsDriverV2 {
     return undefined;
   }
 
-  async upsertForEntry(_key: string, _value: AccountSettingValue): Promise<void> {}
+  async upsertForEntry(_key: string, _value: AccountSettingValue, _defaultValue: AccountSettingValue): Promise<void> {}
 
   getShared<T extends AccountSettingValue>(_key: string): T | undefined {
     return undefined;
