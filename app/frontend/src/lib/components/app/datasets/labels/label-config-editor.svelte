@@ -47,6 +47,9 @@
      *  (only meaningful when the dataset is on the latest version of a shared
      *  template, not on its own config). */
     applyToDatasetsVersionId?: string | null;
+    /** The template this dataset is on, so the apply modal's "select all" can
+     *  target the datasets already on that template. */
+    applyToDatasetsTemplateId?: string | null;
     /** Current dataset id, used to exclude it from the apply-to-datasets target list. */
     datasetId?: string;
   }
@@ -58,6 +61,7 @@
     controller,
     permission,
     applyToDatasetsVersionId = null,
+    applyToDatasetsTemplateId = null,
     datasetId,
   }: Props = $props();
 
@@ -557,6 +561,7 @@
     versionId={applyToDatasetsVersionId}
     {modality}
     {datasetId}
+    templateId={applyToDatasetsTemplateId ?? undefined}
     bind:open={openApplyToDatasetsModal}
   />
 {/if}

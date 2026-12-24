@@ -26,10 +26,26 @@
     datasetId?: string;
     /** Datasets to preselect when the modal opens (e.g. those on an older version). */
     preselected?: DatasetRecord[];
+    /**
+     * The template this version belongs to. When set, the "select all" shortcut
+     * targets the datasets already on that template instead of every dataset of
+     * the project.
+     */
+    templateId?: string | number;
     /** Called after a successful apply, so the host can reload its data. */
     onApplied?: () => void | Promise<void>;
   }
-  let { action, open = $bindable(), title, versionId, modality, datasetId, preselected, onApplied }: Props = $props();
+  let {
+    action,
+    open = $bindable(),
+    title,
+    versionId,
+    modality,
+    datasetId,
+    preselected,
+    templateId,
+    onApplied,
+  }: Props = $props();
 
   // Variables
   const resource: Resource = "dataset:datasets";
@@ -41,6 +57,9 @@
   // The selected datasets' records, so each apply carries the version it was shown on.
   let selectedRecords = $state<Array<DatasetRecord>>([]);
   let selectAll = $state(false);
+
+  // "Select all" only makes sense when we know which template the datasets are on.
+  const canSelectAllOnTemplate = $derived(templateId != null);
 
   // Seed the selection when the modal opens, once per open.
   let seededForOpen = $state(false);
@@ -83,6 +102,7 @@
           filters: {
             project_id: projectId,
             modality,
+            ...(templateId != null ? { label_config_template_id: templateId } : {}),
           },
           sort: ["created_at"],
           noCache: true,
@@ -131,10 +151,12 @@
   {/snippet}
 
   <div class="flex flex-col gap-2">
-    <div class="flex items-center gap-2">
-      <Switch id="{resource}/all" checked={selectAll} onCheckedChange={(checked) => (selectAll = checked)} />
-      <Label for="{resource}/all">Select all datasets</Label>
-    </div>
+    {#if canSelectAllOnTemplate}
+      <div class="flex items-center gap-2">
+        <Switch id="{resource}/all" checked={selectAll} onCheckedChange={(checked) => (selectAll = checked)} />
+        <Label for="{resource}/all">Select all datasets on this template</Label>
+      </div>
+    {/if}
 
     {#if !selectAll}
       <MultipleSelectDatasourceField

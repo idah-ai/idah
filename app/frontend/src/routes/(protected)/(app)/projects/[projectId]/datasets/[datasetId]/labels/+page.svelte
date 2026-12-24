@@ -10,6 +10,7 @@
   import LabelConfigTemplateSaveModal from "@/components/app/datasets/labels/overlays/LabelConfigTemplateSaveModal.svelte";
   import PageHeader from "@/components/app/page/page-header.svelte";
   import PageLoading from "@/components/app/page/page-loading.svelte";
+  import Tooltips from "@/components/app/tooltips/tooltips.svelte";
   import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
   import Badge from "@/components/ui/badge/badge.svelte";
   import Button from "@/components/ui/button/button.svelte";
@@ -469,32 +470,49 @@
 
     {#snippet actions()}
       <Can action="update" resource="dataset:datasets" {projectId} minRole="project_owner">
-        <Button
-          class="ml-auto"
-          loading={saving}
-          loadingLabel="Saving"
-          disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-          onclick={saveLabelConfigChanges}
-        >
-          <SaveIcon />
-          {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
-        </Button>
+        <Tooltips class="ml-auto" align="center">
+          {#snippet trigger()}
+            <Button
+              loading={saving}
+              loadingLabel="Saving"
+              disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+              onclick={saveLabelConfigChanges}
+            >
+              <SaveIcon />
+              {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
+            </Button>
+          {/snippet}
+
+          {#snippet content()}Save dataset config and apply{/snippet}
+        </Tooltips>
       </Can>
 
       <Can action="update" resource="dataset:label_config_templates" scopes={["as_org_owner", "as_user"]}>
         {#if canUpdateTemplate}
-          <Button
-            variant="outline"
-            loading={updatingTemplate}
-            loadingLabel="Updating"
-            disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-            onclick={updateTemplate}
-          >
-            Update template
-          </Button>
+          <Tooltips align="center">
+            {#snippet trigger()}
+              <Button
+                variant="outline"
+                loading={updatingTemplate}
+                loadingLabel="Updating"
+                disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+                onclick={updateTemplate}
+              >
+                Update template
+              </Button>
+            {/snippet}
+
+            {#snippet content()}Update template and apply to dataset{/snippet}
+          </Tooltips>
         {/if}
 
-        <Button variant="outline" disabled={configInvalid} onclick={openSaveAsTemplate}>Save as template</Button>
+        <Tooltips align="center">
+          {#snippet trigger()}
+            <Button variant="outline" disabled={configInvalid} onclick={openSaveAsTemplate}>Save as template</Button>
+          {/snippet}
+
+          {#snippet content()}Save as new template and apply{/snippet}
+        </Tooltips>
       </Can>
     {/snippet}
   </PageHeader>
@@ -538,6 +556,7 @@
     {permission}
     {datasetId}
     applyToDatasetsVersionId={canApplyToDatasets ? (dataset?.label_config_version_id ?? null) : null}
+    applyToDatasetsTemplateId={template?.id ?? null}
   />
 
   <LabelConfigTemplateSaveModal

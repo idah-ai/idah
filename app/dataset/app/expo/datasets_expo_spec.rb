@@ -95,6 +95,22 @@ RSpec.describe DatasetsExpo, type: :exposition, as: :system do
     expect(last_response.status).to eq 200
   end
 
+  it "accepts the label_config_template_id filter and passes it to the service" do
+    # If :label_config_template_id were blacklisted again this request would 400.
+    expect(service).to receive(:index).with(
+      hash_including(label_config_template_id: "1"),
+      included: [],
+      page: 1,
+      items_per_page: 1000,
+      sort: nil,
+      query_count: false
+    ).and_return([dataset_record])
+
+    get "/datasets?filter[label_config_template_id]=1"
+
+    expect(last_response.status).to eq 200
+  end
+
   it "create" do
     expect(service).to receive(:create).and_return(dataset_record)
     post "/datasets", dataset_data

@@ -44,7 +44,6 @@ class DatasetsExpo < BaseExpo
                       :category_counts
       blacklist_filters :labeling_configuration,
                         :base_version_id,
-                        :label_config_template_id,
                         :source_dataset_id,
                         :label_config_version_number,
                         :label_config_version_owner,

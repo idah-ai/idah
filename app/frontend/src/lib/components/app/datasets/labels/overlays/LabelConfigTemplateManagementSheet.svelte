@@ -16,6 +16,7 @@
   import LabelConfigTemplateSaveModal from "@/components/app/datasets/labels/overlays/LabelConfigTemplateSaveModal.svelte";
   import EditableTextField from "@/components/app/forms/fields/editable-text/EditableTextField.svelte";
   import SingleSelectDatasourceField from "@/components/app/forms/fields/select/single/single-select-datasource-field.svelte";
+  import Tooltips from "@/components/app/tooltips/tooltips.svelte";
   import Badge from "@/components/ui/badge/badge.svelte";
   import Button from "@/components/ui/button/button.svelte";
   import Label from "@/components/ui/label/label.svelte";
@@ -36,7 +37,6 @@
     LabelConfigVersionRecord,
   } from "@/data/model/dataset/label-config-version/record";
   import { pluginsBackendDataSource } from "@/data/model/setting/plugin/record";
-  import { AccountRecord, accountsBackendDataSource } from "@/data/model/iam/accounts/record";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
   import { refetches } from "@/utils/refetch";
 
@@ -74,10 +74,8 @@
   let createModalOpen = $state(false);
   let applyToDatasetsOpen = $state(false);
   let showArchived = $state(false);
-  // The datasets on each version, keyed by version id.
-  let datasetsByVersion = $state<Record<string, DatasetRecord[]>>({});
-  // The author name of each version, keyed by account id.
-  let authors = $state<Record<string, string>>({});
+  // The datasets on the template's older versions, to preselect in the apply modal.
+  let datasetsOnOlderVersions = $state<DatasetRecord[]>([]);
 
   const isSelected = $derived(selectedTemplateId !== null);
   const templatesIsEmpty = $derived(templates.length === 0);
@@ -87,13 +85,6 @@
   const latestVersion = $derived(versions[0] ?? null);
   const latestInvalid = $derived((selectedTemplate?.label_config_schema_errors?.length ?? 0) > 0);
   const archived = $derived(selectedTemplate?.archived ?? false);
-
-  /** The datasets on one of the template's older versions, to preselect in the apply modal. */
-  const datasetsOnOlderVersions = $derived(
-    versions
-      .filter((version) => version.id !== latestVersion?.id)
-      .flatMap((version) => datasetsByVersion[version.id] ?? []),
-  );
 
   async function loadTemplates() {
     try {
@@ -118,37 +109,17 @@
     if (selectedTemplateId) await loadTemplate(selectedTemplateId);
   }
 
-  /** The datasets pointing at each of the template's versions. */
-  async function loadDatasetsForVersions(templateVersions: LabelConfigVersionRecord[]) {
-    const entries = await Promise.all(
-      templateVersions.map(async (version) => {
-        const res = await datasetsBackendDataSource.list({
-          fields: {
-            [DatasetRecord.type]: ["id", "name", "label_config_version_id", "label_config_newer_version_available"],
-          },
-          filters: { label_config_version_id: version.id },
-          sort: ["name"],
-          noCache: true,
-        });
-        return [version.id, res.data] as const;
-      }),
-    );
-    datasetsByVersion = Object.fromEntries(entries);
-  }
-
-  /** The author name of each version's creator. */
-  async function loadAuthors(templateVersions: LabelConfigVersionRecord[]) {
-    const ids = [...new Set(templateVersions.map((version) => version.created_by_id).filter((id) => id != null))];
-    if (ids.length === 0) {
-      authors = {};
-      return;
-    }
-    const res = await accountsBackendDataSource.list({
-      fields: { [AccountRecord.type]: ["name", "email"] },
-      filters: { id__in: ids },
+  /** The datasets on the template that are behind its latest version, to preselect in the apply modal. */
+  async function loadDatasetsOnOlderVersions(templateId: string) {
+    const res = await datasetsBackendDataSource.list({
+      fields: {
+        [DatasetRecord.type]: ["id", "name", "label_config_version_id", "label_config_newer_version_available"],
+      },
+      filters: { label_config_template_id: templateId },
+      sort: ["name"],
       noCache: true,
     });
-    authors = Object.fromEntries(res.data.map((account) => [account.id, account.name || account.email]));
+    datasetsOnOlderVersions = res.data.filter((dataset) => dataset.label_config_newer_version_available);
   }
 
   async function loadTemplate(id: string | number | null) {
@@ -175,8 +146,7 @@
         tagging = {};
         modalityLabel = "";
       }
-      await loadDatasetsForVersions(res.data.versions ?? []);
-      await loadAuthors(res.data.versions ?? []);
+      await loadDatasetsOnOlderVersions(selectedTemplateId);
       loaded = true;
     } catch (error) {
       showActionFailedToast(error);
@@ -268,11 +238,6 @@
     if (!latestVersion || latestInvalid) return;
     applyToDatasetsOpen = true;
   }
-
-  function formatDate(value: Date | string | null): string {
-    if (!value) return "";
-    return new Date(value).toLocaleString();
-  }
 </script>
 
 {#snippet SingleSelectTemplateField()}
@@ -297,7 +262,7 @@
 
 <Sheet.Root bind:open>
   <Sheet.Content class="max-w-[85vw] min-w-[85vw]">
-    <Sheet.Header class="flex-row items-center gap-4">
+    <Sheet.Header class="flex-row items-center gap-4 pr-12">
       {#key `${$refetches.labelConfigTemplates.list}-${showArchived}`}
         {@render SingleSelectTemplateField()}
       {/key}
@@ -327,6 +292,10 @@
                 placeholder="Untitled"
               />
 
+              {#if latestVersion}
+                <Badge variant="outline">v{latestVersion.version}</Badge>
+              {/if}
+
               <div class="ml-auto flex items-center gap-2">
                 {#if archived}
                   <Button variant="outline" onclick={unarchiveTemplate}>
@@ -340,26 +309,38 @@
                   </Button>
                 {/if}
 
-                <Button
-                  variant="outline"
-                  loading={saving}
-                  loadingLabel="Saving"
-                  disabled={!loaded || !controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-                  onclick={saveChanges}
-                >
-                  <SaveIcon />
-                  {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
-                </Button>
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button
+                      variant="outline"
+                      loading={saving}
+                      loadingLabel="Saving"
+                      disabled={!loaded || !controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+                      onclick={saveChanges}
+                    >
+                      <SaveIcon />
+                      {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
+                    </Button>
+                  {/snippet}
 
-                <Button
-                  disabled={!loaded || latestInvalid || archived}
-                  loading={applying}
-                  loadingLabel="Applying"
-                  onclick={applyLatest}
-                >
-                  <ArrowDownIcon />
-                  Apply Latest to Datasets
-                </Button>
+                  {#snippet content()}Update template{/snippet}
+                </Tooltips>
+
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button
+                      disabled={!loaded || latestInvalid || archived}
+                      loading={applying}
+                      loadingLabel="Applying"
+                      onclick={applyLatest}
+                    >
+                      <ArrowDownIcon />
+                      Apply Latest to Datasets
+                    </Button>
+                  {/snippet}
+
+                  {#snippet content()}Apply this template's latest version to datasets on it{/snippet}
+                </Tooltips>
               </div>
             </section>
 
@@ -376,39 +357,6 @@
                 </AlertDescription>
               </Alert>
             {/if}
-
-            <section class="flex flex-col gap-2">
-              <h3 class="text-sm font-semibold">Versions</h3>
-              {#each versions as version (version.id)}
-                <div class="rounded-md border p-3">
-                  <div class="flex items-center gap-2">
-                    <span class="font-medium">v{version.version}</span>
-                    {#if version.id === latestVersion?.id}
-                      <Badge variant="secondary">Latest</Badge>
-                    {/if}
-                    <span class="text-muted-foreground text-xs">{formatDate(version.created_at)}</span>
-                    {#if version.created_by_id != null && authors[String(version.created_by_id)]}
-                      <span class="text-muted-foreground text-xs">· {authors[String(version.created_by_id)]}</span>
-                    {/if}
-                  </div>
-
-                  <div class="mt-2 flex flex-wrap items-center gap-1">
-                    {#if (datasetsByVersion[version.id] ?? []).length === 0}
-                      <span class="text-muted-foreground text-xs">No datasets on this version.</span>
-                    {:else}
-                      {#each datasetsByVersion[version.id] ?? [] as dataset (dataset.id)}
-                        <Badge variant="outline">
-                          {dataset.name}
-                          {#if version.id !== latestVersion?.id}
-                            <span class="text-muted-foreground ml-1">behind</span>
-                          {/if}
-                        </Badge>
-                      {/each}
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            </section>
 
             <section class="h-full">
               <LabelConfigEditor {modality} {shapes} {tagging} {modalityLabel} {controller} {permission} />
@@ -458,6 +406,7 @@
     versionId={latestVersion.id}
     modality={selectedTemplate.modality}
     preselected={datasetsOnOlderVersions}
+    templateId={selectedTemplateId ?? undefined}
     bind:open={applyToDatasetsOpen}
     onApplied={async () => {
       await loadTemplate(selectedTemplateId);

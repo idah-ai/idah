@@ -245,6 +245,14 @@ module Dataset
       collection
     end
 
+    # Datasets whose current version belongs to the given template (any of its
+    # versions). Lets a caller ask for "the datasets on this template" without
+    # listing every version id, which grows with each template save.
+    custom_filter :label_config_template_id do |collection, value|
+      version_ids = collection.db[:label_config_versions].where(template_id: value).select(:id)
+      collection.where(Sequel[:datasets][:label_config_version_id] => version_ids)
+    end
+
     encoder :labeling_configuration, Verse::Sequel::JsonEncoder
     encoder :feedback_configuration, Verse::Sequel::JsonEncoder
     encoder :workflow_configuration, Verse::Sequel::JsonEncoder

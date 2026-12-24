@@ -337,6 +337,50 @@ RSpec.describe Dataset, database: true do
         expect(sys_subject.find!(id).base_version_id).to be_nil
       end
     end
+
+    # The `label_config_template_id` filter resolves to the template's versions,
+    # so a caller can ask for "the datasets on this template" without listing
+    # every version id (which grows with each template save).
+    describe "label_config_template_id filter" do
+      let(:template_repo) { LabelConfigTemplate::Repository.new(auth_context) }
+      let(:versions) { LabelConfigVersion::Service.new(auth_context) }
+
+      let!(:template_id) do
+        template_repo.create(
+          organization_id: 1,
+          name: "Vehicles",
+          modality: "idah-image",
+          labeling_configuration: {},
+          created_by_id: 1,
+          updated_by_id: 1
+        )
+      end
+
+      let!(:template_version_id) do
+        versions.create_template_version(template_id, { "tool" => { "values" => [], "properties" => [] } })
+      end
+
+      let!(:on_template_id) do
+        sys_subject.create(
+          modality: "idah-image",
+          labels: [],
+          labeling_configuration: {},
+          workflow_configuration: {},
+          project_id: project_id,
+          label_config_version_id: template_version_id
+        )
+      end
+
+      it "returns only the datasets whose version belongs to the template" do
+        result = sys_subject.index({ label_config_template_id: template_id })
+
+        expect(result.map(&:id)).to eq([on_template_id])
+      end
+
+      it "returns nothing for a template with no datasets" do
+        expect(sys_subject.index({ label_config_template_id: 999_999 })).to be_empty
+      end
+    end
   end
 
   describe "#lock!" do
