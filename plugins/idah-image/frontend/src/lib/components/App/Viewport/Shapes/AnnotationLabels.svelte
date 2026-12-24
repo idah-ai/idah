@@ -7,12 +7,9 @@
   // shapes' fills — worst exactly in the dense overlapping case where labels
   // are most useful.
   //
-  // Each label is centred horizontally on its shape's centre and sits just below
-  // it (see labelCenterPx). Centring on the shape keeps the label attached to
-  // irregular polygons, where the old bbox-corner anchor floated off into empty
-  // space.
+  // Labels use an inset upper-left anchor in media space.
   //
-  // Masks are excluded (labelCenterPx returns null for them) — they are drawn
+  // Masks are excluded (prepareLabelAnchor returns null for them) — they are drawn
   // to a canvas layer, not into this SVG.
   //
   // An unresolved category (id set on the annotation but absent from the label
@@ -29,17 +26,23 @@
   import { selection } from "$lib/state/selection.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
-  import { isAnnotationLabelVisible, labelCenterPx, resolveAnnotationLabel } from "$lib/utils/label";
+  import {
+    buildLabelLines,
+    isAnnotationLabelVisible,
+    prepareLabelAnchor,
+    resolveAnnotationLabel,
+  } from "$lib/utils/label";
   import { LABEL_FONT, wrapText } from "$lib/utils/text-wrap";
 
-  type Props = { annotations: IAnnotationRecord[] };
-  let { annotations }: Props = $props();
+  type Props = { annotations: IAnnotationRecord[]; editingSelection: boolean };
+  let { annotations, editingSelection }: Props = $props();
 
   // Screen-space constants. The label group is counter-scaled against the
   // viewport transform, so these stay physically constant at any zoom.
   const FONT_SIZE = 12;
   const LINE_HEIGHT = 14;
   const MAX_WIDTH = 200;
+  const SHAPE_INSET = 5;
 
   let w = $derived(media.width);
   let h = $derived(media.height);
@@ -65,9 +68,8 @@
 
   type PositionedLabel = {
     id: string;
-    x: number;
-    y: number;
-    lines: string[];
+    anchorAt: (inset: number) => [number, number];
+    lines: { text: string; isParent: boolean }[];
     unresolved: boolean;
     displayName: string;
   };
@@ -77,21 +79,24 @@
 
     const out: PositionedLabel[] = [];
     for (const ann of annotations) {
-      const center = labelCenterPx(ann, w, h);
-      if (!center) continue;
+      if (editingSelection && selection.isAnnotationSelected(ann.id)) continue;
 
       const label = resolveAnnotationLabel(ann);
       if (!label) continue;
 
       if (!isAnnotationLabelVisible(label, ui.labelVisibility, isVisible(ann.id))) continue;
 
+      const anchorAt = prepareLabelAnchor(ann, w, h);
+      if (!anchorAt) continue;
+
       // An unresolved category id is a data problem worth surfacing — render a
       // warning icon (with a hover card) instead of a blank or misleading text.
       out.push({
         id: ann.id,
-        x: center[0],
-        y: center[1],
-        lines: label.unresolved ? [] : wrapText(label.text, MAX_WIDTH, LABEL_FONT),
+        anchorAt,
+        lines: label.unresolved
+          ? []
+          : buildLabelLines(label.segments, (segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)),
         unresolved: label.unresolved,
         displayName: label.text,
       });
@@ -101,16 +106,9 @@
 </script>
 
 {#each labels as label (label.id)}
-  <!--
-    Counter-scale the whole group rather than multiplying each dimension by
-    invScale: font size and line height then all stay screen-constant from a
-    single place. The group is translated to the shape centre; the text hangs
-    just below that origin — horizontally centred, top edge at the centre. The
-    only positioning is the media-space centre, so the label holds the same spot
-    on the shape at every zoom (a screen-space y offset would drift off small
-    shapes when zoomed out).
-  -->
-  <g transform="translate({label.x} {label.y}) scale({invScale})">
+  {@const [x, y] = label.anchorAt(SHAPE_INSET * invScale)}
+  <!-- Counter-scale so the text size and line spacing stay constant on screen. -->
+  <g transform="translate({x} {y}) scale({invScale})">
     {#if label.unresolved}
       <!--
         The card content is portaled to <body> by HoverCardPortal, so it escapes
@@ -119,14 +117,11 @@
         handlers, data-state) to this <g> instead of the default <a> element.
         pointer-events:all is required — the icon has fill="none", so the
         default visiblePainted would only make the thin stroke hoverable.
-        translate(-8 0) centres the 16px icon on the shape centre, matching the
-        text's horizontal centring.
       -->
       <HoverCard.Root openDelay={500} onOpenChange={(open) => (labelCardOpen[label.id] = open)}>
         <g
           role="button"
           tabindex="-1"
-          transform="translate(-8 0)"
           style:pointer-events="all"
           style:cursor="help"
           onpointerenter={() => (labelHovered[label.id] = true)}
@@ -145,7 +140,7 @@
           <AnnotationLabelNotFound displayName={label.displayName} />
         </HoverCard.Content>
       </HoverCard.Root>
-    {:else}
+    {:else if label.lines.length}
       <!--
         paint-order:stroke draws the outline behind the glyphs, which is what
         keeps the text readable over arbitrary image content. Same treatment as
@@ -156,10 +151,11 @@
       <text
         x={0}
         y={0}
+        style:font-family="sans-serif"
         style:font-size="{FONT_SIZE}px"
         style:font-weight="bold"
         style:fill="#fff"
-        style:text-anchor="middle"
+        text-anchor="start"
         style:dominant-baseline="hanging"
         style:paint-order="stroke"
         style:stroke="rgba(0, 0, 0, 0.85)"
@@ -170,7 +166,7 @@
         style:user-select="none"
       >
         {#each label.lines as line, i (i)}
-          <tspan x={0} dy={i === 0 ? 0 : LINE_HEIGHT}>{line}</tspan>
+          <tspan x={0} dy={i === 0 ? 0 : LINE_HEIGHT} opacity={line.isParent ? 0.8 : 1}>{line.text}</tspan>
         {/each}
       </text>
     {/if}

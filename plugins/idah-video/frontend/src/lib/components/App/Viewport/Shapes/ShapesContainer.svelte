@@ -1140,7 +1140,7 @@
       already excludes hidden annotations and those outside the current frame
       range, so their labels disappear with them.
     -->
-    <AnnotationLabels annotations={visibleAnnotations} />
+    <AnnotationLabels annotations={visibleAnnotations} editingSelection={_anySelectedEditing} />
   </svg>
 
   <!-- Layer 2: Frame-pending blocking overlay -->

@@ -14,19 +14,6 @@
 export const LABEL_FONT = "bold 12px sans-serif";
 
 /**
- * Split a formatted category path into wrap tokens.
- *
- * `categoryValueToLabel` emits "Vehicle / Commercial / Truck". Breaking on
- * whitespace alone would strand a lone "/" at the start of a line, so the
- * separator is kept attached to the segment before it — slashes end lines,
- * matching the design.
- */
-export function tokenize(text: string): string[] {
-  const segments = text.split(" / ");
-  return segments.map((segment, i) => (i < segments.length - 1 ? `${segment} /` : segment)).filter((t) => t.length > 0);
-}
-
-/**
  * Greedy wrap using an injected width function. Pure — this is the tested core.
  *
  * A token wider than `maxWidth` on its own gets its own line and is allowed to
@@ -34,7 +21,7 @@ export function tokenize(text: string): string[] {
  * does, and the alternative (retrying forever) would hang.
  */
 export function wrapTextWith(text: string, maxWidth: number, measure: (s: string) => number): string[] {
-  const tokens = tokenize(text);
+  const tokens = text.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
 
   const lines: string[] = [];

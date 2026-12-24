@@ -285,10 +285,10 @@
   />
 
   <!-- Pixel dimension label at top-left of AABB -->
-  {#if selected || selection.isAnnotationSelected(annotation.id) || hover.isHovered(annotation.id)}
+  {#if scaleHandler?.isActive()}
     {@const diamPx = (displayRadiusPx * 2).toFixed(0)}
-    {@const labelX = (displayCenter[0] * w) - displayRadiusPx}
-    {@const labelY = (displayCenter[1] * h) - displayRadiusPx}
+    {@const labelX = displayCenter[0] * w - displayRadiusPx}
+    {@const labelY = displayCenter[1] * h - displayRadiusPx}
     <DimensionLabel x={labelX} y={labelY} text="{diamPx} × {diamPx}" />
   {/if}
 

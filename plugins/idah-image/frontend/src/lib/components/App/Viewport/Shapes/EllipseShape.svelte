@@ -422,13 +422,13 @@
   />
 
   <!-- Pixel dimension label at top-left of AABB -->
-  {#if selected || selection.isAnnotationSelected(annotation.id) || hover.isHovered(annotation.id)}
+  {#if resizeHandleIndex !== undefined}
     {@const rxPx = displayRadii[0] * w}
     {@const ryPx = displayRadii[1] * h}
     {@const pxW = (rxPx * 2).toFixed(0)}
     {@const pxH = (ryPx * 2).toFixed(0)}
-    {@const labelX = (displayCentroid[0] * w) - rxPx}
-    {@const labelY = (displayCentroid[1] * h) - ryPx}
+    {@const labelX = displayCentroid[0] * w - rxPx}
+    {@const labelY = displayCentroid[1] * h - ryPx}
     <DimensionLabel x={labelX} y={labelY} text="{pxW} × {pxH}" />
   {/if}
 
