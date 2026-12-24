@@ -3,8 +3,8 @@
 //
 // Supports two modes:
 //   "category" — uses the color from the project's label config (IConfigValue.color)
-//   "random"   — generates a deterministic HSL color from the annotation's id,
-//                avoiding overly bright or dark shades
+//   "random"   — derives a stable hue from the group ID or annotation ID
+//                at 85% saturation and 55% lightness
 // ---------------------------------------------------------------------------
 import { ui, type ColorMode } from "$lib/state/ui.svelte";
 import { getDriver } from "$lib/state/driver.svelte";
@@ -62,7 +62,7 @@ export function annotationFillOpacity(mode: ColorMode, selected: boolean, opacit
  * @returns           A CSS color string (HSL or hex).
  */
 export function annotationColor(
-  colorMode: "category" | "random",
+  colorMode: ColorMode,
   annotation: { id?: string; category?: string; shape_type?: string; metadata?: { group_id?: string } },
   getCategoryColor?: (categoryId: string) => string | null | undefined,
 ): string {
