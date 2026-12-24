@@ -95,6 +95,11 @@ module Dataset
           )
         end
 
+        # The pointer was set on insert, not by a move: publish `applied` here.
+        label_config_versions.applied(
+          attributes[:label_config_version_id], dataset_id: attributes[:id], via: "dataset_created"
+        )
+
         datasets.find(attributes[:id])
       end
     end
@@ -197,6 +202,11 @@ module Dataset
           end
         end
 
+        # The new dataset's own version id, generated here so the version is
+        # written by the version service (which publishes `created`) rather than
+        # by the dataset repository's insert.
+        own_version_id = version_id || UUIDv7.generate
+
         # `duping_dataset.fields` carries the source's config and version
         # pointer, which the new dataset must not inherit, plus sweep and
         # submitted-count state that a fresh copy must not show.
@@ -217,7 +227,7 @@ module Dataset
             name: dataset_name || "#{duping_dataset.name} - duplicated",
             status: "pending",
             labeling_configuration: config,
-            label_config_version_id: version_id,
+            label_config_version_id: own_version_id,
             feedback_configuration: duping_dataset.feedback_configuration,
             entries_total_count: 0,
             entries_completed_count: 0,
@@ -226,6 +236,14 @@ module Dataset
             updated_at: now,
           }
         )
+
+        # The copy case writes the new dataset's own version 1; the point case
+        # reuses the source's template version. Either way the pointer was set on
+        # insert, so publish `applied` here.
+        unless version_id
+          label_config_versions.create_dataset_version(dataset_id, config, id: own_version_id)
+        end
+        label_config_versions.applied(own_version_id, dataset_id: dataset_id, via: "duplicated")
 
         dataset = datasets.find(dataset_id)
 

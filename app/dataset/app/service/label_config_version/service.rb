@@ -87,7 +87,7 @@ module LabelConfigVersion
         # nothing.
         validate_targets!(locked, targets, template)
 
-        locked.each { |dataset| move_dataset(dataset.id, version.id) }
+        locked.each { |dataset| move_dataset(dataset.id, version.id, via: "apply") }
 
         version
       end
@@ -96,22 +96,29 @@ module LabelConfigVersion
     # ── Internal writers ─────────────────────────────────────────────────────
 
     # Insert a dataset's version 1. The dataset row is inserted first: the
-    # version -> dataset key is not deferred.
+    # version -> dataset key is not deferred. Publishes `created` for an actor.
     def create_dataset_version(dataset_id, config, id: nil)
       attributes = { dataset_id: dataset_id, version: 1, labeling_configuration: config }
       attributes[:id] = id if id
       attributes[:created_by_id] = auth_context.metadata[:id]
 
-      versions.no_event { versions.create(attributes) }
+      versions.create(attributes)
     end
 
-    # Insert a template's version 1.
+    # Insert a template's version 1. Publishes `created` for an actor.
     def create_template_version(template_id, config, id: nil)
       attributes = { template_id: template_id, version: 1, labeling_configuration: config }
       attributes[:id] = id if id
       attributes[:created_by_id] = auth_context.metadata[:id]
 
-      versions.no_event { versions.create(attributes) }
+      versions.create(attributes)
+    end
+
+    # Publishes `dataset:label_config_versions:applied` for a dataset that now
+    # points at `version_id`. Called next to a pointer write that is not a move
+    # (a new dataset's insert). The repository publishes it on commit.
+    def applied(version_id, dataset_id:, via:, previous_version_id: nil, previous_version: nil)
+      versions.applied(version_id, dataset_id:, via:, previous_version_id:, previous_version:)
     end
 
     # ── Shared operations ────────────────────────────────────────────────────
@@ -130,15 +137,13 @@ module LabelConfigVersion
         if same_config?(current.labeling_configuration, config)
           current
         else
-          id = versions.no_event do
-            versions.create(
-              dataset_id: dataset_id,
-              version: versions.next_version(dataset_id: dataset_id),
-              labeling_configuration: config,
-              created_by_id: auth_context.metadata[:id]
-            )
-          end
-          move_dataset(dataset_id, id)
+          id = versions.create(
+            dataset_id: dataset_id,
+            version: versions.next_version(dataset_id: dataset_id),
+            labeling_configuration: config,
+            created_by_id: auth_context.metadata[:id]
+          )
+          move_dataset(dataset_id, id, via: "save")
           versions.find!(id)
         end
       end
@@ -157,14 +162,12 @@ module LabelConfigVersion
         if current && same_config?(current.labeling_configuration, config)
           current
         else
-          id = versions.no_event do
-            versions.create(
-              template_id: template_id,
-              version: versions.next_version(template_id: template_id),
-              labeling_configuration: config,
-              created_by_id: auth_context.metadata[:id]
-            )
-          end
+          id = versions.create(
+            template_id: template_id,
+            version: versions.next_version(template_id: template_id),
+            labeling_configuration: config,
+            created_by_id: auth_context.metadata[:id]
+          )
           versions.find!(id)
         end
       end
@@ -195,7 +198,7 @@ module LabelConfigVersion
           version = version_for_template_use!(
             template_id, organization_id: organization_id_for(dataset.project_id), modality: dataset.modality
           )
-          move_dataset(dataset_id, version.id)
+          move_dataset(dataset_id, version.id, via: "template_selected")
           version
         end
       else
@@ -225,8 +228,13 @@ module LabelConfigVersion
 
     # Moves a dataset onto a version: the pointer and the generation counter, in
     # the caller's transaction. Then `after_dataset_move` sets `syncing_stats`
-    # and queues the sweep job, also in that transaction.
-    def move_dataset(dataset_id, version_id)
+    # and queues the sweep job, also in that transaction. Publishes `applied`
+    # (with the dataset's previous version) for an actor; `via` names the caller.
+    def move_dataset(dataset_id, version_id, via:)
+      dataset = datasets.find!(dataset_id)
+      previous_version_id = dataset.label_config_version_id
+      previous_version = dataset.label_config_version_number
+
       datasets.no_event do
         datasets.update!(
           dataset_id,
@@ -236,6 +244,10 @@ module LabelConfigVersion
           }
         )
       end
+
+      versions.applied(
+        version_id, dataset_id:, via:, previous_version_id:, previous_version:
+      )
 
       generation = datasets.label_config_generation(dataset_id)
       after_dataset_move(dataset_id, version_id, generation)

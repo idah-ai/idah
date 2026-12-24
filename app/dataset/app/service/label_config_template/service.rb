@@ -125,7 +125,7 @@ module LabelConfigTemplate
           updated_by_id: account_id
         )
         version_id = label_config_versions.create_template_version(id, config)
-        label_config_versions.move_dataset(source_dataset_id, version_id)
+        label_config_versions.move_dataset(source_dataset_id, version_id, via: "save")
 
         templates.find!(id)
       end

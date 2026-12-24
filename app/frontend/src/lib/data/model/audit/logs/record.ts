@@ -23,7 +23,18 @@ export class LogRecord extends Record {
 
   @field({ transformer: Transformers.Time }) public readonly event_timestamp!: Date;
 
-  @field() public readonly metadata!: { update_count?: number; last_event_at?: string } | null;
+  @field() public readonly metadata!: {
+    update_count?: number;
+    last_event_at?: string;
+    /** Label config version events: the version number and, for a template-owned version, the template. */
+    version?: number;
+    template_id?: number;
+    template_name?: string;
+    /** Label config version `applied` events: the dataset's previous version and how the pointer moved. */
+    previous_version_id?: string;
+    previous_version?: number;
+    via?: string;
+  } | null;
 
   @field({ transformer: Transformers.Time }) public readonly created_at!: Date;
 }

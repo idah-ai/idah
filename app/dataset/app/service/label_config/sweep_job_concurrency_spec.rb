@@ -75,7 +75,7 @@ RSpec.describe "LabelConfig::SweepJob concurrency" do
   end
 
   def move_to(version_id)
-    LabelConfigVersion::Service.new(system).move_dataset(@dataset_id, version_id)
+    LabelConfigVersion::Service.new(system).move_dataset(@dataset_id, version_id, via: "apply")
   end
 
   def generation

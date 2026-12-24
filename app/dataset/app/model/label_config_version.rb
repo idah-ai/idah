@@ -25,6 +25,8 @@ module LabelConfigVersion
   end
 
   class Repository < Verse::Sequel::Repository
+    include ActorEventMetadata
+
     self.table = "label_config_versions"
     self.resource = Resource::Dataset::LabelConfigVersions
 
@@ -32,6 +34,32 @@ module LabelConfigVersion
     NON_COLUMN_ATTRIBUTES = %i[base_version_id].freeze
 
     encoder :labeling_configuration, Verse::Sequel::JsonEncoder
+
+    # Every version an actor creates publishes `dataset:label_config_versions:created`
+    # (the base `create` is already an event method). The metadata names the owner
+    # and the version number. A write with no actor (the backfill, a rake task, the
+    # system context) publishes nothing: it is wrapped in `no_event`.
+    def create(attributes)
+      return no_event { super } unless auth_context.metadata[:id]
+
+      with_metadata do
+        add_metadata(**created_metadata(attributes))
+        super
+      end
+    end
+
+    # Publishes `dataset:label_config_versions:applied` for a dataset that now
+    # points at `version_id` (the event's resource id, key 0). The caller passes
+    # how the pointer moved (`via`) and the dataset's previous version (null for a
+    # new dataset); the rest of the metadata is read here. A write with no actor
+    # publishes nothing.
+    event(name: "applied")
+    def applied(version_id, dataset_id:, via:, previous_version_id: nil, previous_version: nil)
+      return false unless auth_context.metadata[:id]
+
+      add_metadata(**applied_metadata(version_id, dataset_id, via, previous_version_id, previous_version))
+      true
+    end
 
     # Versions are scoped per owner: template-owned versions follow the
     # template's permissions, dataset-owned versions follow the dataset's read
@@ -72,6 +100,75 @@ module LabelConfigVersion
     end
 
     private
+
+    # The metadata for a `created` event: the owner (a dataset's project and
+    # organization, or a template's id, name and organization) and the version
+    # number.
+    def created_metadata(attributes)
+      if attributes[:dataset_id]
+        row = client do |db|
+          db[:datasets]
+            .join(:projects, id: Sequel[:datasets][:project_id])
+            .where(Sequel[:datasets][:id] => attributes[:dataset_id])
+            .select(Sequel[:datasets][:project_id], Sequel[:projects][:organization_id])
+            .first
+        end
+        {
+          organization_id: row[:organization_id],
+          project_id: row[:project_id],
+          dataset_id: attributes[:dataset_id],
+          version: attributes[:version]
+        }
+      else
+        row = client do |db|
+          db[:label_config_templates]
+            .where(id: attributes[:template_id])
+            .select(:organization_id, :name)
+            .first
+        end
+        {
+          organization_id: row[:organization_id],
+          template_id: attributes[:template_id],
+          template_name: row[:name],
+          version: attributes[:version]
+        }
+      end
+    end
+
+    # The metadata for an `applied` event: the version being applied (its number
+    # and, for a template-owned version, the template's id and name), the
+    # dataset's project and organization, and the previous version.
+    def applied_metadata(version_id, dataset_id, via, previous_version_id, previous_version)
+      row = client do |db|
+        db[:label_config_versions]
+          .join(:datasets, Sequel[:datasets][:id] => dataset_id)
+          .join(:projects, Sequel[:projects][:id] => Sequel[:datasets][:project_id])
+          .left_join(
+            :label_config_templates,
+            Sequel[:label_config_templates][:id] => Sequel[:label_config_versions][:template_id]
+          )
+          .where(Sequel[:label_config_versions][:id] => version_id)
+          .select(
+            Sequel[:label_config_versions][:version],
+            Sequel[:label_config_versions][:template_id],
+            Sequel[:label_config_templates][:name].as(:template_name),
+            Sequel[:datasets][:project_id],
+            Sequel[:projects][:organization_id]
+          ).first
+      end
+
+      {
+        organization_id: row[:organization_id],
+        project_id: row[:project_id],
+        dataset_id: dataset_id,
+        version: row[:version],
+        template_id: row[:template_id],
+        template_name: row[:template_name],
+        previous_version_id: previous_version_id,
+        previous_version: previous_version,
+        via: via
+      }
+    end
 
     def owner_scope
       table.where(
