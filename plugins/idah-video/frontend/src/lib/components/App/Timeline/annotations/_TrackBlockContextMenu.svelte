@@ -22,6 +22,7 @@
   import { isEditable } from "$lib/state/editor.svelte";
   import { resolveTargets } from "$lib/commands/annotation/_extend_utils";
   import { canMerge } from "$lib/commands/annotation/_merge_utils";
+  import { getEndTrackHereMenu } from "$lib/components/App/Timeline/annotations/menus";
 
   // Props
   interface Props extends ContextMenuComponentProps {
@@ -112,6 +113,7 @@
     },
     danger: {
       items: {
+        deleteAfter: getEndTrackHereMenu(frame),
         delete: {
           label: `Delete annotation track`,
           icon: Trash2Icon,

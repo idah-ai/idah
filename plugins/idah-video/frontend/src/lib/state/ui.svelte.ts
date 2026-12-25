@@ -2,6 +2,8 @@
 // ui.svelte.ts — UI state store (command dialog, local storage)
 // ---------------------------------------------------------------------------
 
+import { normalizeAnnotationExtension } from "$lib/utils/annotation-extension";
+
 /**
  * UI preferences stored in localStorage.
  */
@@ -85,6 +87,7 @@ class UIState {
   // on change via the settings descriptor's set() (upsert). "never" is the
   // fallback used before load completes or when unauthenticated.
   labelVisibility = $state<LabelVisibility>("never");
+  annotationExtension = $state(normalizeAnnotationExtension(undefined));
 
   isCommandDialogOpen = $state(false);
   isDebugConsoleOpen = $state(false);

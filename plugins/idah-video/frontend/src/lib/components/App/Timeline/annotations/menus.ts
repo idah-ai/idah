@@ -6,10 +6,21 @@ import { selection } from "$lib/state/selection.svelte";
 import { isEditable } from "$lib/state/editor.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
 import { showConfirmDeleteAnnotationsDialog } from "$lib/components/App/ConfirmDialog/confirm-delete";
+import { canDeleteAfter, command as deleteAfter } from "$lib/commands/annotation/delete_after";
 
-import type { Menus } from "$lib/components/App/ContextMenu/types";
+import type { Menu, Menus } from "$lib/components/App/ContextMenu/types";
 import type { TrackData } from "$lib/components/App/Timeline/types";
 import { humanize } from "$lib/utils/string";
+
+export function getEndTrackHereMenu(frame: number): Menu {
+  return {
+    label: `End track here (frame ${frame + 1})`,
+    icon: Trash2Icon,
+    destructive: true,
+    disabled: !canDeleteAfter(frame),
+    onClick: () => getDriver().command.call(deleteAfter.name, { frame }),
+  };
+}
 
 export function getGroupContextMenus(props: { track: TrackData }): Menus {
   const { track } = props;

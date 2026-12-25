@@ -20,6 +20,17 @@ export class CommandManagerV2 {
   /** Serial chain — ensures async do/undo never run concurrently. */
   private _chain: Promise<unknown> = Promise.resolve();
 
+  private stackChangeListeners = new Set<() => void>();
+
+  onStackChange(cb: () => void): () => void {
+    this.stackChangeListeners.add(cb);
+    return () => this.stackChangeListeners.delete(cb);
+  }
+
+  private notifyStackChanged(): void {
+    for (const cb of this.stackChangeListeners) cb();
+  }
+
   /** Maximum undo depth. */
   private maxStack = 200;
   /** Time window (ms) for auto-combine. */
@@ -112,7 +123,7 @@ export class CommandManagerV2 {
             action: combined,
             timestamp: Date.now(),
           };
-          this._chain = this._chain.then(() => combined.do()).catch((e) => console.error("[cmd]", e));
+          this._chain = this._chain.then(() => combined.do()).finally(() => this.notifyStackChanged()).catch((e) => console.error("[cmd]", e));
           return;
         }
       }
@@ -124,7 +135,7 @@ export class CommandManagerV2 {
       }
     }
 
-    this._chain = this._chain.then(() => action.do()).catch((e) => console.error("[cmd]", e));
+    this._chain = this._chain.then(() => action.do()).finally(() => this.notifyStackChanged()).catch((e) => console.error("[cmd]", e));
   }
 
   // ── Undo / Redo ────────────────────────────────────────────────────────
@@ -142,8 +153,15 @@ export class CommandManagerV2 {
     for (let i = 0; i < count; i++) {
       const entry = this.undoStack.pop();
       if (!entry) break;
-      this._chain = this._chain.then(() => entry.action.undo?.()).catch((e) => console.error("[cmd]", e));
-      this.redoStack.push(entry);
+      this._chain = this._chain.then(async () => {
+        try {
+          await entry.action.undo?.();
+          this.redoStack.push(entry);
+        } catch (error) {
+          this.undoStack.push(entry);
+          throw error;
+        }
+      }).finally(() => this.notifyStackChanged()).catch((e) => console.error("[cmd] undo error:", e));
       did = true;
     }
     return did;
@@ -154,8 +172,15 @@ export class CommandManagerV2 {
     for (let i = 0; i < count; i++) {
       const entry = this.redoStack.pop();
       if (!entry) break;
-      this._chain = this._chain.then(() => entry.action.do()).catch((e) => console.error("[cmd]", e));
-      this.undoStack.push(entry);
+      this._chain = this._chain.then(async () => {
+        try {
+          await entry.action.do();
+          this.undoStack.push(entry);
+        } catch (error) {
+          this.redoStack.push(entry);
+          throw error;
+        }
+      }).finally(() => this.notifyStackChanged()).catch((e) => console.error("[cmd] redo error:", e));
       did = true;
     }
     return did;

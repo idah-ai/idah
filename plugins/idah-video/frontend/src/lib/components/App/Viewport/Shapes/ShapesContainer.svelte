@@ -76,6 +76,7 @@
     frame: number;
     annotations_promise: Promise<IVideoAnnotationRecord[]>;
     children: Snippet;
+    toolPanel?: Snippet<[HTMLDivElement | null]>;
     onSelectAnnotation: (annotation?: IVideoAnnotationRecord) => void;
     onSelection: (type: string, frame: number, points?: Point[], angle?: number, id?: string) => void;
     onAddNewNote: (params: OnAddNewNoteParams) => void;
@@ -90,6 +91,7 @@
   let {
     frame,
     children,
+    toolPanel,
     onSelection,
     onAddNewNote,
     isPlaying,
@@ -99,6 +101,7 @@
 
   // ── SVG element ref ───────────────────────────────────────────────────
   let svgEl: SVGSVGElement | undefined = $state();
+  let containerEl: HTMLDivElement | null = $state(null);
 
   // ── Mouse state ───────────────────────────────────────────────────────
   let mousePosition: Point = $state([0, 0]);
@@ -1002,7 +1005,7 @@
   }
 </script>
 
-<div class={cn("shapes-container flex-1", pointer)}>
+<div bind:this={containerEl} class={cn("shapes-container flex-1", pointer)}>
   <!-- Layer 0: Viewport with video content -->
   <div class="viewport-layer">
     <Viewport bind:this={zoomableElement} onPanStart={() => (isPanning = true)} onPanStop={() => (isPanning = false)}>
@@ -1145,6 +1148,7 @@
 
   <!-- Layer 2: Frame-pending blocking overlay -->
   <FramePendingOverlay {zoomableElement} />
+  {@render toolPanel?.(containerEl)}
 </div>
 
 <style>

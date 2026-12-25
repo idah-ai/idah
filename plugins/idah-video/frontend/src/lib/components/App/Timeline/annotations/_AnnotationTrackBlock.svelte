@@ -60,14 +60,14 @@
   let isSelected = $derived(selection.isAnnotationSelected(annotation.id));
 
   // Functions
-  function handleOnContextMenu(e: MouseEvent) {
+  function handleOnContextMenu(e: MouseEvent, keyframe?: number) {
     e.preventDefault();
 
     // Compute the frame under the cursor from the mouse position within the block
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const relX = e.clientX - rect.left;
     const rangeSpan = endRange - startRange + 1;
-    const hoverFrame = Math.min(endRange, Math.floor(startRange + (relX / rect.width) * rangeSpan));
+    const hoverFrame = keyframe ?? Math.max(startRange, Math.min(endRange, Math.floor(startRange + (relX / rect.width) * rangeSpan)));
 
     const contextMenuProps: ContextMenuComponentProps = {
       item,
@@ -76,7 +76,7 @@
 
     /* Select annotation — keep the current selection when this one is already
        selected (mirrors the track right-click in Timeline/_Track.svelte). */
-    if (!selection.isAnnotationSelected(annotation.id)) selection.selectAnnotation(annotation);
+    if (!selection.selectedTrackIds.has(trackId)) selection.selectAnnotation(annotation);
 
     showContextMenu(TrackBlockContextMenu as ContextMenuComponent, contextMenuProps, e.clientX, e.clientY);
   }
@@ -92,6 +92,7 @@
 
   function handleKeyframeContextMenu(e: MouseEvent, keyframe: number) {
     e.preventDefault();
+    e.stopPropagation();
     if (viewport.isReviewWorkspace) {
       // In review mode — show note selection menu
       const notesAtFrame = notes.list.filter((n) => {
@@ -111,7 +112,7 @@
       return;
     }
     // Editor mode — show annotation menu
-    handleOnContextMenu(e);
+    handleOnContextMenu(e, keyframe);
   }
 
   function isPendingFrame(keyframe: number): boolean {
