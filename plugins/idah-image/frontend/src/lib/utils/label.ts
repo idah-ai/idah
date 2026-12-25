@@ -6,6 +6,7 @@
 // wrapper that reads the driver config. Keeping the lookup injectable is what
 // makes this testable — getDriver() throws when no driver is initialised.
 // ---------------------------------------------------------------------------
+import type { IAnnotationMetadata } from "$idah/v2/types";
 import { getDriver } from "$lib/state/driver.svelte";
 import type { LabelVisibility } from "$lib/state/ui.svelte";
 import { IMAGE_BOUNDING_BOX, IMAGE_CIRCLE, IMAGE_ELLIPSE, IMAGE_LINE, IMAGE_POLYGON } from "$lib/types";
@@ -17,11 +18,17 @@ import { polygonVisualCenter } from "$lib/utils/math/polylabel";
 
 /** Minimal structural view of an annotation — avoids coupling to the full record type. */
 type LabelAnnotation = {
+  metadata?: IAnnotationMetadata;
   id?: string;
   category?: string;
   shape_type?: string;
   shape_args?: { points?: number[][]; angle?: number; radius?: number };
 };
+
+export function annotationReference(annotation: LabelAnnotation, label = annotation.category ?? ""): string {
+  const number = annotation.metadata?.display_numbers?.[annotation.category ?? ""];
+  return number === undefined ? label : `${label}-${number}`;
+}
 
 /** A resolved category label. `unresolved` means the id is not in the label config. */
 export interface AnnotationLabel {
@@ -76,12 +83,18 @@ export function annotationLabel(
 
   const category = getCategory(raw);
 
+  // Build the label path level by level (main's resolution), then append the
+  // annotation's human-readable display number onto the LEAF segment so the
+  // reference (e.g. "Car-3") renders on canvas, in lists, and in details —
+  // the canvas label is drawn from `segments`, not `text`.
   const parts = (category?.id ?? raw).split("/");
   let path = "";
   const segments = parts.map((part, index) => {
     path = index === 0 ? part : `${path}/${part}`;
-    const level = index === parts.length - 1 ? category : getCategory(path);
-    return level?.label || humanize(part);
+    const isLeaf = index === parts.length - 1;
+    const level = isLeaf ? category : getCategory(path);
+    const text = level?.label || humanize(part);
+    return isLeaf ? annotationReference(annotation, text) : text;
   });
 
   return { text: segments.join(" / "), segments, unresolved: !category };

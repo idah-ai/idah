@@ -6,7 +6,7 @@ import * as polylabel from "./math/polylabel";
 import { pointInPolygon } from "$lib/components/App/Viewport/Shapes/Polygon/utils";
 import type { Point } from "./math/point";
 import { wrapTextWith } from "./text-wrap";
-import { annotationLabel, buildLabelLines, isAnnotationLabelVisible, prepareLabelAnchor } from "./label";
+import { annotationLabel, buildLabelLines, isAnnotationLabelVisible, prepareLabelAnchor, trackReference } from "./label";
 import { VIDEO_BOUNDING_BOX, VIDEO_POLYGON } from "$lib/types";
 
 const W = 1000;
@@ -36,6 +36,32 @@ function labelAnchorPx(
 ) {
   return prepareLabelAnchor(ann, w, h, frame)?.(inset) ?? null;
 }
+
+describe("annotationLabel and trackReference display references", () => {
+  it("shows the issued group number from creation, including after undo of a first split", () => {
+    const piece = {
+      id: "founder",
+      category: "vehicles/car",
+      metadata: { display_numbers: { "vehicles/car": 9 }, display_group_numbers: { "vehicles/car": 1 } },
+    };
+    expect(trackReference(piece, "Car")).toBe("Car-Group-1");
+    expect(trackReference({ ...piece, metadata: { ...piece.metadata, display_group_active: false } })).toBe(
+      "vehicles/car-Group-1",
+    );
+    expect(trackReference({ ...piece, id: "child", metadata: { ...piece.metadata, group_id: "founder" } })).toBe(
+      "vehicles/car-Group-1",
+    );
+  });
+
+  it("appends the number issued for the exact current category onto the leaf", () => {
+    const category = "vehicles/car";
+    const metadata = { display_numbers: { vehicles: 1, [category]: 9 } };
+    expect(
+      annotationLabel({ category, metadata }, (id) => (id === category ? { id: category, label: "Car" } : null))
+        ?.text,
+    ).toBe("Vehicles / Car-9");
+  });
+});
 
 describe("buildLabelLines", () => {
   const wrap = (text: string) => wrapTextWith(text, 10, (line) => line.length);

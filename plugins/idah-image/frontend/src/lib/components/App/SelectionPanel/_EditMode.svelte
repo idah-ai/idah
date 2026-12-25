@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolveAnnotationLabel } from "$lib/utils/label";
   import Badge from "$lib/components/ui/Badge/Badge.svelte";
   import { Separator } from "$lib/components/ui/Separator";
   import Text from "$lib/components/ui/Text/Text.svelte";
@@ -45,7 +46,7 @@
   }: Props = $props();
 
   let annotation = $derived(selection.value as IImageAnnotationRecord | null);
-  let displayName = $derived(category?.label ?? undefined);
+  let displayName = $derived(annotation ? resolveAnnotationLabel(annotation)?.text : category?.label);
 </script>
 
 <section class="relative flex flex-col gap-3">
@@ -102,7 +103,7 @@
         <div class="flex flex-row items-center gap-2">
           <Text size="sm" weight="semibold">Dimensions</Text>
         </div>
-        {#each entries as entry}
+        {#each entries as entry (entry.label)}
           <Text size="sm" class="text-muted-foreground">
             {entry.label}: {entry.value}
           </Text>

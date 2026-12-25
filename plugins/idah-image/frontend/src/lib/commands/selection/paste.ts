@@ -9,7 +9,7 @@
 // Usage:
 //   driver.command.call("selection.paste", { x: 0.5, y: 0.5 });
 // ---------------------------------------------------------------------------
-import { data } from "$lib/state/data.svelte";
+import { data, type AnnotationItem } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { clipboard } from "$lib/state/clipboard.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
@@ -59,7 +59,7 @@ export function register(driver: IIdahDriverV2): void {
       // Records successfully created by the first do(). Redo restores exactly
       // these instead of creating new ones, because deletes are soft and
       // create() is a plain insert.
-      const createdRecords: Array<Record<string, unknown>> = [];
+      const createdRecords: AnnotationItem[] = [];
       let hasRun = false;
 
       return {
@@ -69,7 +69,7 @@ export function register(driver: IIdahDriverV2): void {
           // their ids. Never re-create — the rows still exist (soft-deleted).
           if (hasRun) {
             for (const record of createdRecords) {
-              await data.annotations!.restore(record as any);
+              await data.annotations!.restore(record);
             }
             if (createdRecords.length > 0) {
               selection.selectAnnotations(createdRecords.map((r) => r.id as string));
@@ -98,16 +98,18 @@ export function register(driver: IIdahDriverV2): void {
                   : entry.shape_args?.points,
             };
 
-            const record = {
+            const metadata = entry.metadata && { ...entry.metadata };
+            if (metadata) delete metadata.display_numbers;
+            const record: AnnotationItem = {
               id: newId,
               shape_type: entry.shape_type,
               shape_args: newShapeArgs,
-              category: entry.category,
+              category: entry.category ?? "",
               properties: entry.properties ?? {},
-              metadata: entry.metadata,
+              metadata,
             };
             try {
-              await data.annotations!.create(record as any);
+              await data.annotations!.create(record);
               createdRecords.push(record);
             } catch (err) {
               console.error("Paste: failed to create annotation", err);

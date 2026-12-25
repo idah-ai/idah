@@ -16,10 +16,10 @@
 // ---------------------------------------------------------------------------
 import { uuidv7 } from "uuidv7";
 
-import type { IAnnotationRecord, IIdahDriverV2 } from "$idah/v2/types";
+import type { IIdahDriverV2 } from "$idah/v2/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
 import { data } from "$lib/state/data.svelte";
-import { selection, type IAnnotationSelection } from "$lib/state/selection.svelte";
+import { selection } from "$lib/state/selection.svelte";
 import { annotation } from "$lib/state/annotation.svelte";
 
 import type { IVideoAnnotationShape, IVideoFrameSelection } from "$lib/types";
@@ -61,8 +61,10 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         rightRecord: AnnotationItem;
         leftFrames: IVideoFrameSelection[];
         rightFrames: IVideoFrameSelection[];
-        leftMin: number; leftMax: number;
-        rightMin: number; rightMax: number;
+        leftMin: number;
+        leftMax: number;
+        rightMin: number;
+        rightMax: number;
       }
 
       const targets: SplitTarget[] = [];
@@ -80,14 +82,31 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         const frames = (shape.frames ?? []) as IVideoFrameSelection[];
         const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
         if (!splitFrame) return noopAction(command);
-        const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
+        const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(
+          frames,
+          splitFrame,
+          splitAt,
+          at,
+        );
         const rightId = uuidv7();
         const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
-        targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
+        targets.push({
+          record,
+          shape,
+          frames,
+          at,
+          rightId,
+          rightRecord,
+          leftFrames,
+          rightFrames,
+          leftMin,
+          leftMax,
+          rightMin,
+          rightMax,
+        });
       } else {
-
         // Batch: use opts.at if provided, otherwise fall back to injected getter
-        const at = (opts?.at != null ? (opts.at as number) : (getCurrentFrame?.() ?? 0));
+        const at = opts?.at != null ? (opts.at as number) : (getCurrentFrame?.() ?? 0);
         if (at <= 0) return noopAction(command);
 
         const selectedIds = new Set(selection.selectedAnnotationIds);
@@ -119,10 +138,28 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
           const frames = (shape.frames ?? []) as IVideoFrameSelection[];
           const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
           if (!splitFrame) continue;
-          const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
+          const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(
+            frames,
+            splitFrame,
+            splitAt,
+            at,
+          );
           const rightId = uuidv7();
           const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
-          targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
+          targets.push({
+            record,
+            shape,
+            frames,
+            at,
+            rightId,
+            rightRecord,
+            leftFrames,
+            rightFrames,
+            leftMin,
+            leftMax,
+            rightMin,
+            rightMax,
+          });
         }
       }
 
@@ -164,13 +201,20 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
             await data.annotations.delete(t.rightId);
           }
         },
-        isCombinable() { return false; },
-        combine(p) { return p; },
+        isCombinable() {
+          return false;
+        },
+        combine(p) {
+          return p;
+        },
       };
     },
     group: command.group,
     activeWhen: () => {
-      return selection.hasSelection() && !annotation.isLocked((selection.value as any)?.annotation?.id ?? "");
+      return (
+        selection.hasSelection() &&
+        !annotation.isLocked(selection.value?.type === "annotation" ? selection.value.annotation.id : "")
+      );
     },
   });
 }
@@ -213,7 +257,7 @@ function buildRightRecord(
     category: record.category,
     properties: record.properties,
     shape_type: record.shape_type,
-    metadata: { group_id: groupId } as unknown as AnnotationItem["metadata"],
+    metadata: { group_id: groupId },
   } as AnnotationItem;
 }
 
@@ -223,8 +267,8 @@ function buildSplitFrames(
   splitAt: number,
   at: number,
 ) {
-  let leftFrames = frames.filter((f) => f.frame <= splitAt);
-  let rightFrames = frames.filter((f) => f.frame >= at);
+  const leftFrames = frames.filter((f) => f.frame <= splitAt);
+  const rightFrames = frames.filter((f) => f.frame >= at);
 
   if (!leftFrames.find((f) => f.frame === splitAt)) leftFrames.push(splitFrame);
   if (!rightFrames.find((f) => f.frame === at)) {

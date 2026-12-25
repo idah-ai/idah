@@ -24,6 +24,17 @@ function labelAnchorPx(ann: Parameters<typeof prepareLabelAnchor>[0], w: number,
   return prepareLabelAnchor(ann, w, h)?.(inset) ?? null;
 }
 
+describe("annotationLabel display references", () => {
+  it("appends the number issued for the exact current category onto the leaf", () => {
+    const category = "vehicles/car";
+    const metadata = { display_numbers: { vehicles: 1, [category]: 9 } };
+    expect(
+      annotationLabel({ category, metadata }, (id) => (id === category ? { id: category, label: "Car" } : null))
+        ?.text,
+    ).toBe("Vehicles / Car-9");
+  });
+});
+
 describe("buildLabelLines", () => {
   const wrap = (text: string) => wrapTextWith(text, 10, (line) => line.length);
 
