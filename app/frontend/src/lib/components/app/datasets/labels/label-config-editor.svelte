@@ -52,6 +52,8 @@
     applyToDatasetsTemplateId?: string | null;
     /** Current dataset id, used to exclude it from the apply-to-datasets target list. */
     datasetId?: string;
+    /** Render the config without any editing affordances (e.g. viewing an old version). */
+    readonly?: boolean;
   }
   let {
     modality,
@@ -63,6 +65,7 @@
     applyToDatasetsVersionId = null,
     applyToDatasetsTemplateId = null,
     datasetId,
+    readonly = false,
   }: Props = $props();
 
   // Share the controller instance with descendants (CategoryTree reads its orderMap).
@@ -309,37 +312,39 @@
         <CardTitle>Configurations</CardTitle>
         <CardDescription class="text-xs">Select a label configuration to manage</CardDescription>
 
-        <Can
-          action="update"
-          resource={permission.resource}
-          scopes={permission.scopes}
-          projectId={permission.projectId}
-          minRole={permission.minRole}
-        >
-          <CardAction>
-            {#if applyToDatasetsVersionId}
-              <Tooltips align="center">
-                {#snippet trigger()}
-                  <Button variant="secondary" size="icon-sm" onclick={() => (openApplyToDatasetsModal = true)}>
-                    <CopyIcon />
+        {#if !readonly}
+          <Can
+            action="update"
+            resource={permission.resource}
+            scopes={permission.scopes}
+            projectId={permission.projectId}
+            minRole={permission.minRole}
+          >
+            <CardAction>
+              {#if applyToDatasetsVersionId}
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button variant="secondary" size="icon-sm" onclick={() => (openApplyToDatasetsModal = true)}>
+                      <CopyIcon />
+                    </Button>
+                  {/snippet}
+
+                  {#snippet content()}
+                    Apply this version to other datasets
+                  {/snippet}
+                </Tooltips>
+              {/if}
+
+              <DropdownMenus menus={labelConfigMenus} align="end">
+                {#snippet trigger({ props })}
+                  <Button {...props} variant="secondary" size="icon-sm">
+                    <PlusIcon />
                   </Button>
                 {/snippet}
-
-                {#snippet content()}
-                  Apply this version to other datasets
-                {/snippet}
-              </Tooltips>
-            {/if}
-
-            <DropdownMenus menus={labelConfigMenus} align="end">
-              {#snippet trigger({ props })}
-                <Button {...props} variant="secondary" size="icon-sm">
-                  <PlusIcon />
-                </Button>
-              {/snippet}
-            </DropdownMenus>
-          </CardAction>
-        </Can>
+              </DropdownMenus>
+            </CardAction>
+          </Can>
+        {/if}
       </CardHeader>
 
       <CardContent class="flex flex-col gap-2">
@@ -369,29 +374,31 @@
               ondragleave={shapeDrag.leave}
               ondrop={(e) => shapeDrag.drop(e, labelConfigKey)}
             >
-              <Can
-                action="update"
-                resource={permission.resource}
-                scopes={permission.scopes}
-                projectId={permission.projectId}
-                minRole={permission.minRole}
-              >
-                <span
-                  role="button"
-                  tabindex="-1"
-                  aria-label="Drag to reorder configuration"
-                  draggable="true"
-                  class="shrink-0 cursor-grab opacity-0 transition-opacity duration-200 group-hover/shape:opacity-100 active:cursor-grabbing"
-                  ondragstart={(e) => {
-                    e.dataTransfer?.setData("text/plain", labelConfigKey);
-                    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-                    shapeDrag.start(labelConfigKey);
-                  }}
-                  ondragend={shapeDrag.end}
+              {#if !readonly}
+                <Can
+                  action="update"
+                  resource={permission.resource}
+                  scopes={permission.scopes}
+                  projectId={permission.projectId}
+                  minRole={permission.minRole}
                 >
-                  <GripVerticalIcon class="text-muted-foreground size-4" />
-                </span>
-              </Can>
+                  <span
+                    role="button"
+                    tabindex="-1"
+                    aria-label="Drag to reorder configuration"
+                    draggable="true"
+                    class="shrink-0 cursor-grab opacity-0 transition-opacity duration-200 group-hover/shape:opacity-100 active:cursor-grabbing"
+                    ondragstart={(e) => {
+                      e.dataTransfer?.setData("text/plain", labelConfigKey);
+                      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+                      shapeDrag.start(labelConfigKey);
+                    }}
+                    ondragend={shapeDrag.end}
+                  >
+                    <GripVerticalIcon class="text-muted-foreground size-4" />
+                  </span>
+                </Can>
+              {/if}
 
               <Button
                 variant={isSelect ? "default" : "secondary"}
@@ -426,20 +433,22 @@
                   </Tooltips>
                 {/if}
 
-                <DropdownMenus menus={getLabelConfigActionMenus(labelConfigKey)} align="end">
-                  {#snippet trigger({ props })}
-                    <Button
-                      {...props}
-                      variant="ghost"
-                      size="icon-sm"
-                      class={cn("ml-auto opacity-0 transition-opacity duration-200 group-hover:opacity-100 ", {
-                        "opacity-100": props["data-state"] === "open",
-                      })}
-                    >
-                      <EllipsisVerticalIcon />
-                    </Button>
-                  {/snippet}
-                </DropdownMenus>
+                {#if !readonly}
+                  <DropdownMenus menus={getLabelConfigActionMenus(labelConfigKey)} align="end">
+                    {#snippet trigger({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon-sm"
+                        class={cn("ml-auto opacity-0 transition-opacity duration-200 group-hover:opacity-100 ", {
+                          "opacity-100": props["data-state"] === "open",
+                        })}
+                      >
+                        <EllipsisVerticalIcon />
+                      </Button>
+                    {/snippet}
+                  </DropdownMenus>
+                {/if}
               </Button>
             </div>
           {/each}
@@ -466,7 +475,7 @@
         </CardDescription>
 
         <CardAction>
-          {#if hasAtLeastOneCategory}
+          {#if !readonly && hasAtLeastOneCategory}
             <Button size="sm" onclick={() => addCategory()}>
               <PlusIcon />
               New Category
@@ -485,6 +494,7 @@
             onChangeSelectableCategory={changeSelectableCategory}
             onRemoveCategory={removeCategory}
             onReorderCategory={reorderCategory}
+            {readonly}
           />
         {:else}
           <ResponseBlock
@@ -506,7 +516,7 @@
         </CardDescription>
 
         <CardAction>
-          {#if hasAtLeastOneProperty}
+          {#if !readonly && hasAtLeastOneProperty}
             {@render AddNewPropertyButton()}
           {/if}
         </CardAction>
@@ -522,6 +532,7 @@
               visibilityErrors={controller.getPropertyVisibilityErrors(controller.selectedConfigKey, property.id)}
               onSetProperty={setProperty}
               onRemoveProperty={removeProperty}
+              {readonly}
             />
           {:else}
             <ResponseBlock
@@ -531,7 +542,9 @@
               size="sm"
             >
               {#snippet actions()}
-                {@render AddNewPropertyButton()}
+                {#if !readonly}
+                  {@render AddNewPropertyButton()}
+                {/if}
               {/snippet}
             </ResponseBlock>
           {/each}

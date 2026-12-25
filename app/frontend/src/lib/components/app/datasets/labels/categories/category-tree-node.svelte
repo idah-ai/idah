@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { ChevronRightIcon, GripVerticalIcon } from "@lucide/svelte";
+  import { ChevronRightIcon, GripVerticalIcon, SquareDashedMousePointerIcon } from "@lucide/svelte";
 
   import CategoryDropdownMenusActions from "@/components/app/datasets/labels/dropdown-menus/category-dropdown-menus-actions.svelte";
   import CategoryPopover from "@/components/app/datasets/labels/popovers/category-popover.svelte";
@@ -42,6 +42,7 @@
     onEditCategory: (editedCategory: IConfigValue) => void;
     onRemoveCategory: (categoryId: string) => void;
     onChangeSelectableCategory: (editedCategory: IConfigValue, selectable: boolean) => void;
+    readonly?: boolean;
   }
 
   export { CategoryTreeNode, type ICategoryTreeNode };
@@ -58,6 +59,7 @@
     onEditCategory,
     onRemoveCategory,
     onChangeSelectableCategory,
+    readonly = false,
   } = props}
   {@const { id, children } = treeItem}
   {@const level = props.level}
@@ -79,21 +81,23 @@
     ondragleave={drag.leave}
     ondrop={(e) => drag.drop(e, id)}
   >
-    <span
-      role="button"
-      tabindex="-1"
-      aria-label="Drag to reorder"
-      draggable="true"
-      class="cursor-grab opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:cursor-grabbing"
-      ondragstart={(e) => {
-        e.dataTransfer?.setData("text/plain", id);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-        drag.start(id);
-      }}
-      ondragend={drag.end}
-    >
-      <GripVerticalIcon class="text-muted-foreground size-4" />
-    </span>
+    {#if !readonly}
+      <span
+        role="button"
+        tabindex="-1"
+        aria-label="Drag to reorder"
+        draggable="true"
+        class="cursor-grab opacity-0 transition-opacity duration-200 group-hover:opacity-100 active:cursor-grabbing"
+        ondragstart={(e) => {
+          e.dataTransfer?.setData("text/plain", id);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+          drag.start(id);
+        }}
+        ondragend={drag.end}
+      >
+        <GripVerticalIcon class="text-muted-foreground size-4" />
+      </span>
+    {/if}
 
     <Button
       variant="ghost"
@@ -108,14 +112,31 @@
       />
     </Button>
 
-    <CategoryPopover {values} {treeItem} {onEditCategoryId} {onEditCategory} {onChangeSelectableCategory} />
+    {#if readonly}
+      <span class="flex min-w-0 shrink items-center gap-1 px-2 text-sm" title={treeItem.label}>
+        {#if treeItem.color !== null}
+          <div
+            class="flex size-5 items-center justify-center rounded-sm"
+            style:background-color={treeItem.color || "#000000"}
+            style:color={treeItem.text_color || "#FFFFFF"}
+          >
+            <SquareDashedMousePointerIcon class="size-3" />
+          </div>
+        {/if}
+        <span class="truncate">{treeItem.label}</span>
+      </span>
+    {:else}
+      <CategoryPopover {values} {treeItem} {onEditCategoryId} {onEditCategory} {onChangeSelectableCategory} />
+    {/if}
 
-    <CategoryDropdownMenusActions
-      {treeItem}
-      class="opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-      onAddSubCategory={() => onAddCategory(id)}
-      onDeleteCategory={() => onRemoveCategory(id)}
-    />
+    {#if !readonly}
+      <CategoryDropdownMenusActions
+        {treeItem}
+        class="opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+        onAddSubCategory={() => onAddCategory(id)}
+        onDeleteCategory={() => onRemoveCategory(id)}
+      />
+    {/if}
   </div>
 
   {#if props.treeItem.expanded}
@@ -133,6 +154,7 @@
           onEditCategory,
           onRemoveCategory,
           onChangeSelectableCategory,
+          readonly,
         })}
       {/each}
     {/if}

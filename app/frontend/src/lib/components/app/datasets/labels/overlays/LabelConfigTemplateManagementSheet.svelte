@@ -7,6 +7,7 @@
     PlusIcon,
     SaveIcon,
   } from "@lucide/svelte";
+  import { format } from "date-fns";
 
   import * as Sheet from "$lib/components/ui/sheet";
   import ResponseBlock from "@/components/app/blocks/response-block.svelte";
@@ -21,7 +22,10 @@
   import Button from "@/components/ui/button/button.svelte";
   import Label from "@/components/ui/label/label.svelte";
   import Switch from "@/components/ui/switch/switch.svelte";
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
   import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
+  import { cn } from "@/utils";
 
   import { LabelConfigController } from "@/components/app/datasets/labels/label-config-controller.svelte";
   import { showConfirmModal } from "@/components/app/overlays/modals/confirm-modal.service.svelte";
@@ -76,6 +80,12 @@
   let createModalOpen = $state(false);
   let applyToDatasetsOpen = $state(false);
   let showArchived = $state(false);
+  // The selected tab in the editor area, and the version shown in the read-only view.
+  let activeTab = $state("configuration");
+  let selectedVersionId = $state<string | null>(null);
+  // A separate controller for the read-only version view, so viewing an old
+  // version never changes, resets or marks the config being edited.
+  const versionController = new LabelConfigController();
   // The datasets on the template's older versions, to preselect in the apply modal.
   let datasetsOnOlderVersions = $state<DatasetRecord[]>([]);
 
@@ -87,6 +97,14 @@
   const latestVersion = $derived(versions[0] ?? null);
   const latestInvalid = $derived((selectedTemplate?.label_config_schema_errors?.length ?? 0) > 0);
   const archived = $derived(selectedTemplate?.archived ?? false);
+  const selectedVersion = $derived(versions.find((version) => version.id === selectedVersionId) ?? null);
+
+  /** Show a version in the read-only view. Loaded on demand so the effect that
+   *  would otherwise run on every `versions` change can't loop. */
+  function selectVersion(id: string) {
+    selectedVersionId = id;
+    versionController.load(versions.find((version) => version.id === id)?.labeling_configuration);
+  }
 
   // Notify the host when the sheet closes so it can refresh (e.g. the dataset
   // page re-reads the dataset and shows the "newer version" alert).
@@ -133,7 +151,14 @@
   }
 
   async function loadTemplate(id: string | number | null) {
-    selectedTemplateId = id === null ? null : String(id);
+    const nextId = id === null ? null : String(id);
+    // Switching template resets the editor area; a same-template reload (save,
+    // archive) keeps the current tab and selected version.
+    if (nextId !== selectedTemplateId) {
+      activeTab = "configuration";
+      selectedVersionId = null;
+    }
+    selectedTemplateId = nextId;
     loaded = false;
     if (selectedTemplateId === null) return;
 
@@ -372,9 +397,61 @@
               </Alert>
             {/if}
 
-            <section class="h-full">
-              <LabelConfigEditor {modality} {shapes} {tagging} {modalityLabel} {controller} {permission} />
-            </section>
+            <Tabs bind:value={activeTab} class="flex h-full min-h-0 flex-col gap-4">
+              <TabsList class="w-fit">
+                <TabsTrigger value="configuration">Configuration</TabsTrigger>
+                <TabsTrigger value="versions">Versions</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="configuration" class="min-h-0 flex-1">
+                <LabelConfigEditor {modality} {shapes} {tagging} {modalityLabel} {controller} {permission} />
+              </TabsContent>
+
+              <TabsContent value="versions" class="flex min-h-0 flex-1 gap-4">
+                <div class="flex w-48 shrink-0 flex-col gap-1 overflow-y-auto">
+                  {#each versions as version (version.id)}
+                    <button
+                      type="button"
+                      class={cn(
+                        "flex flex-col items-start gap-1 rounded-md border p-2 text-left text-sm transition-colors",
+                        selectedVersionId === version.id ? "border-primary bg-accent" : "hover:bg-accent",
+                      )}
+                      onclick={() => selectVersion(version.id)}
+                    >
+                      <span class="flex w-full items-center gap-2">
+                        <span class="font-medium">v{version.version}</span>
+                        {#if version.id === latestVersion?.id}
+                          <Badge variant="secondary" class="ml-auto">Latest</Badge>
+                        {/if}
+                      </span>
+                      <span class="text-muted-foreground text-xs">
+                        {format(new Date(version.created_at), "MMM d, yyyy")}
+                      </span>
+                    </button>
+                  {/each}
+                </div>
+
+                <div class="min-w-0 flex-1">
+                  {#if selectedVersion}
+                    <LabelConfigEditor
+                      {modality}
+                      {shapes}
+                      {tagging}
+                      {modalityLabel}
+                      controller={versionController}
+                      {permission}
+                      readonly
+                    />
+                  {:else}
+                    <ResponseBlock
+                      icon={GalleryVerticalEndIcon}
+                      title="Select a version"
+                      description="Pick a version to view its configuration."
+                    />
+                  {/if}
+                </div>
+              </TabsContent>
+            </Tabs>
           {:else}
             <div class="flex h-full items-center justify-center">
               <ResponseBlock

@@ -28,6 +28,8 @@
     onRemoveCategory: (categoryId: string) => void;
     onChangeSelectableCategory: (editedCategory: IConfigValue, selectable: boolean) => void;
     onReorderCategory: (draggedId: string, targetId: string, position: "before" | "after") => void;
+    /** Render the tree without any editing affordances. */
+    readonly?: boolean;
   }
   let {
     values,
@@ -37,6 +39,7 @@
     onRemoveCategory,
     onChangeSelectableCategory,
     onReorderCategory,
+    readonly = false,
   }: Props = $props();
 
   /** IDs of nodes the user has collapsed.  All nodes start expanded.
@@ -270,14 +273,17 @@
       onEditCategory,
       onRemoveCategory,
       onChangeSelectableCategory,
+      readonly,
     })}
   {:else}
     <ResponseBlock title="No categories yet" description="Add category to get started" icon={WorkflowIcon} size="sm">
       {#snippet actions()}
-        <Button size="sm" onclick={addNewCategory}>
-          <PlusIcon />
-          New Category
-        </Button>
+        {#if !readonly}
+          <Button size="sm" onclick={addNewCategory}>
+            <PlusIcon />
+            New Category
+          </Button>
+        {/if}
       {/snippet}
     </ResponseBlock>
   {/each}
