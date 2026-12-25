@@ -142,7 +142,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this._timeTracking = opts.timeTracking;
     this._workTimes = opts.workTimes;
     this.#labelConfigVersionId = opts.dataset.label_config_version_id ?? null;
-    this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality);
+    this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality, this.id);
     this.rpc.setErrorObserver((err) => {
       this.syncErrorListeners.forEach((cb) => cb(err));
     });
@@ -181,12 +181,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this.idbAnnotationsDriver = idbDriver;
     this.annotations =
       idbDriver?.sealed() ??
-      new AnnotationsDriverAdapter(
-        this._id,
-        this.rpc,
-        undefined,
-        (response) => this.#handleWriteResponse(response),
-      );
+      new AnnotationsDriverAdapter(this._id, this.rpc, undefined, (response) => this.#handleWriteResponse(response));
 
     // Build notes driver with observer-based push interface
     const notesAdapter = new NotesDriverAdapter(this._id);
@@ -243,6 +238,11 @@ export class IdahDriverV2 implements IIdahDriverV2 {
    */
   get settingsAdapter(): SettingsDriverAdapter | null {
     return this.#settingsAdapter;
+  }
+
+  /** @internal Used by IdahPlugin when the editor closes or the page is left. */
+  flushAccountSettings(): void {
+    this.accountSettingsMgr.flushShared();
   }
 
   /**

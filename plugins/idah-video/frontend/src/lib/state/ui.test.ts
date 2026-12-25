@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
 // ui.test.ts — Unit tests for UI state
 //
-// Tests the UIState store, which keeps preferences in two tiers:
+// Tests the UIState store, which keeps preferences in three tiers:
 //   - Dialog toggles (command dialog, debug console)
 //   - localStorage-backed (frameStep, colorMode, renderMode, timeDisplay)
-//   - session-only, reset on every plugin load (annotationOpacity,
+//   - not persisted by the store itself (annotationOpacity,
 //     videoOpacity, labelVisibility)
 // ---------------------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -171,7 +171,7 @@ describe("UIState", () => {
       expect(ui.annotationOpacity).toBe(100);
     });
 
-    it("does not persist to localStorage (session-only)", () => {
+    it("is not persisted by the UI store", () => {
       ui.annotationOpacity = 50;
       expect(localStorageMock.setItem).not.toHaveBeenCalledWith(
         "idah-video:settings:annotation-opacity",
@@ -192,7 +192,7 @@ describe("UIState", () => {
       expect(ui.videoOpacity).toBe(100);
     });
 
-    it("does not persist to localStorage (session-only)", () => {
+    it("is not persisted by the UI store", () => {
       ui.videoOpacity = 75;
       expect(localStorageMock.setItem).not.toHaveBeenCalledWith(
         "idah-video:settings:video-opacity",
@@ -215,7 +215,7 @@ describe("UIState", () => {
       expect(ui.labelVisibility).toBe("never");
     });
 
-    it("does not persist to localStorage (session-only)", () => {
+    it("is not persisted by the UI store", () => {
       ui.labelVisibility = "always";
       expect(localStorageMock.setItem).not.toHaveBeenCalledWith(
         "idah-video:settings:label-visibility",
