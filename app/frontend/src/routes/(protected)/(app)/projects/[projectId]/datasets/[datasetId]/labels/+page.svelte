@@ -3,7 +3,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SaveIcon, TriangleAlertIcon } from "@lucide/svelte";
-  import { getContext, onMount, untrack } from "svelte";
+  import { getContext, onMount } from "svelte";
 
   import LabelConfigTemplateDropdownMenu from "@/components/app/datasets/labels/dropdown-menus/LabelConfigTemplateDropdownMenu.svelte";
   import LabelConfigEditor from "@/components/app/datasets/labels/label-config-editor.svelte";
@@ -124,15 +124,12 @@
   /**
    * Fetch the dataset (and its template) and update the page. `editor` decides
    * what happens to the editor: `load` (default) replaces the config and selects
-   * the first shape; `markSaved` keeps the current selection; `keep` leaves the
-   * editor untouched (used when only the counts changed, e.g. a sweep ended).
+   * the first shape; `markSaved` keeps the current selection; `keep` compares the
+   * version the editor is based on with the dataset's new version and keeps,
+   * loads or warns (used for counts-only refreshes and when the sheet closes).
    */
   async function fetchData(options: { editor?: "load" | "markSaved" | "keep" } = {}): Promise<void> {
     const editor = options.editor ?? "load";
-    // Read the previous version without tracking it: this runs inside the
-    // `{#await fetchData()}` block, and tracking `dataset` here would make the
-    // block re-run every time fetchData reassigns it (an infinite loop).
-    const previousVersionId = untrack(() => dataset?.label_config_version_id ?? null);
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       included: ["label_config_version"],
       fields: {
@@ -187,10 +184,10 @@
       staleMessageShown = false;
     } else {
       // A "keep" refresh (counts-only, or the sheet closing) must not silently
-      // swap the config under unsaved edits: compare the dataset's version id
-      // before and after and decide what to do with the editor.
+      // swap the config under unsaved edits: compare the version the editor is
+      // based on with the dataset's new version and decide what to do.
       const action = keepRefreshAction({
-        previousVersionId,
+        editorBaseVersionId,
         nextVersionId: dataset.label_config_version_id,
         hasUnsavedChanges: controller.hasUnsavedChanges,
       });

@@ -84,18 +84,18 @@ export function versionLabel(
 export type KeepRefreshAction = "keep" | "load" | "conflict";
 
 /**
- * Decide what a "keep" refresh does with the editor, by comparing the dataset's
- * version id before and after the refresh:
+ * Decide what a "keep" refresh does with the editor, by comparing the version
+ * the editor is based on with the dataset's version after the refresh:
  * - Same id: nothing changed for the editor, keep it as is.
  * - Different id, no unsaved edits: load the new config.
  * - Different id, unsaved edits: keep the edits and warn. The next save must
  *   still send the old version id as the base so the server detects the conflict.
  */
 export function keepRefreshAction(params: {
-  previousVersionId: string | null;
+  editorBaseVersionId: string | null;
   nextVersionId: string | null;
   hasUnsavedChanges: boolean;
 }): KeepRefreshAction {
-  if (params.previousVersionId === params.nextVersionId) return "keep";
+  if (params.editorBaseVersionId === params.nextVersionId) return "keep";
   return params.hasUnsavedChanges ? "conflict" : "load";
 }

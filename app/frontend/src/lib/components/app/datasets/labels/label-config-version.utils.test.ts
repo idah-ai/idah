@@ -122,15 +122,17 @@ describe("versionParts", () => {
 
 describe("keepRefreshAction", () => {
   it("keeps the editor when the version id is unchanged", () => {
-    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v1", hasUnsavedChanges: true })).toBe("keep");
+    expect(keepRefreshAction({ editorBaseVersionId: "v1", nextVersionId: "v1", hasUnsavedChanges: true })).toBe("keep");
   });
 
   it("loads the new config when the version changed without unsaved edits", () => {
-    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: false })).toBe("load");
+    expect(keepRefreshAction({ editorBaseVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: false })).toBe(
+      "load",
+    );
   });
 
   it("reports a conflict when the version changed with unsaved edits", () => {
-    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: true })).toBe(
+    expect(keepRefreshAction({ editorBaseVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: true })).toBe(
       "conflict",
     );
   });
