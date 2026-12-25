@@ -421,6 +421,15 @@ RSpec.describe Account::Service, database: true do
         expect(updated.role_scope).to eq("org" => ["999"])
       end
 
+      it "clears organization scope when changing an org_owner to user with an empty scope" do
+        id = create_account(base_attrs.merge(role_name: "org_owner", role_scope: { org: ["1"] }))
+
+        updated = subject.update(build_record({ id: id, role_name: "user", role_scope: { org: [] } }))
+
+        expect(updated.role_name).to eq("user")
+        expect(updated.role_scope).to eq("org" => [])
+      end
+
       it "can assign admin" do
         id = create_account(base_attrs)
         updated = subject.update(build_record({ id: id, role_name: "admin" }))
@@ -559,7 +568,7 @@ RSpec.describe Account::Service, database: true do
       it "removes its org from a co-owner with [A] → demotes to user" do
         id = create_account(base_attrs.merge(role_name: "org_owner", role_scope: { org: ["1"] }))
         put_target_in_scope(id)
-        updated = subject.update(build_record({ id: id, role_name: "org_owner", role_scope: { org: [] } }))
+        updated = subject.update(build_record({ id: id, role_scope: { org: [] } }))
         expect(updated.role_name).to eq("user")
         expect(updated.role_scope).to eq("org" => [])
       end
@@ -567,7 +576,7 @@ RSpec.describe Account::Service, database: true do
       it "removes its org from a co-owner with [A, B] → stays org_owner with [B]" do
         id = create_account(base_attrs.merge(role_name: "org_owner", role_scope: { org: ["1", "2"] }))
         put_target_in_scope(id)
-        updated = subject.update(build_record({ id: id, role_name: "org_owner", role_scope: { org: ["2"] } }))
+        updated = subject.update(build_record({ id: id, role_scope: { org: ["2"] } }))
         expect(updated.role_name).to eq("org_owner")
         expect(updated.role_scope).to eq("org" => ["2"])
       end

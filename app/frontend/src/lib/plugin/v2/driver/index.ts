@@ -131,7 +131,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this._entryStatus = opts.entryStatus;
     this._timeTracking = opts.timeTracking;
     this._workTimes = opts.workTimes;
-    this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality);
+    this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality, this.id);
     this.rpc.setErrorObserver((err) => {
       this.syncErrorListeners.forEach((cb) => cb(err));
     });
@@ -224,6 +224,11 @@ export class IdahDriverV2 implements IIdahDriverV2 {
    */
   get settingsAdapter(): SettingsDriverAdapter | null {
     return this.#settingsAdapter;
+  }
+
+  /** @internal Used by IdahPlugin when the editor closes or the page is left. */
+  flushAccountSettings(): void {
+    this.accountSettingsMgr.flushShared();
   }
 
   /**

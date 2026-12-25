@@ -412,19 +412,21 @@ module Entry
                 if metadata && metadata["group_id"]
                   metadata["group_id"] = copied_ids[metadata["group_id"]]
                 end
-                annotations.create(
-                  {
-                    **annotation.fields,
-                    id: copied_ids[annotation.id],
-                    metadata:,
-                    project_id: duping_entry.project_id,
-                    dataset_id: dataset_id,
-                    entry_id: entry_id,
-                    created_at: now,
-                    updated_at: now,
-                  },
-                  true # Preserve references within the new independent entry.
-                )
+                annotations.no_event {
+                  annotations.create(
+                    {
+                      **annotation.fields,
+                      id: copied_ids[annotation.id],
+                      metadata:,
+                      project_id: duping_entry.project_id,
+                      dataset_id: dataset_id,
+                      entry_id: entry_id,
+                      created_at: now,
+                      updated_at: now,
+                    },
+                    true # Preserve references within the new independent entry.
+                  )
+                }
               end
             end
           end

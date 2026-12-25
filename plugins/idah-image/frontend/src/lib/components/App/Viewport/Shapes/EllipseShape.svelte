@@ -25,6 +25,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import EllipseHandler from "./Ellipse/_EllipseHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
   import {
     ellipseAABB,
     inverseRotatePointN,
@@ -43,6 +44,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], extraProps: Record<string, unknown>) => void;
   };
@@ -54,6 +56,7 @@
     cursor,
     multiDragDelta = null,
     mode = DEFAULT_MODE,
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -362,6 +365,23 @@
 </script>
 
 {#if points.length >= 4}
+  <!-- Stack highlight: dashed bright outline when cycling through stacked annotations -->
+  {#if stackHighlighted}
+    <StackHighlight>
+      <ellipse
+        cx={displayCentroid[0] * w}
+        cy={displayCentroid[1] * h}
+        rx={displayRadii[0] * w}
+        ry={displayRadii[1] * h}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+        style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
+        style:transform="rotate({currentAngle()}rad)"
+      />
+    </StackHighlight>
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <ellipse
@@ -402,13 +422,13 @@
   />
 
   <!-- Pixel dimension label at top-left of AABB -->
-  {#if selected || selection.isAnnotationSelected(annotation.id) || hover.isHovered(annotation.id)}
+  {#if resizeHandleIndex !== undefined}
     {@const rxPx = displayRadii[0] * w}
     {@const ryPx = displayRadii[1] * h}
     {@const pxW = (rxPx * 2).toFixed(0)}
     {@const pxH = (ryPx * 2).toFixed(0)}
-    {@const labelX = (displayCentroid[0] * w) - rxPx}
-    {@const labelY = (displayCentroid[1] * h) - ryPx}
+    {@const labelX = displayCentroid[0] * w - rxPx}
+    {@const labelY = displayCentroid[1] * h - ryPx}
     <DimensionLabel x={labelX} y={labelY} text="{pxW} × {pxH}" />
   {/if}
 

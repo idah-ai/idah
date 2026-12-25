@@ -2,45 +2,23 @@
 // text-wrap.spec.ts — Unit tests for SVG label word wrapping
 // ---------------------------------------------------------------------------
 import { describe, it, expect, beforeEach } from "vitest";
-import { clearWrapCache, measureText, tokenize, wrapText, wrapTextWith } from "./text-wrap";
+import { clearWrapCache, measureText, wrapText, wrapTextWith } from "./text-wrap";
 
 /** Deterministic measurement: one unit per character. */
 const byChar = (s: string) => s.length;
-
-describe("tokenize", () => {
-  it("keeps the separator attached to the preceding segment", () => {
-    expect(tokenize("Vehicle / Commercial / Truck")).toEqual(["Vehicle /", "Commercial /", "Truck"]);
-  });
-
-  it("returns a single token for a path with no separator", () => {
-    expect(tokenize("Truck")).toEqual(["Truck"]);
-  });
-
-  it("returns an empty array for empty text", () => {
-    expect(tokenize("")).toEqual([]);
-  });
-
-  it("leaves internal spaces within a segment intact", () => {
-    expect(tokenize("Heavy Goods / Super Great")).toEqual(["Heavy Goods /", "Super Great"]);
-  });
-});
 
 describe("wrapTextWith", () => {
   it("keeps everything on one line when it fits", () => {
     expect(wrapTextWith("Vehicle / Truck", 100, byChar)).toEqual(["Vehicle / Truck"]);
   });
 
-  it("breaks at segment boundaries when the line is too long", () => {
+  it("breaks at word boundaries when the line is too long", () => {
     // "Vehicle /" is 9, "Vehicle / Commercial /" is 22 — over the limit of 15.
-    expect(wrapTextWith("Vehicle / Commercial / Truck", 15, byChar)).toEqual([
-      "Vehicle /",
-      "Commercial /",
-      "Truck",
-    ]);
+    expect(wrapTextWith("Vehicle / Commercial / Truck", 15, byChar)).toEqual(["Vehicle /", "Commercial /", "Truck"]);
   });
 
-  it("packs as many segments per line as fit", () => {
-    expect(wrapTextWith("Ab / Cd / Ef / Gh", 12, byChar)).toEqual(["Ab / Cd /", "Ef / Gh"]);
+  it("packs as many words per line as fit", () => {
+    expect(wrapTextWith("Ab / Cd / Ef / Gh", 12, byChar)).toEqual(["Ab / Cd / Ef", "/ Gh"]);
   });
 
   it("returns an empty array for empty text", () => {
@@ -55,15 +33,11 @@ describe("wrapTextWith", () => {
   });
 
   it("does not merge an over-long token with its neighbours", () => {
-    expect(wrapTextWith("Ab / Supercalifragilistic / Cd", 6, byChar)).toEqual([
-      "Ab /",
-      "Supercalifragilistic /",
-      "Cd",
-    ]);
+    expect(wrapTextWith("Ab / Supercalifragilistic Cd", 6, byChar)).toEqual(["Ab /", "Supercalifragilistic", "Cd"]);
   });
 
   it("handles a maxWidth of zero without hanging", () => {
-    expect(wrapTextWith("Ab / Cd", 0, byChar)).toEqual(["Ab /", "Cd"]);
+    expect(wrapTextWith("Ab / Cd", 0, byChar)).toEqual(["Ab", "/", "Cd"]);
   });
 });
 
@@ -124,4 +98,16 @@ describe("wrapText", () => {
     expect(b).not.toBe(a);
     expect(b).toEqual(a);
   });
+});
+
+it("wraps a long category name at words within one hierarchy level", () => {
+  expect(wrapTextWith("Compact family hatchback", 14, (text) => text.length)).toEqual(["Compact family", "hatchback"]);
+});
+
+it("keeps a category name containing a slash together when it fits", () => {
+  expect(wrapTextWith("Car / van", 12, (text) => text.length)).toEqual(["Car / van"]);
+});
+
+it("collapses whitespace and wraps within a category", () => {
+  expect(wrapTextWith("  car\tand   truck ", 7, byChar)).toEqual(["car and", "truck"]);
 });

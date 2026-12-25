@@ -57,7 +57,10 @@
     const rx = Math.abs(x2 - x1) / 2;
     const ry = Math.abs(y2 - y1) / 2;
 
-    const points: Point[] = [[cx, cy], [rx, ry]];
+    const points: Point[] = [
+      [cx, cy],
+      [rx, ry],
+    ];
     onSelection(IMAGE_ELLIPSE, points, { angle: 0 }, undefined);
     return true;
   }

@@ -38,6 +38,9 @@
   import { getDriver } from "$lib/state/driver.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { marqueeSelectionIds } from "$lib/utils/marquee-selection";
+  import { hitTestStack } from "$lib/utils/hit-test-stack";
+  import { resolveInitialIndex, cycleNext, computePreviewId } from "$lib/utils/stack-cycle";
+  import { sortByCreation } from "$lib/utils/annotation-order";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
@@ -45,6 +48,7 @@
   import { maskTool } from "$lib/state/mask-tool.svelte";
   import { media } from "$lib/state/media.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { hover } from "$lib/state/hover.svelte";
   import { snapDebug, ui } from "$lib/state/ui.svelte";
   import { nearFirstPolygonPoint } from "./Polygon/utils";
   import { session } from "$lib/mask/coverage-mask-session";
@@ -181,47 +185,28 @@
   // ── Component refs for tool selection ─────────────────────────────────
   let _compRefs: any[] = $state([]);
 
-  // Build a flat list of visible annotations (filtered by current frame and hidden state).
-  // The list is ordered so the selected annotation always comes last (highest z-order
-  // in SVG), and non-selected annotations are ordered by creation (earliest first).
-  // This ensures overlapping shapes always have the selected one on top.
-  //
-  // Performance note: uses a single O(n) reduce pass to both filter visibility and
-  // separate the selected annotation — no extra findIndex() pass needed.
+  // Visible annotations in creation order (earliest first), whatever is selected.
+  // The Alt-cycling stack is built from this, so selecting a shape never reorders it.
+  let annotationsByCreation = $derived.by<IAnnotationRecord[]>(() =>
+    sortByCreation(
+      (data.annotations?.items ?? []).filter(
+        (ann) =>
+          !annotation.isHidden(ann) &&
+          // Skip non-drawable records (entry:root) — they are never rendered on
+          // canvas and are only edited through the Tagging tab.
+          !NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? ""),
+      ),
+    ),
+  );
+
+  // Render order: same list with the selected annotations moved last (highest
+  // z-order in SVG), so a selected shape is always on top of overlapping ones.
   let visibleAnnotations = $derived.by<IAnnotationRecord[]>(() => {
-    const frame = viewport.image.currentFrame.value;
-    const items = data.annotations?.items ?? [];
-
-    // Single-pass: filter visible annotations while partitioning selected vs rest
-    const { rest, selected } = items.reduce<{
-      rest: IAnnotationRecord[];
-      selected: IAnnotationRecord[];
-    }>(
-      (acc, ann) => {
-        // Skip hidden annotations
-        if (annotation.isHidden(ann)) return acc;
-        // Skip non-drawable records (entry:root) — they are never rendered on
-        // canvasand are only edited through the Tagging tab.
-        if (NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? "")) return acc;
-        // Separate selected annotation (goes at end for z-order) from the rest
-        if (selection.isAnnotationSelected(ann.id)) {
-          acc.selected.push(ann);
-        } else {
-          acc.rest.push(ann);
-        }
-        return acc;
-      },
-      { rest: [], selected: [] },
-    );
-
-    // Sort non-selected by creation order (earliest first) for stable z-ordering.
-    // The selected annotation is appended unsorted — only one, so no sort needed.
-    rest.sort((a, b) => {
-      const aTime = a.created_at ? Date.parse(a.created_at) : 0;
-      const bTime = b.created_at ? Date.parse(b.created_at) : 0;
-      return aTime - bTime;
-    });
-
+    const rest: IAnnotationRecord[] = [];
+    const selected: IAnnotationRecord[] = [];
+    for (const ann of annotationsByCreation) {
+      (selection.isAnnotationSelected(ann.id) ? selected : rest).push(ann);
+    }
     return [...rest, ...selected];
   });
 
@@ -229,6 +214,20 @@
   $effect(() => {
     if (_compRefs.length < visibleAnnotations.length) {
       _compRefs.length = visibleAnnotations.length;
+    }
+  });
+
+  // Clear the hover stack when visible annotations change (e.g. hide, delete),
+  // so a stale dashed outline doesn't persist on a no-longer-visible shape.
+  // Only clears when the SET of IDs changes (selection reorder alone is ignored).
+  let _lastAnnIdSet = new Set<string>();
+  $effect(() => {
+    const ids = new Set(visibleAnnotations.map((a) => a.id));
+    // Check if the set of IDs actually differs
+    if (ids.size !== _lastAnnIdSet.size || ![...ids].every((id) => _lastAnnIdSet.has(id))) {
+      _lastAnnIdSet = ids;
+      _hoverStack = [];
+      _hoverStackIndex = 0;
     }
   });
 
@@ -742,6 +741,16 @@
       scheduleHoverHitTest();
     }
 
+    // Resync in case the key event went elsewhere (e.g. focus was in another frame)
+    _altHeld = e.altKey;
+
+    // ── Stack detection (throttled via RAF) ───────────────────────────
+    // We defer to scheduleStackHitTest which runs once per animation frame
+    // and skips while the user is panning, dragging, or rectangle-selecting.
+    if (viewport.mode === DEFAULT_MODE && !fromDocument) {
+      scheduleStackHitTest();
+    }
+
     // Only pan in default mode. Never forward a document-sourced event: its
     // offsetX/offsetY are relative to whatever element happens to be under the
     // cursor, and Viewport installs its own document listeners once a pan starts.
@@ -751,6 +760,15 @@
   }
 
   function onWheel(e: WheelEvent) {
+    // ── Alt+Scroll: cycle through stacked annotations ────────────────
+    // Always goes +1 (deeper) regardless of scroll direction, matching
+    // Alt+Click behavior so the dashed preview is always consistent.
+    if (e.altKey && _hoverStack.length > 1 && viewport.mode === DEFAULT_MODE) {
+      e.preventDefault();
+      cycleStack(1);
+      return;
+    }
+
     e.preventDefault();
     zoomableElement!.onWheel(e);
   }
@@ -807,6 +825,24 @@
     e.preventDefault(); // suppress the browser's middle-click autoscroll
     e.stopPropagation(); // keep shape/selection handlers from reacting
     zoomableElement!.mouseUp(e);
+  }
+
+  // ── Stack cycling helpers ────────────────────────────────────────────
+  /**
+   * Cycle the stack highlight by `direction` (+1 = deeper, -1 = shallower).
+   * Selects the newly targeted annotation and updates the hover/stackHighlightedId.
+   */
+  function cycleStack(direction: number) {
+    const next = cycleNext(_hoverStack, _hoverStackIndex, direction);
+    if (!next) return;
+    _hoverStackIndex = next.nextIndex;
+
+    // Find the annotation record and select it
+    const targetAnn = visibleAnnotations.find((a) => a.id === next.targetId);
+    if (targetAnn) {
+      selection.selectAnnotation(targetAnn);
+      hover.setHovered(next.targetId);
+    }
   }
 
   function onMouseDown(e: MouseEvent) {
@@ -1234,6 +1270,29 @@
   let _hoveringMask = $state(false);
   let _noteHandledByClick = $state(false);
   let _hoverHitTestPending = false;
+  /** Pending stack hit-test frame, or null when none is queued. */
+  let _stackHitTestFrame: number | null = null;
+
+  // ── Stack cycling state ────────────────────────────────────────────────
+  /** Ordered list of annotation IDs under the cursor, topmost first. */
+  let _hoverStack: string[] = $state([]);
+  /** Current index in the hover stack (0 = topmost). */
+  let _hoverStackIndex: number = $state(0);
+
+  /** Whether Alt is held — the stack preview only shows while it is. */
+  let _altHeld = $state(false);
+
+  /**
+   * Preview of the "next" annotation in the stack — the one that will be
+   * selected if the user Alt+clicks. Only non-null in select mode, while Alt is
+   * held and 2+ are stacked: on plain hover a click selects the topmost shape,
+   * and the stack isn't tracked in the other modes.
+   * This provides a visual hint (dashed outline) without clashing with the
+   * selection highlight (which already marks the currently selected target).
+   */
+  let _stackPreviewId = $derived(
+    _altHeld && viewport.mode === DEFAULT_MODE ? computePreviewId(_hoverStack, _hoverStackIndex) : null,
+  );
 
   function scheduleHoverHitTest(): void {
     if (_hoverHitTestPending) return;
@@ -1257,6 +1316,52 @@
     });
   }
 
+  /**
+   * Throttled stack hit-test — runs once per animation frame and skips
+   * while the user is actively panning, dragging, or rectangle-selecting,
+   * since the stack is only relevant when hovering idle.
+   */
+  function scheduleStackHitTest(): void {
+    // Skip while gestures are in progress
+    if (isPanning || isEditingShape || isRectSelecting || coverageMaskDrawing) return;
+
+    if (_stackHitTestFrame !== null) return;
+    _stackHitTestFrame = requestAnimationFrame(() => {
+      _stackHitTestFrame = null;
+
+      const newStack = hitTestStack(
+        sceneNormalizedCursor,
+        annotationsByCreation,
+        media.width,
+        media.height,
+        viewport.workspace.transform.scale,
+      );
+
+      // Compare only the SET of IDs — reordering or cursor leave/return
+      // must NOT reset the cycle index.
+      const newSet = new Set(newStack);
+      const oldSet = new Set(_hoverStack);
+      const stackChanged =
+        newSet.size !== oldSet.size ||
+        ![...newSet].every((id) => oldSet.has(id));
+
+      if (stackChanged) {
+        _hoverStack = newStack;
+        _hoverStackIndex = resolveInitialIndex(newStack, selection.value?.id);
+      }
+    });
+  }
+
+  /** Empty the stack, dropping any queued hit-test so it can't refill it. */
+  function clearHoverStack(): void {
+    if (_stackHitTestFrame !== null) {
+      cancelAnimationFrame(_stackHitTestFrame);
+      _stackHitTestFrame = null;
+    }
+    _hoverStack = [];
+    _hoverStackIndex = 0;
+  }
+
   function handleClick(ann: IAnnotationRecord, e: MouseEvent) {
     // Swallow the click that trails a drag (rectangle selection, or a shape move
     // released over another shape) — mouseup already did the meaningful work, and
@@ -1273,6 +1378,14 @@
     // Don't select annotations in creation mode
     if (viewport.isCreationMode) return;
 
+    // ── Alt+Click: cycle through stacked annotations ──────────────
+    // When multiple annotations are stacked under the cursor, Alt+Click
+    // selects the next one deeper in the stack instead of the topmost.
+    if (e.altKey && _hoverStack.length > 1) {
+      cycleStack(1); // +1 = move one deeper into the stack
+      return;
+    }
+
     // ── Multi-selection: shift+click toggles this annotation ──
     if (e.shiftKey) {
       selection.toggleAnnotation(ann.id);
@@ -1286,6 +1399,17 @@
     selection.selectAnnotation(ann);
   }
 </script>
+
+<!-- Clear on blur too: Alt+Tab can swallow the keyup. -->
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === "Alt") _altHeld = true;
+  }}
+  onkeyup={(e) => {
+    if (e.key === "Alt") _altHeld = false;
+  }}
+  onblur={() => (_altHeld = false)}
+/>
 
 <div class={cn("shapes-container flex-1", pointer, ui.coverageMaskActive && "coverage-active")} onmousedown={onContainerMouseDown}>
   <!-- Layer 0: Viewport with image content -->
@@ -1316,6 +1440,7 @@
     onmousemove={onMouseMove}
     onwheel={onWheel}
     onclick={onSvgClick}
+    onmouseleave={clearHoverStack}
   >
     <!-- Crosshair (for build modes) -->
     <Crosshair cursor={sceneMousePosition} visible={showCrosshair} />
@@ -1336,6 +1461,7 @@
           cursor={snappedCursor}
           multiDragDelta={_multiDragDelta}
           mode={viewport.mode}
+          stackHighlighted={_stackPreviewId === ann.id}
           onClick={(e: MouseEvent) => handleClick(ann, e)}
           onEditComplete={(aabb: Point[], extraProps: Record<string, unknown> = {}) =>
             handleEditComplete(ann.id, aabb, extraProps)}
@@ -1528,7 +1654,7 @@
       Category labels last, so they sit above every shape. `visibleAnnotations`
       already excludes hidden annotations, so their labels disappear with them.
     -->
-    <AnnotationLabels annotations={visibleAnnotations} />
+    <AnnotationLabels annotations={visibleAnnotations} editingSelection={_anySelectedEditing} />
   </svg>
 
   <!-- Layer 3: Brush cursor overlay (above everything) -->
