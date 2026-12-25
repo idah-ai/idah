@@ -16,6 +16,7 @@
   import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
   import Badge from "@/components/ui/badge/badge.svelte";
   import Button from "@/components/ui/button/button.svelte";
+  import Separator from "@/components/ui/separator/separator.svelte";
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
   import Can from "@/security/can.svelte";
 
@@ -617,124 +618,126 @@
 {#await fetchData()}
   <PageLoading />
 {:then _}
-  <PageHeader title="Label">
-    {#snippet slotTitle()}
-      <div class="flex flex-wrap items-center gap-2">
-        <LabelConfigTemplateDropdownMenu
-          {modality}
-          organizationId={project.organization_id}
-          onApplyTemplate={applyTemplate}
-          onSheetClosed={async () => {
-            await fetchData({ editor: "keep" });
-            refreshVersions();
-          }}
-        />
+  <Tabs bind:value={activeTab} class="gap-6">
+    <PageHeader title="Label">
+      {#snippet slotTitle()}
+        <div class="flex flex-wrap items-center gap-2">
+          <TabsList class="w-fit">
+            <TabsTrigger value="configuration">Configuration</TabsTrigger>
+            <TabsTrigger value="versions">Versions</TabsTrigger>
+          </TabsList>
 
-        {#if dataset}
-          {@const version = versionParts(dataset, template?.name ?? null)}
-          <Badge variant="outline" title={versionLabel(dataset, template?.name ?? null)}>{version.kind}</Badge>
+          <Separator orientation="vertical" class="data-[orientation=vertical]:h-6" />
 
-          {#if version.name}
-            <Badge variant="outline" class="max-w-64" title={version.name}>
-              <span class="min-w-0 truncate">{version.name}</span>
-            </Badge>
+          <LabelConfigTemplateDropdownMenu
+            {modality}
+            organizationId={project.organization_id}
+            onApplyTemplate={applyTemplate}
+            onSheetClosed={async () => {
+              await fetchData({ editor: "keep" });
+              refreshVersions();
+            }}
+          />
+
+          {#if dataset}
+            {@const version = versionParts(dataset, template?.name ?? null)}
+            <Badge variant="outline" title={versionLabel(dataset, template?.name ?? null)}>{version.kind}</Badge>
+
+            {#if version.name}
+              <Badge variant="outline" class="max-w-64" title={version.name}>
+                <span class="min-w-0 truncate">{version.name}</span>
+              </Badge>
+            {/if}
+
+            {#if version.number != null}
+              <Badge variant="outline">v{version.number}</Badge>
+            {/if}
+
+            {#if flaggedCount > 0}
+              <Badge variant="destructive">{flaggedCount} flagged</Badge>
+            {/if}
           {/if}
+        </div>
+      {/snippet}
 
-          {#if version.number != null}
-            <Badge variant="outline">v{version.number}</Badge>
-          {/if}
-
-          {#if flaggedCount > 0}
-            <Badge variant="destructive">{flaggedCount} flagged</Badge>
-          {/if}
-        {/if}
-      </div>
-    {/snippet}
-
-    {#snippet actions()}
-      <Can action="update" resource="dataset:datasets" {projectId} minRole="project_owner">
-        <Tooltips class="ml-auto" align="center">
-          {#snippet trigger()}
-            <Button
-              loading={saving}
-              loadingLabel="Saving"
-              disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-              onclick={saveLabelConfigChanges}
-            >
-              <SaveIcon />
-              {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
-            </Button>
-          {/snippet}
-
-          {#snippet content()}Save dataset config and apply{/snippet}
-        </Tooltips>
-      </Can>
-
-      <Can action="update" resource="dataset:label_config_templates" scopes={["as_org_owner", "as_user"]}>
-        {#if canUpdateTemplate}
-          <Tooltips align="center">
+      {#snippet actions()}
+        <Can action="update" resource="dataset:datasets" {projectId} minRole="project_owner">
+          <Tooltips class="ml-auto" align="center">
             {#snippet trigger()}
               <Button
-                variant="outline"
-                loading={updatingTemplate}
-                loadingLabel="Updating"
+                loading={saving}
+                loadingLabel="Saving"
                 disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-                onclick={updateTemplate}
+                onclick={saveLabelConfigChanges}
               >
-                Update template
+                <SaveIcon />
+                {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
               </Button>
             {/snippet}
 
-            {#snippet content()}Update template and apply to dataset{/snippet}
+            {#snippet content()}Save dataset config and apply{/snippet}
           </Tooltips>
-        {/if}
+        </Can>
 
-        <Tooltips align="center">
-          {#snippet trigger()}
-            <Button variant="outline" disabled={configInvalid} onclick={openSaveAsTemplate}>Save as template</Button>
-          {/snippet}
+        <Can action="update" resource="dataset:label_config_templates" scopes={["as_org_owner", "as_user"]}>
+          {#if canUpdateTemplate}
+            <Tooltips align="center">
+              {#snippet trigger()}
+                <Button
+                  variant="outline"
+                  loading={updatingTemplate}
+                  loadingLabel="Updating"
+                  disabled={!controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+                  onclick={updateTemplate}
+                >
+                  Update template
+                </Button>
+              {/snippet}
 
-          {#snippet content()}Save as new template and apply{/snippet}
-        </Tooltips>
-      </Can>
-    {/snippet}
-  </PageHeader>
+              {#snippet content()}Update template and apply to dataset{/snippet}
+            </Tooltips>
+          {/if}
 
-  <div class="flex flex-col gap-2">
-    {#if dataset?.label_config_newer_version_available}
-      <Alert>
-        <TriangleAlertIcon />
-        <AlertTitle>A newer version is available</AlertTitle>
-        <AlertDescription>
-          <div class="flex items-center gap-2">
-            <span>This dataset is behind its template's latest version.</span>
-            <Button size="sm" loading={applying} loadingLabel="Applying" onclick={applyLatest}>Apply latest</Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    {/if}
+          <Tooltips align="center">
+            {#snippet trigger()}
+              <Button variant="outline" disabled={configInvalid} onclick={openSaveAsTemplate}>Save as template</Button>
+            {/snippet}
 
-    {#if configInvalid && dataset}
-      <Alert variant="destructive">
-        <TriangleAlertIcon />
-        <AlertTitle>This config fails the schema</AlertTitle>
-        <AlertDescription>
-          <ul class="list-disc pl-4">
-            {#each dataset.label_config_schema_errors as error (error)}
-              <li>{error}</li>
-            {/each}
-          </ul>
-          Fix the config and save before copying, applying or saving it as a template.
-        </AlertDescription>
-      </Alert>
-    {/if}
-  </div>
+            {#snippet content()}Save as new template and apply{/snippet}
+          </Tooltips>
+        </Can>
+      {/snippet}
+    </PageHeader>
 
-  <Tabs bind:value={activeTab} class="gap-4">
-    <TabsList class="w-fit">
-      <TabsTrigger value="configuration">Configuration</TabsTrigger>
-      <TabsTrigger value="versions">Versions</TabsTrigger>
-    </TabsList>
+    <div class="flex flex-col gap-2">
+      {#if dataset?.label_config_newer_version_available}
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>A newer version is available</AlertTitle>
+          <AlertDescription>
+            <div class="flex items-center gap-2">
+              <span>This dataset is behind its template's latest version.</span>
+              <Button size="sm" loading={applying} loadingLabel="Applying" onclick={applyLatest}>Apply latest</Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      {/if}
+
+      {#if configInvalid && dataset}
+        <Alert variant="destructive">
+          <TriangleAlertIcon />
+          <AlertTitle>This config fails the schema</AlertTitle>
+          <AlertDescription>
+            <ul class="list-disc pl-4">
+              {#each dataset.label_config_schema_errors as error (error)}
+                <li>{error}</li>
+              {/each}
+            </ul>
+            Fix the config and save before copying, applying or saving it as a template.
+          </AlertDescription>
+        </Alert>
+      {/if}
+    </div>
 
     <TabsContent value="configuration">
       <LabelConfigEditor
