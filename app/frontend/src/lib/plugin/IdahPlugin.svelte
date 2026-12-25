@@ -117,8 +117,11 @@
 
   onDestroy(() => {
     plugin?.close();
+    driver.flushAccountSettings();
   });
 </script>
+
+<svelte:window onpagehide={() => driver.flushAccountSettings()} />
 
 <div class="relative">
   {#if initialized}

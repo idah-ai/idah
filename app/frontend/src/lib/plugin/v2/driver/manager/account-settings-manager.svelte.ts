@@ -11,17 +11,29 @@
 import { SvelteMap } from "svelte/reactivity";
 import { accountSettingBackendDataSource, commandShortcutKey } from "@/data/model/setting/account_setting/record";
 import type { AccountSettingValue } from "@/data/model/setting/account_setting/types";
+import { EntrySettingsStore } from "./entry-settings-store";
+import { LatestValueWriter } from "./latest-value-writer";
 
 export class AccountSettingsManager {
   // All loaded settings, keyed by (plugin, key) → { id, value }. A composite key
   // is required because the same key can appear under several plugins.
   private settings = new SvelteMap<string, { id: string; value: AccountSettingValue }>();
+  private entrySettings = new SvelteMap<string, AccountSettingValue>();
+  private entryStore?: EntrySettingsStore;
+  private sharedSettings = new SvelteMap<string, AccountSettingValue>();
+  private sharedWriter = new LatestValueWriter<AccountSettingValue>(async (key, value) => {
+    const { data } = await accountSettingBackendDataSource.upsert(key, value, "", { keepalive: true });
+    this.sharedSettings.set(key, data.value);
+  });
 
   // Live command-name → shortcut map. SAME reactive object handed to
   // CommandManagerV2. Mutated in place so the reference never changes.
   private overrides = $state<Record<string, string>>({});
 
-  constructor(private readonly plugin: string) {}
+  constructor(
+    private readonly plugin: string,
+    private readonly entryId?: string,
+  ) {}
 
   getShortcutOverrides(): Record<string, string> {
     return this.overrides;
@@ -42,17 +54,51 @@ export class AccountSettingsManager {
     this.settings.set(this.#mapKey(key), { id: data.id, value: data.value });
   }
 
+  getForEntry<T extends AccountSettingValue>(key: string): T | undefined {
+    return this.entrySettings.get(key) as T | undefined;
+  }
+
+  getShared<T extends AccountSettingValue>(key: string): T | undefined {
+    return this.sharedSettings.get(key) as T | undefined;
+  }
+
+  // Async because callers handle failures with `.catch()`.
+  async upsertForEntry(key: string, value: AccountSettingValue, defaultValue: AccountSettingValue): Promise<void> {
+    if (!this.entryId) throw new Error("Entry settings require an active entry");
+    this.entrySettings.set(key, value);
+    this.entryStore?.set(this.entryId, key, value, defaultValue);
+  }
+
+  async upsertShared(key: string, value: AccountSettingValue): Promise<void> {
+    await this.sharedWriter.write(key, value);
+  }
+
+  flushShared(): void {
+    this.sharedWriter.flush();
+  }
+
   async load(accountId: string): Promise<void> {
     if (!accountId) return;
 
-    const res = await accountSettingBackendDataSource.list({
+    // Read before the request so entry values stay available when it fails.
+    this.entrySettings.clear();
+    this.entryStore = new EntrySettingsStore(accountId);
+    if (this.entryId) {
+      for (const [key, value] of Object.entries(this.entryStore.open(this.entryId))) {
+        this.entrySettings.set(key, value);
+      }
+    }
+
+    const { data } = await accountSettingBackendDataSource.list({
       filters: { account_id: accountId },
+      noCache: true,
     });
 
     this.settings.clear();
-    for (const rec of res.data) {
-      if (rec.plugin !== this.plugin) continue;
-      this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
+    this.sharedSettings.clear();
+    for (const rec of data) {
+      if (rec.plugin === "") this.sharedSettings.set(rec.key, rec.value);
+      if (rec.plugin === this.plugin) this.settings.set(this.#mapKey(rec.key), { id: rec.id, value: rec.value });
     }
 
     this.#syncOverridesFromStore();

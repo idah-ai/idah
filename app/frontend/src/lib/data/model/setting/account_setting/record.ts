@@ -29,9 +29,15 @@ export const accountSettingBackendDataSource = createBackendDataSource(AccountSe
   // path for every account setting — no update-by-id, and new settings need no
   // backfill since the row is created on first write. Mirrors the noteFeeds
   // custom-write shape (parse + return the record, invalidate the list cache).
-  upsert: async (key: string, value: AccountSettingRecord["value"], plugin = "") => {
+  upsert: async (
+    key: string,
+    value: AccountSettingRecord["value"],
+    plugin = "",
+    options: { keepalive?: boolean } = {},
+  ) => {
     const res = await fetch(`${accountSettingsBasePath}/upsert`, {
       method: "POST",
+      keepalive: options.keepalive,
       body: JSON.stringify({
         data: {
           type: accountSettingsType,
