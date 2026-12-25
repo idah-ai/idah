@@ -80,6 +80,27 @@ export function versionLabel(
   return name ? `${kind}: ${name} v${number}` : `${kind}: v${number}`;
 }
 
+/** The "In use" / "Latest" badges for one version. A version can be both. */
+export interface VersionBadges {
+  inUse: boolean;
+  latest: boolean;
+}
+
+/**
+ * The badges for a version: "In use" on the version the dataset currently
+ * points at, "Latest" on the highest number. `inUseVersionId` must be the
+ * dataset's actual current version, not the editor's save base after a conflict.
+ */
+export function versionBadges(
+  versionId: string,
+  options: { inUseVersionId: string | null; latestVersionId: string | null },
+): VersionBadges {
+  return {
+    inUse: options.inUseVersionId !== null && versionId === options.inUseVersionId,
+    latest: options.latestVersionId !== null && versionId === options.latestVersionId,
+  };
+}
+
 /** What a "keep" refresh (counts-only) should do with the editor. */
 export type KeepRefreshAction = "keep" | "load" | "conflict";
 

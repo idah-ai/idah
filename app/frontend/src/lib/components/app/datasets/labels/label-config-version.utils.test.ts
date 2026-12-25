@@ -10,6 +10,7 @@ import {
   NOT_LATEST_DETAIL,
   STALE_BASE_DETAIL,
   STALE_EXPECTED_DETAIL,
+  versionBadges,
   versionLabel,
   versionParts,
 } from "./label-config-version.utils";
@@ -135,5 +136,25 @@ describe("keepRefreshAction", () => {
     expect(keepRefreshAction({ editorBaseVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: true })).toBe(
       "conflict",
     );
+  });
+});
+
+describe("versionBadges", () => {
+  it("marks the in-use version as latest when it is the highest", () => {
+    expect(versionBadges("v2", { inUseVersionId: "v2", latestVersionId: "v2" })).toEqual({ inUse: true, latest: true });
+  });
+
+  it("marks an in-use version that is older than the latest", () => {
+    expect(versionBadges("v1", { inUseVersionId: "v1", latestVersionId: "v2" })).toEqual({
+      inUse: true,
+      latest: false,
+    });
+  });
+
+  it("marks neither badge for another version", () => {
+    expect(versionBadges("v1", { inUseVersionId: "v2", latestVersionId: "v3" })).toEqual({
+      inUse: false,
+      latest: false,
+    });
   });
 });
