@@ -64,8 +64,16 @@ RSpec.describe Annotation::Repository, database: true do
 
   describe "display references" do
     def draw(category, metadata = {})
-      subject.create(project_id:, dataset_id:, entry_id:, shape_type: "idah-video:polygon",
-                     category:, metadata:, shape_args: {}, created_by_email: "user@example.com")
+      subject.create(
+        project_id:,
+        dataset_id:,
+        entry_id:,
+        shape_type: "idah-video:polygon",
+        category:,
+        metadata:,
+        shape_args: {},
+        created_by_email: "user@example.com"
+      )
     end
 
     def metadata(id)
@@ -78,7 +86,8 @@ RSpec.describe Annotation::Repository, database: true do
       end
       plugin = instance_double(PluginSystem::Plugin, modalities:)
       allow(PluginSystem.registry).to receive(:plugins).and_return({ "test" => plugin })
-      attrs = { project_id:, dataset_id:, entry_id:, category: "car", shape_args: {}, created_by_email: "user@example.com" }
+      attrs = { project_id:, dataset_id:, entry_id:, category: "car", shape_args: {},
+                created_by_email: "user@example.com" }
       excluded = %w[idah-video:marker idah-video:generated idah-video:unknown entry:root].map do |type|
         subject.create(attrs.merge(shape_type: type))
       end
@@ -104,9 +113,12 @@ RSpec.describe Annotation::Repository, database: true do
       subject.update!(second, { category: "vehicles/car", metadata: { "custom" => true } })
       subject.restore(first)
       expect(metadata(first)["display_numbers"]).to eq("vehicles/car" => 1)
-      expect(metadata(second)).to include("custom" => true, "display_numbers" => {
-        "vehicles/car" => 2, "vehicles/car/truck" => 1
-      })
+      expect(metadata(second)).to include(
+        "custom" => true,
+        "display_numbers" => {
+          "vehicles/car" => 2, "vehicles/car/truck" => 1
+        }
+      )
       expect(metadata(third)["display_numbers"]).to eq("vehicles/car" => 3)
     end
 

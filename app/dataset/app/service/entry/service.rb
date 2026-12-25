@@ -424,7 +424,7 @@ module Entry
                       created_at: now,
                       updated_at: now,
                     },
-                    true # Preserve references within the new independent entry.
+                    preserve_display_numbers: true # Preserve references within the new independent entry.
                   )
                 }
               end

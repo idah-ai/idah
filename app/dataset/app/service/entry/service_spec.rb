@@ -1472,8 +1472,12 @@ RSpec.describe Entry::Service, database: true do
         annotation_repo.create(attrs.merge(metadata: { "group_id" => root }))
         annotation_repo.soft_delete(root, deleted_by_email: "user@example.com")
 
-        subject.duplicate_entries(new_dataset_id, duping_dataset_id: dataset_id,
-                                  entry_ids: [entry_processed], with_annotations: true)
+        subject.duplicate_entries(
+          new_dataset_id,
+          duping_dataset_id: dataset_id,
+          entry_ids: [entry_processed],
+          with_annotations: true
+        )
         copy = repo.index({ dataset_id: new_dataset_id }).first
         annotation_repo.client do |db|
           rows = db[:annotations].where(entry_id: copy.id, shape_type: attrs[:shape_type])

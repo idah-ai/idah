@@ -76,7 +76,7 @@ module Annotation
     # which includes the source's `version`). Records a `created` history row
     # with one `+` entry per tracked field that is not nil, inside the same
     # transaction as the insert.
-    def create(attributes, preserve_display_numbers = false)
+    def create(attributes, preserve_display_numbers: false)
       with_db_mode(:rw) do
         transaction do
           attributes = attributes.dup.merge(version: 1)
@@ -137,7 +137,10 @@ module Annotation
           target = scope.where(id:)
           if op == :updated && (attributes.keys & %i[category metadata shape_type]).any?
             identity = target.select(:entry_id, :shape_type).first
-            modality = identity && AnnotationDisplayNumbers.shape_modalities[attributes.fetch(:shape_type, identity[:shape_type])]
+            modality = identity && AnnotationDisplayNumbers.shape_modalities[attributes.fetch(
+              :shape_type,
+              identity[:shape_type]
+            )]
             lock_display_entry(identity[:entry_id]) if modality
           end
           row = target.for_update.first
@@ -149,8 +152,8 @@ module Annotation
             incoming = stored.slice("group_id", "display_group_active").merge(incoming)
             category = attributes.fetch(:category, row[:category])
             if AnnotationDisplayNumbers.assigned?(stored, incoming, category, modality)
-              attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(incoming)
-                                             .merge(stored.slice("display_numbers", "display_group_numbers"))
+              cleared = AnnotationDisplayNumbers.without_assignments(incoming)
+              attributes[:metadata] = cleared.merge(stored.slice("display_numbers", "display_group_numbers"))
             else
               allocator = display_number_allocator(row[:entry_id])
               # Lazy backfill may just have assigned this historical row.
@@ -160,8 +163,9 @@ module Annotation
               attributes[:metadata] = allocator.assign(effective, incoming)
             end
           elsif attributes[:metadata]
-            attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(attributes[:metadata])
-              .merge(row[:metadata].to_h.slice("display_numbers", "display_group_numbers"))
+            cleared = AnnotationDisplayNumbers.without_assignments(attributes[:metadata])
+            stored_numbers = row[:metadata].to_h.slice("display_numbers", "display_group_numbers")
+            attributes[:metadata] = cleared.merge(stored_numbers)
           end
 
           shape_keys = attributes.key?(:shape_args) ? shape_store_keys(id) : []
@@ -388,15 +392,22 @@ module Annotation
       modalities = AnnotationDisplayNumbers.shape_modalities
       allocator = AnnotationDisplayNumbers.new(entry_rows, modalities)
       scope = entry_rows.where(shape_type: modalities.keys).exclude(category: nil)
-      missing = scope.where(Sequel.lit(
-        "(metadata->'display_numbers'->category) IS NULL OR " \
-        "(shape_type IN ? AND (metadata->'display_group_numbers'->category) IS NULL)",
-        modalities.select { |_, modality| modality == "idah-video" }.keys
-      ))
+      missing = scope.where(
+        Sequel.lit(
+          "(metadata->'display_numbers'->category) IS NULL OR " \
+          "(shape_type IN ? AND (metadata->'display_group_numbers'->category) IS NULL)",
+          modalities.select { |_, modality| modality == "idah-video" }.keys
+        )
+      )
       missing.order(:created_at, :id).select(:id, :shape_type, :category, :metadata).all.each do |row|
         metadata = allocator.assign(row, row[:metadata])
         target = scoped(:update).where(entry_id:, id: row[:id])
-        current = target.select(:metadata, :shape_type, :version, :project_id).for_update.first or raise Verse::Error::RecordNotFound, row[:id]
+        current = target.select(
+          :metadata,
+          :shape_type,
+          :version,
+          :project_id
+        ).for_update.first or raise Verse::Error::RecordNotFound, row[:id]
         version = current[:version] + 1
         changes = diff_for_update(current, { metadata: }, [])
         target.update(metadata: Sequel.pg_jsonb(metadata), updated_at: Time.now.utc, version:)
@@ -425,7 +436,6 @@ module Annotation
     def touch_after_shape_write(id, attributes)
       update_impl(id, attributes, scope: scoped(:update))
     end
-
 
     # Remove keys from `attributes[:shape_args]` that exist in annotation_shape
     # for this annotation — tile keys must live only in the child table, never

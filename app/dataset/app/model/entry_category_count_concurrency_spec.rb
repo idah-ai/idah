@@ -80,7 +80,7 @@ RSpec.describe "entry category count concurrency" do
     expect(rows.map { |row| row[:count] }).to eq([2])
     numbers = annotations.client do |db|
       db[:annotations].where(entry_id: @entry_id).select_map(:metadata)
-        .map { |meta| meta.fetch("display_numbers").fetch("car") }
+                      .map { |meta| meta.fetch("display_numbers").fetch("car") }
     end
     expect(numbers).to contain_exactly(1, 2)
   ensure
