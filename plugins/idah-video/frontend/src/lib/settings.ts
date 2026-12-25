@@ -8,10 +8,12 @@
 import type { IIdahDriverV2 } from "$idah/v2/types";
 import type { LabelVisibility } from "./state/ui.svelte";
 import { ui } from "./state/ui.svelte";
+import { normalizeAnnotationExtension, type AnnotationExtension } from "./utils/annotation-extension";
 
 // Account-settings key for the persisted category label visibility.
 const CATEGORY_LABEL_VISIBILITY_KEY = "annotation:category.label-visibility";
 const ANNOTATION_OPACITY_KEY = "annotation-opacity";
+const ANNOTATION_EXTENSION_KEY = "annotation:extension";
 const ANNOTATION_OPACITY_DEFAULT = 100;
 
 const VIDEO_DEFAULTS = {
@@ -22,6 +24,12 @@ const VIDEO_DEFAULTS = {
   "video-gamma": 0,
   "video-hue": 0,
 } as const;
+
+export async function saveAnnotationExtension(driver: IIdahDriverV2, extension: AnnotationExtension): Promise<void> {
+  const value = normalizeAnnotationExtension(extension);
+  ui.annotationExtension = value;
+  await driver.accountSettings.upsert(ANNOTATION_EXTENSION_KEY, value);
+}
 
 export function registerSettings(driver: IIdahDriverV2): void {
   // NOTE: these descriptors are NOT type-checked here — the setting types are
@@ -305,6 +313,7 @@ export function hydrateSettings(driver: IIdahDriverV2): void {
 
   const v = driver.accountSettings.get<LabelVisibility>(CATEGORY_LABEL_VISIBILITY_KEY);
   ui.labelVisibility = v === "always" || v === "hover" ? v : "never";
+  ui.annotationExtension = normalizeAnnotationExtension(settings.get(ANNOTATION_EXTENSION_KEY));
 }
 
 function savedSlider(value: unknown, fallback: number, min: number): number {

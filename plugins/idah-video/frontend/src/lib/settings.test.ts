@@ -1,9 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IIdahDriverV2 } from "$idah/v2/types";
-import { hydrateSettings, registerSettings } from "./settings";
+import { hydrateSettings, registerSettings, saveAnnotationExtension } from "./settings";
 import { ui } from "./state/ui.svelte";
 
 describe("video settings", () => {
+  it("persists the extension mode and previous numeric value in the active plugin", async () => {
+    const accountSettings = { get: vi.fn(), upsert: vi.fn().mockResolvedValue(undefined) };
+    const driver = { accountSettings } as unknown as IIdahDriverV2;
+    await saveAnnotationExtension(driver, { mode: "last", frames: 50 });
+    expect(ui.annotationExtension).toEqual({ mode: "last", frames: 50 });
+    expect(accountSettings.upsert).toHaveBeenCalledWith("annotation:extension", { mode: "last", frames: 50 });
+    accountSettings.get.mockReturnValue({ mode: "last", frames: 50 });
+    hydrateSettings(driver);
+    expect(ui.annotationExtension).toEqual({ mode: "last", frames: 50 });
+    accountSettings.get.mockReturnValue(undefined);
+    hydrateSettings(driver);
+    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 0 });
+  });
+
+  it("ignores invalid saved extension settings", () => {
+    const driver = { accountSettings: { get: () => ({ mode: "unknown", frames: -5 }) } } as unknown as IIdahDriverV2;
+    hydrateSettings(driver);
+    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 0 });
+  });
   it("hydrates saved values and restores defaults when opening an entry without preferences", () => {
     const accountSettings = {
       get: vi.fn(),

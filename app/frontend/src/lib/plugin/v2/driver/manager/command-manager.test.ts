@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CommandManagerV2 } from "./command-manager";
 import type { ICommandAction, IShortcut } from "../../types";
@@ -113,5 +113,61 @@ describe("CommandManagerV2.getKeyMapForMode — effective shortcuts", () => {
     const map = mgr.getKeyMapForMode("default");
     expect(map["K"]).toBe("box");
     expect(map["B"]).toBeUndefined();
+  });
+});
+
+describe("CommandManagerV2 redo", () => {
+  it("retains a redo entry when execution is blocked and notifies the toolbar", async () => {
+    const mgr = new CommandManagerV2();
+    let blocked = false;
+    let value = 0;
+    const command = { name: "edit", modes: ["editor"], shortcut: null, shortDescription: null, longDescription: null };
+    mgr.register({
+      ...command,
+      callback: () => ({
+        command,
+        do() {
+          if (blocked) throw new Error("Locked");
+          value = 1;
+        },
+        undo() {
+          value = 0;
+        },
+        isCombinable() {
+          return false;
+        },
+        combine(previous) {
+          return previous;
+        },
+      }),
+    });
+    const listener = vi.fn();
+    mgr.onStackChange(listener);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mgr.call("edit");
+      await settle();
+      mgr.undo();
+      await settle();
+      expect(value).toBe(0);
+      listener.mockClear();
+      blocked = true;
+      mgr.redo();
+      await settle();
+
+      expect(value).toBe(0);
+      expect(mgr.canRedo()).toBe(true);
+      expect(mgr.canUndo()).toBe(false);
+      expect(listener).toHaveBeenCalled();
+
+      blocked = false;
+      mgr.redo();
+      await settle();
+      expect(value).toBe(1);
+      expect(mgr.canRedo()).toBe(false);
+      expect(mgr.canUndo()).toBe(true);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

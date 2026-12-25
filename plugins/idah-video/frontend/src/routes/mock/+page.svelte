@@ -37,9 +37,7 @@
   });
 
   // Refresh toolbar after any command (for undo/redo state)
-  driver.command.onPaletteChange(() => {
-    refreshToolbar();
-  });
+  $effect(() => driver.commandMgr.onStackChange(refreshToolbar));
 
   // ── Sync palette state from driver ────────────────────────────────────
   $effect(() => {

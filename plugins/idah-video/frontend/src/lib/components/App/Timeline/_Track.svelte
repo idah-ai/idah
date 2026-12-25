@@ -65,10 +65,11 @@
         trackId,
         frame,
         items: items as any,
+        kind,
       };
 
       /** Select annotation group — but only if not already part of a multi-selection */
-      if (!selection.isGroupSelected(trackId)) {
+      if (!(kind === "tagging" ? selection.isGroupSelected(trackId) : selection.selectedTrackIds.has(trackId))) {
         selection.selectGroup(trackId);
       }
 

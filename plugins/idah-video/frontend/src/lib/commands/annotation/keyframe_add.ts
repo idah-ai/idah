@@ -15,6 +15,7 @@ import type { AnnotationItem } from "$lib/state/data.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { buildKeyframeEdit } from "./_keyframe_edit";
 
 export const command = {
   name: "idah-video:annotation.keyframe.add",
@@ -63,18 +64,11 @@ export function register(driver: IIdahDriverV2): void {
       return {
         command: { ...command },
         async do() {
-          const frames = [...((snapshot.shape_args.frames as IVideoFrameSelection[]) ?? [])];
-          const existing = frames.findIndex((f) => f.frame === selection.frame);
-          if (existing >= 0) frames[existing] = selection;
-          else frames.push(selection);
-          frames.sort((a, b) => a.frame - b.frame);
-
-          const min = frames.reduce((m, f) => Math.min(m, f.frame), Infinity);
-          const max = frames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
+          const { frames, start, end } = buildKeyframeEdit(snapshot.shape_args as IVideoAnnotationShape, selection);
 
           await data.annotations!.update({
             ...snapshot,
-            shape_args: { ...snapshot.shape_args, start: min, end: max, frames },
+            shape_args: { ...snapshot.shape_args, start, end, frames },
           });
           viewport.video.currentFrame.value = selection.frame;
         },
