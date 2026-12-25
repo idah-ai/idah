@@ -291,10 +291,16 @@
     }
   }
 
-  async function applyLatest(): Promise<void> {
-    if (!dataset || !template?.latest_version_id) return;
+  /**
+   * Apply the template's current latest version to this dataset. The template is
+   * re-read first, so a version saved after this page loaded is applied instead
+   * of the stale one. `skipPrompt` is set by the offer-apply path, which has
+   * already asked; the direct "Apply latest" button asks before discarding edits.
+   */
+  async function applyLatestVersion(skipPrompt: boolean): Promise<void> {
+    if (!dataset || !template) return;
 
-    if (controller.hasUnsavedChanges) {
+    if (!skipPrompt && controller.hasUnsavedChanges) {
       const choice = await showConfirmModal({
         title: "Unsaved changes",
         description: "Applying the latest version will discard your unsaved changes. Continue?",
@@ -305,7 +311,17 @@
 
     applying = true;
     try {
-      await labelConfigVersionDataSource.apply(template.latest_version_id, [
+      const templateRes = await labelConfigTemplateDataSource.get(template.id, { noCache: true });
+      const latestVersionId = templateRes.data.latest_version_id;
+      if (!latestVersionId) {
+        showToast.error({
+          title: "No version to apply",
+          description: "This template has no latest version to apply.",
+        });
+        return;
+      }
+
+      await labelConfigVersionDataSource.apply(latestVersionId, [
         { id: datasetId, expected_version_id: dataset.label_config_version_id },
       ]);
       await reload();
@@ -319,6 +335,11 @@
     }
   }
 
+  /** The "Apply latest" button: asks before discarding unsaved edits. */
+  async function applyLatest(): Promise<void> {
+    await applyLatestVersion(false);
+  }
+
   /** Offer "apply latest" when a template save raced with another save. */
   async function offerApplyLatest(): Promise<void> {
     const choice = await showConfirmModal({
@@ -328,7 +349,7 @@
       confirmLabel: "Apply latest",
       destructive: false,
     });
-    if (choice === ConfirmModalChoice.Confirm) await applyLatest();
+    if (choice === ConfirmModalChoice.Confirm) await applyLatestVersion(true);
     else await reload();
   }
 
