@@ -80,6 +80,26 @@ export function versionLabel(
   return name ? `${kind}: ${name} v${number}` : `${kind}: v${number}`;
 }
 
+/** The owner a versions list is showing: a shared template or the dataset itself. */
+export type VersionSource = "template" | "dataset";
+
+/**
+ * The source of the versions shown for a dataset, from its current version's
+ * owner. A dataset on a template shows the template's versions; one on its own
+ * config shows its own. The two sources are never mixed.
+ */
+export function versionSource(owner: "template" | "dataset" | null): VersionSource {
+  return owner === "template" ? "template" : "dataset";
+}
+
+/** The heading above a versions list. */
+export function versionListHeading(source: VersionSource, templateName: string | null): string {
+  if (source === "template") {
+    return templateName ? `Versions of template ${templateName}` : "Versions of this template";
+  }
+  return "Versions of this dataset's configuration";
+}
+
 /** The "In use" / "Latest" badges for one version. A version can be both. */
 export interface VersionBadges {
   inUse: boolean;
@@ -99,6 +119,15 @@ export function versionBadges(
     inUse: options.inUseVersionId !== null && versionId === options.inUseVersionId,
     latest: options.latestVersionId !== null && versionId === options.latestVersionId,
   };
+}
+
+/**
+ * The note about a dataset's own versions while it is on a template, or null
+ * when it has none. The count comes from a count request, not a full list.
+ */
+export function ownVersionsNote(count: number): string | null {
+  if (count <= 0) return null;
+  return `This dataset also has ${count} version${count === 1 ? "" : "s"} of its own.`;
 }
 
 /** What a "keep" refresh (counts-only) should do with the editor. */

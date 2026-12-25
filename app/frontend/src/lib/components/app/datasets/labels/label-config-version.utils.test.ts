@@ -8,11 +8,14 @@ import {
   isStaleError,
   keepRefreshAction,
   NOT_LATEST_DETAIL,
+  ownVersionsNote,
   STALE_BASE_DETAIL,
   STALE_EXPECTED_DETAIL,
   versionBadges,
   versionLabel,
+  versionListHeading,
   versionParts,
+  versionSource,
 } from "./label-config-version.utils";
 
 const rejected = (detail: string) => ({ status: 422, errors: [{ detail }] });
@@ -139,6 +142,34 @@ describe("keepRefreshAction", () => {
   });
 });
 
+describe("versionSource", () => {
+  it("shows the template's versions when the dataset is on a template", () => {
+    expect(versionSource("template")).toBe("template");
+  });
+
+  it("shows the dataset's own versions when it is on its own config", () => {
+    expect(versionSource("dataset")).toBe("dataset");
+  });
+
+  it("falls back to the dataset's own versions when the owner is unknown", () => {
+    expect(versionSource(null)).toBe("dataset");
+  });
+});
+
+describe("versionListHeading", () => {
+  it("names the template when it is readable", () => {
+    expect(versionListHeading("template", "Vehicles")).toBe("Versions of template Vehicles");
+  });
+
+  it("falls back to a generic heading when the template name is unavailable", () => {
+    expect(versionListHeading("template", null)).toBe("Versions of this template");
+  });
+
+  it("names the dataset's own configuration", () => {
+    expect(versionListHeading("dataset", "Vehicles")).toBe("Versions of this dataset's configuration");
+  });
+});
+
 describe("versionBadges", () => {
   it("marks the in-use version as latest when it is the highest", () => {
     expect(versionBadges("v2", { inUseVersionId: "v2", latestVersionId: "v2" })).toEqual({ inUse: true, latest: true });
@@ -156,5 +187,19 @@ describe("versionBadges", () => {
       inUse: false,
       latest: false,
     });
+  });
+});
+
+describe("ownVersionsNote", () => {
+  it("is hidden at zero", () => {
+    expect(ownVersionsNote(0)).toBeNull();
+  });
+
+  it("is singular at one", () => {
+    expect(ownVersionsNote(1)).toBe("This dataset also has 1 version of its own.");
+  });
+
+  it("is plural above one", () => {
+    expect(ownVersionsNote(3)).toBe("This dataset also has 3 versions of its own.");
   });
 });
