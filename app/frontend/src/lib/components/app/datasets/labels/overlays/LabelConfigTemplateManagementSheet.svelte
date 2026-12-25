@@ -296,6 +296,10 @@
                 <Badge variant="outline">v{latestVersion.version}</Badge>
               {/if}
 
+              {#if archived}
+                <Badge variant="secondary">Archived</Badge>
+              {/if}
+
               <div class="ml-auto flex items-center gap-2">
                 {#if archived}
                   <Button variant="outline" onclick={unarchiveTemplate}>

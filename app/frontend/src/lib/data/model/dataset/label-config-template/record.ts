@@ -1,4 +1,5 @@
 import { createBackendDataSource, resourcePath } from "@/data/BackendDataSource";
+import { clearCache } from "@/data/Cache";
 import { parseSingleElementError, parseSingleElementReturn } from "@/data/model/json_api";
 import { field, Record, RecordFactory, relationship, type } from "@/data/model/Record";
 
@@ -72,7 +73,13 @@ export const labelConfigTemplateDataSource = createBackendDataSource<
       return Promise.reject(parseSingleElementError({ status: res.status, errors: body.errors }));
     }
 
-    if (body && body.data) return Promise.resolve(parseSingleElementReturn<LabelConfigTemplateRecord>(body));
+    if (body && body.data) {
+      // The list and record caches still hold the archived template; clear them so
+      // the picker and the "Apply template" list reload it as unarchived.
+      clearCache(resourcePath(labelConfigTemplateBasePath, null, undefined));
+      clearCache(resourcePath(labelConfigTemplateBasePath, id, undefined));
+      return Promise.resolve(parseSingleElementReturn<LabelConfigTemplateRecord>(body));
+    }
 
     throw "No body returned";
   },
