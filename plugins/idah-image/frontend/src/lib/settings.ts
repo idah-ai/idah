@@ -134,6 +134,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             label: "Render Mode",
             description: "Switch between bilinear (smooth) and nearest-neighbor (pixelated) rendering for the image.",
             subSection: "Image",
+            default: "bilinear",
             options: [
               { value: "bilinear", label: "Smooth" },
               { value: "nearest-neighbor", label: "Pixelated" },
@@ -230,6 +231,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             label: "Color Mode",
             description: "Switch between category-based colors and random colors for annotations.",
             subSection: "Annotations",
+            default: "category",
             options: [
               { value: "category", label: "Category" },
               { value: "random", label: "Random" },
@@ -244,6 +246,7 @@ export function registerSettings(driver: IIdahDriverV2): void {
             description:
               "Show each annotation's category name on the canvas — always, only while hovered or selected, or never. Saved to your account.",
             subSection: "Annotations",
+            default: "never",
             options: [
               { value: "always", label: "On" },
               { value: "hover", label: "On hover" },

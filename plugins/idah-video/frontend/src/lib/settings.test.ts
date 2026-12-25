@@ -47,4 +47,30 @@ describe("video settings", () => {
     await opacity.persist(0);
     expect(accountSettings.upsertShared).toHaveBeenCalledWith("annotation-opacity", 0);
   });
+
+  it("gives every video and annotation setting a default, so Reset all covers the whole group", () => {
+    const register = vi.fn();
+    const call = vi.fn();
+    const accountSettings = { upsert: vi.fn() };
+    registerSettings({ settings: { register }, command: { call }, accountSettings } as unknown as IIdahDriverV2);
+    const [{ items }] = register.mock.calls[0][0].collect();
+    const inGroups = items.filter((item: { subSection: string }) => ["Video", "Annotations"].includes(item.subSection));
+    const find = (key: string) => items.find((item: { key: string }) => item.key === key);
+
+    expect(inGroups.filter((item: { default?: unknown }) => item.default === undefined)).toEqual([]);
+
+    for (const [key, value] of [
+      ["render-mode", "bilinear"],
+      ["color-mode", "category"],
+    ]) {
+      expect(find(key).default).toBe(value);
+      find(key).set(find(key).default);
+      expect(call).toHaveBeenLastCalledWith(`idah-video:ui.toggle-${key}`, { value });
+    }
+
+    ui.labelVisibility = "always";
+    find("label-visibility").set(find("label-visibility").default);
+    expect(ui.labelVisibility).toBe("never");
+    expect(accountSettings.upsert).toHaveBeenCalledWith("annotation:category.label-visibility", "never");
+  });
 });
