@@ -277,12 +277,12 @@
         {@render SingleSelectTemplateField()}
       {/key}
 
+      <DatasetModalityBadge modality={datasetModality} />
+
       <div class="flex items-center gap-2">
         <Switch id="show-archived" checked={showArchived} onCheckedChange={(checked) => (showArchived = checked)} />
         <Label for="show-archived">Show archived</Label>
       </div>
-
-      <DatasetModalityBadge modality={datasetModality} />
 
       <Button class="ml-auto" variant="outline" onclick={() => (createModalOpen = true)}>
         <PlusIcon />
