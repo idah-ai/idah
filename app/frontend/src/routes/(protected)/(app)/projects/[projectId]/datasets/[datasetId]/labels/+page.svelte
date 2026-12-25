@@ -100,6 +100,9 @@
   let versionsLoading = $state(false);
   let ownVersionsCount = $state(0);
   let versionsRequestId = 0;
+  // The source of the load currently in flight, so a refresh cannot fire a
+  // duplicate request for a list that is already loading.
+  let versionsInFlightSource: VersionSource | null = null;
   // The "out of date" prompt is shown once per conflict, not on every refresh.
   let staleMessageShown = false;
   // Set right before re-triggering goto() from the modal so beforeNavigate doesn't re-block it.
@@ -156,6 +159,9 @@
    */
   async function fetchData(options: { editor?: "load" | "markSaved" | "keep" } = {}): Promise<void> {
     const editor = options.editor ?? "load";
+    // Read untracked: fetchData() runs inside the {#await} block, which would
+    // otherwise track `dataset` and re-run fetchData every time it is assigned.
+    const previousVersionId = untrack(() => dataset?.label_config_version_id ?? null);
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       included: ["label_config_version"],
       fields: {
@@ -233,6 +239,10 @@
     }
     loaded = true;
 
+    // A refresh that moved the dataset to a different version must refresh an
+    // already-loaded versions list (after Reload, a save/apply, or a sweep).
+    if ((dataset.label_config_version_id ?? null) !== previousVersionId) refreshVersions();
+
     // A sweep may already be running (e.g. the page was opened mid-sweep): make
     // sure its end refreshes the counts too.
     if (dataset.syncing_stats) datasetStatsSync.start(refreshCounts);
@@ -265,6 +275,7 @@
     // The template source needs the template id; without it, don't fall back to
     // the dataset's own versions (the two sources are never mixed).
     if (source === "template" && templateId === null) return;
+    versionsInFlightSource = source;
     versionsLoading = true;
     try {
       const res = await labelConfigVersionDataSource.list({
@@ -297,7 +308,10 @@
       if (requestId !== versionsRequestId) return;
       showActionFailedToast(error);
     } finally {
-      if (requestId === versionsRequestId) versionsLoading = false;
+      if (requestId === versionsRequestId) {
+        versionsLoading = false;
+        versionsInFlightSource = null;
+      }
     }
   }
 
@@ -309,6 +323,8 @@
   function refreshVersions(): void {
     if (!versionsLoaded) return;
     if (versionsSource !== currentSource) return;
+    // A list for this source is already loading: don't fire a duplicate request.
+    if (versionsInFlightSource === currentSource) return;
     void loadVersions();
   }
 
@@ -778,6 +794,8 @@
             {modalityLabel}
             {permission}
             inUseVersionId={dataset?.label_config_version_id ?? null}
+            defaultVersionId={dataset?.label_config_version_id ?? null}
+            active={activeTab === "versions"}
             heading={versionsHeading}
             note={versionsNote}
             loadConfig={loadVersionConfig}

@@ -394,7 +394,15 @@
 
               <TabsContent value="versions" class="min-h-0 flex-1">
                 {#key selectedTemplateId}
-                  <LabelConfigVersionsPanel {versions} {modality} {shapes} {tagging} {modalityLabel} {permission} />
+                  <LabelConfigVersionsPanel
+                    {versions}
+                    {modality}
+                    {shapes}
+                    {tagging}
+                    {modalityLabel}
+                    {permission}
+                    active={activeTab === "versions"}
+                  />
                 {/key}
               </TabsContent>
             </Tabs>
