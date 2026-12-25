@@ -2,13 +2,18 @@
   import Input from "$lib/components/ui/Input/Input.svelte";
   import * as Field from "$lib/components/ui/Field";
 
-  import { formatConformity, propertyFullfilled } from "$lib/components/App/SelectionPanel";
+  import {
+    formatConformity,
+    previousValueText,
+    propertyFullfilled,
+    valueForProperty,
+  } from "$lib/components/App/SelectionPanel";
 
   import type { IConfigProperty } from "$idah/v2/types";
 
   interface Props {
 	  property: IConfigProperty;
-	  value: string | undefined;
+	  value: unknown;
 	  onValueChange: (v: string) => void;
 	  disabled: boolean;
 	  placeholder?: string;
@@ -24,10 +29,14 @@
     validationOverride,
   }: Props = $props();
 
+  // Only a well-typed value reaches the input; a wrong-typed one is put aside.
+  const safeValue = $derived(valueForProperty(value, property) as string | undefined);
+  const putAside = $derived(value != undefined && safeValue === undefined);
   const invalid = $derived(validationOverride ?? !propertyFullfilled(value, property));
 
   const format = $derived(invalid ? formatConformity(value, property) : []);
   const formatters = new Map<string, (v: unknown) => string>([
+    ["type", (_: unknown) => `${property.label}: the stored value doesn't match this property's type`],
     ["required", (_: unknown) => [property.label, "is required"].join(" ")],
     [
       "minimum",
@@ -55,9 +64,13 @@
     type="text"
     {disabled}
     {placeholder}
-    {value}
+    value={safeValue}
     onchange={(e) => onValueChange(e.currentTarget.value)}
   />
+
+  {#if putAside}
+    <p class="text-amber-600 text-[10px]">Previous value: {previousValueText(value)}, no longer valid</p>
+  {/if}
 
   {#if property.description}
     <Field.Description class="text-[10px]">{property.description}</Field.Description>

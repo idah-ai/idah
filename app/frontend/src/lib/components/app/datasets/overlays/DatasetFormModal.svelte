@@ -37,6 +37,13 @@
   import { resourcePath } from "@/data/BackendDataSource";
   import { clearCache } from "@/data/Cache";
   import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
+  import { LabelConfigVersionRecord } from "@/data/model/dataset/label-config-version/record";
+  import {
+    LabelConfigTemplateRecord,
+    labelConfigTemplateDataSource,
+  } from "@/data/model/dataset/label-config-template/record";
+  import { copyRulePayload } from "@/data/model/dataset/datasets/copy-rule";
+  import { isInvalidConfigError } from "@/components/app/datasets/labels/label-config-version.utils";
   import {
     createDatasetSchema,
     deliveryDateChangeSchema,
@@ -75,6 +82,7 @@
   let fieldErrors: Hash = $state({});
   let submitting: boolean = $state(false);
   let selectedDatasetId = $state<string | null>(null);
+  let selectedTemplateId = $state<string | null>(null);
   // Create mode: an empty dataset, or datasets created from folders/zips.
   let createMode = $state<"empty" | "upload">("empty");
   let uploadMode: boolean = $derived(newRecord && createMode === "upload");
@@ -156,10 +164,10 @@
     };
   }
   const changeTracker = new FormChangeTracker(serializeEditableFields, () => datasetRecord);
-  // A "Copy label configurations from" selection is a change on its own (the
-  // select can't be cleared, so there is no revert-to-none for it). Composed
+  // A "Copy label configurations from" or template selection is a change on its own
+  // (the selects can't be cleared, so there is no revert-to-none for them). Composed
   // with changeTracker.hasUnsavedChanges in the FormModal disabled binding.
-  let hasCopyLabelConfigSelected: boolean = $derived(!!selectedDatasetId);
+  let hasCopyLabelConfigSelected: boolean = $derived(!!selectedDatasetId || !!selectedTemplateId);
 
   // Functions
   function resetForm(): void {
@@ -170,6 +178,7 @@
     fieldErrors = {};
     changeTracker.reset();
     selectedDatasetId = null;
+    selectedTemplateId = null;
     draft = {};
     runs = [];
     createMode = "empty";
@@ -184,35 +193,68 @@
     }
     draft = { ...value };
     selectedDatasetId = value.selectedDatasetId;
+    selectedTemplateId = value.selectedTemplateId;
     changeTracker.update(value);
   }
 
-  async function getLabelConfig() {
-    let labelConfig: IConfig = {};
-    let selectedId = selectedDatasetId || (datasetRecord?.id as string);
+  // The config input the form sends: a template id (point at its latest
+  // version) or a config (own next version). Empty when no source is selected.
+  type LabelConfigInput = Partial<{ label_config_template_id: string; labeling_configuration: IConfig }>;
 
-    if (!selectedId) return labelConfig;
+  /**
+   * Resolve the copy rule for the selected source dataset: point at its
+   * template's latest version when it is on the latest version of a
+   * non-archived template, otherwise copy its config. Returns `{}` when no
+   * source is selected (blank create / plain edit send neither).
+   */
+  async function getLabelConfigInput(): Promise<LabelConfigInput> {
+    // A template picked directly: point at its latest version.
+    if (selectedTemplateId) return { label_config_template_id: selectedTemplateId };
 
-    const datasetRes = await datasetsBackendDataSource.get(selectedId, {
+    if (!selectedDatasetId) return {};
+
+    const datasetRes = await datasetsBackendDataSource.get(selectedDatasetId, {
+      included: ["label_config_version"],
       fields: {
-        [DatasetRecord.type]: ["labeling_configuration"],
+        [DatasetRecord.type]: [
+          "labeling_configuration",
+          "label_config_version_owner",
+          "label_config_newer_version_available",
+        ],
+        [LabelConfigVersionRecord.type]: ["template_id"],
       },
       noCache: true,
     });
 
-    labelConfig = datasetRes.data.labeling_configuration;
+    const source = datasetRes.data;
+    const templateId = source.label_config_version?.template_id ?? null;
 
-    return labelConfig;
+    let templateArchived = false;
+    if (source.label_config_version_owner === "template" && templateId != null) {
+      const templateRes = await labelConfigTemplateDataSource.get(String(templateId), {
+        fields: { [LabelConfigTemplateRecord.type]: ["archived_at"] },
+        noCache: true,
+      });
+      templateArchived = templateRes.data.archived;
+    }
+
+    return copyRulePayload({
+      label_config_version_owner: source.label_config_version_owner,
+      label_config_newer_version_available: source.label_config_newer_version_available,
+      labeling_configuration: source.labeling_configuration,
+      template_id: templateId,
+      template_archived: templateArchived,
+    });
   }
 
-  async function createDataset(name: string, labelConfig: IConfig): Promise<string> {
+  async function createDataset(name: string, configInput: LabelConfigInput): Promise<string> {
     const createdDatasetRes = await datasetsBackendDataSource.create(
       {
         attributes: {
           name,
           modality: draft.modality,
           ...(canEditDeliveryDate && draft.delivery_date ? { delivery_date: draft.delivery_date } : {}),
-          labeling_configuration: labelConfig,
+          ...configInput,
           workflow_configuration: {},
         },
         relationships: {
@@ -252,7 +294,7 @@
     }
 
     // One fetch shared by every dataset, so they all get the same copied configuration.
-    const labelConfig = once(getLabelConfig);
+    const labelConfigInput = once(getLabelConfigInput);
     runs = groups.map((group) => {
       const row: UploadRow = group.isZip
         ? { kind: "file", item: createUploadItem(group.files[0].file) }
@@ -269,7 +311,7 @@
       await uploadAll(rowItems(run.rows), {
         projectId: projectId!,
         modality: draft.modality,
-        getDatasetId: once(async () => (run.datasetId = await createDataset(run.name, await labelConfig()))),
+        getDatasetId: once(async () => (run.datasetId = await createDataset(run.name, await labelConfigInput()))),
       });
     }
 
@@ -288,7 +330,8 @@
   }
 
   async function updateDataset() {
-    const labelConfig = await getLabelConfig();
+    const configInput = await getLabelConfigInput();
+    const hasConfigInput = Object.keys(configInput).length > 0;
     const deliveryDateChanged =
       canEditDeliveryDate && (draft.delivery_date ?? null) !== (datasetRecord?.delivery_date ?? null);
 
@@ -299,7 +342,9 @@
           name: draft.name,
           modality: draft.modality,
           ...(deliveryDateChanged ? { delivery_date: draft.delivery_date ?? null } : {}),
-          labeling_configuration: labelConfig,
+          ...configInput,
+          // A config input writes a version, so it carries the base it is based on.
+          ...(hasConfigInput ? { base_version_id: datasetRecord!.label_config_version_id } : {}),
         },
       },
       {
@@ -355,7 +400,7 @@
       if (uploadMode) {
         await createDatasetsFromUpload();
       } else if (newRecord) {
-        openDataset(await createDataset(draft.name, await getLabelConfig()));
+        openDataset(await createDataset(draft.name, await getLabelConfigInput()));
         showToast.success({
           title: "Dataset created",
           description: `The dataset "${draft.name}" has been created.`,
@@ -364,7 +409,14 @@
         await updateDataset();
       }
     } catch (error) {
-      showActionFailedToast(error);
+      if (isInvalidConfigError(error)) {
+        showToast.error({
+          title: "Fix the config first",
+          description: "The source dataset's config fails the schema. Fix it before copying it.",
+        });
+      } else {
+        showActionFailedToast(error);
+      }
     } finally {
       submitting = false; // success paths included: the modal may stay mounted for the next open
     }

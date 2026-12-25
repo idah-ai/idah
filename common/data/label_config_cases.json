@@ -1,0 +1,3136 @@
+{
+  "_comment": [
+    "Shared label-configuration check cases, read by the dataset service RSpec suite",
+    "(app/dataset/app/util/label_config_shared_cases_spec.rb), the ast-evaluator vitest",
+    "spec (app/frontend/src/lib/plugin/v2/utils/ast-evaluator.test.ts) and each plugin's",
+    "vitest suite (plugins/*/frontend/src/lib/components/App/SelectionPanel/label-config-cases.test.ts).",
+    "Sections: visibility (AST evaluator), required (requiredFullfilled), format",
+    "(conformToformat) and server_only (validator codes the frontend does not check).",
+    "A case with `quirk` pins a known quirk of today's plugin checks; both suites run it",
+    "and report it as a warning. A case with `server_only: true` is skipped by the",
+    "frontend suites and only run by RSpec.",
+    "The `clean` section (cleanProperties) is run by each plugin's suite: config,",
+    "input, expected properties and the removed reasons.",
+    "The `messages` section (issueMessage) is run by each plugin's suite: annotation,",
+    "config, the stored issue and the expected sentence."
+  ],
+  "visibility": [
+    {
+      "name": "category equals the annotation category",
+      "expression": [
+        "eq",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          "vehicles/car"
+        ]
+      ],
+      "value": {
+        "category": "vehicles/car",
+        "properties": {}
+      },
+      "expected": true
+    },
+    {
+      "name": "category does not equal the annotation category",
+      "expression": [
+        "eq",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          "vehicles/car"
+        ]
+      ],
+      "value": {
+        "category": "vehicles/bus",
+        "properties": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "a missing variable evaluates to false",
+      "expression": [
+        "eq",
+        [
+          [
+            "get",
+            [
+              "properties.missing"
+            ]
+          ],
+          "x"
+        ]
+      ],
+      "value": {
+        "category": "a",
+        "properties": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "reads a boolean property",
+      "expression": [
+        "eq",
+        [
+          [
+            "get",
+            [
+              "properties.occluded"
+            ]
+          ],
+          true
+        ]
+      ],
+      "value": {
+        "properties": {
+          "occluded": true
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "and of two true conditions",
+      "expression": [
+        "and",
+        [
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "category"
+                ]
+              ],
+              "a"
+            ]
+          ],
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "properties.x"
+                ]
+              ],
+              1
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "category": "a",
+        "properties": {
+          "x": 1
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "and with one false condition",
+      "expression": [
+        "and",
+        [
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "category"
+                ]
+              ],
+              "a"
+            ]
+          ],
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "properties.x"
+                ]
+              ],
+              2
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "category": "a",
+        "properties": {
+          "x": 1
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "or with one true condition",
+      "expression": [
+        "or",
+        [
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "category"
+                ]
+              ],
+              "a"
+            ]
+          ],
+          [
+            "eq",
+            [
+              [
+                "get",
+                [
+                  "category"
+                ]
+              ],
+              "b"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "category": "b"
+      },
+      "expected": true
+    },
+    {
+      "name": "wildcard match",
+      "expression": [
+        "match",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          "vehicles/*"
+        ]
+      ],
+      "value": {
+        "category": "vehicles/car"
+      },
+      "expected": true
+    },
+    {
+      "name": "wildcard match that does not match",
+      "expression": [
+        "match",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          "vehicles/*"
+        ]
+      ],
+      "value": {
+        "category": "pedestrian"
+      },
+      "expected": false
+    },
+    {
+      "name": "in a list",
+      "expression": [
+        "in",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          [
+            [
+              "pedestrian",
+              "cyclist"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "category": "cyclist"
+      },
+      "expected": true
+    },
+    {
+      "name": "in a list that does not contain the value",
+      "expression": [
+        "in",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          [
+            [
+              "pedestrian",
+              "cyclist"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "category": "car"
+      },
+      "expected": false
+    },
+    {
+      "name": "has_any on a multi-select",
+      "expression": [
+        "has_any",
+        [
+          [
+            "get",
+            [
+              "properties.colors"
+            ]
+          ],
+          [
+            [
+              "red",
+              "green"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "properties": {
+          "colors": [
+            "red",
+            "blue"
+          ]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "has_all on a multi-select",
+      "expression": [
+        "has_all",
+        [
+          [
+            "get",
+            [
+              "properties.colors"
+            ]
+          ],
+          [
+            [
+              "red",
+              "green"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "properties": {
+          "colors": [
+            "red",
+            "blue"
+          ]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "has_none on a multi-select",
+      "expression": [
+        "has_none",
+        [
+          [
+            "get",
+            [
+              "properties.colors"
+            ]
+          ],
+          [
+            [
+              "green"
+            ]
+          ]
+        ]
+      ],
+      "value": {
+        "properties": {
+          "colors": [
+            "red",
+            "blue"
+          ]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "greater than",
+      "expression": [
+        "gt",
+        [
+          [
+            "get",
+            [
+              "properties.lanes"
+            ]
+          ],
+          2
+        ]
+      ],
+      "value": {
+        "properties": {
+          "lanes": 3
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "less than or equal",
+      "expression": [
+        "lte",
+        [
+          [
+            "get",
+            [
+              "properties.lanes"
+            ]
+          ],
+          2
+        ]
+      ],
+      "value": {
+        "properties": {
+          "lanes": 2
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "an unknown operator evaluates to false",
+      "expression": [
+        "future_op",
+        [
+          [
+            "get",
+            [
+              "category"
+            ]
+          ],
+          "a"
+        ]
+      ],
+      "value": {
+        "category": "a"
+      },
+      "expected": false
+    },
+    {
+      "name": "a comparison on a failed operand evaluates to false",
+      "expression": [
+        "neq",
+        [
+          [
+            "future_op",
+            [
+              1,
+              2
+            ]
+          ],
+          "a"
+        ]
+      ],
+      "value": {},
+      "expected": false
+    }
+  ],
+  "required": [
+    {
+      "name": "a required property that is present and conforms",
+      "value": {
+        "occlusion": true
+      },
+      "properties": [
+        {
+          "id": "occlusion",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": true
+    },
+    {
+      "name": "a required property that is absent",
+      "value": {},
+      "properties": [
+        {
+          "id": "occlusion",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "a required property that is null",
+      "value": {
+        "occlusion": null
+      },
+      "properties": [
+        {
+          "id": "occlusion",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "a required text property set to the empty string counts as filled",
+      "value": {
+        "note": ""
+      },
+      "properties": [
+        {
+          "id": "note",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": true,
+      "quirk": "empty-string-filled"
+    },
+    {
+      "name": "a required multi-select set to the empty array counts as filled",
+      "value": {
+        "colors": []
+      },
+      "properties": [
+        {
+          "id": "colors",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": true,
+      "quirk": "empty-array-filled"
+    },
+    {
+      "name": "a required property that is present but fails its format",
+      "value": {
+        "count": 1
+      },
+      "properties": [
+        {
+          "id": "count",
+          "type": "integer",
+          "required": true,
+          "format": {
+            "minimum": 5
+          }
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "a non-required property that is absent",
+      "value": {},
+      "properties": [
+        {
+          "id": "x",
+          "type": "text",
+          "required": false,
+          "format": {}
+        }
+      ],
+      "expected": true
+    },
+    {
+      "name": "no required properties",
+      "value": {},
+      "properties": [],
+      "expected": true
+    },
+    {
+      "name": "a required boolean set to false counts as filled",
+      "value": {
+        "flag": false
+      },
+      "properties": [
+        {
+          "id": "flag",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": true
+    },
+    {
+      "name": "a required integer set to zero counts as filled",
+      "value": {
+        "n": 0
+      },
+      "properties": [
+        {
+          "id": "n",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": true
+    },
+    {
+      "name": "text with an integer fails the type check (required)",
+      "value": {
+        "p": 5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "text with a float fails the type check (required)",
+      "value": {
+        "p": 1.5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "text with a boolean fails the type check (required)",
+      "value": {
+        "p": true
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "text with an array of strings fails the type check (required)",
+      "value": {
+        "p": [
+          "a"
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "text with an array of numbers fails the type check (required)",
+      "value": {
+        "p": [
+          1,
+          2
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "text with an object fails the type check (required)",
+      "value": {
+        "p": {}
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "text",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with a string fails the type check (required)",
+      "value": {
+        "p": "abc"
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with a float fails the type check (required)",
+      "value": {
+        "p": 1.5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with a boolean fails the type check (required)",
+      "value": {
+        "p": true
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with an array of strings fails the type check (required)",
+      "value": {
+        "p": [
+          "a"
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with an array of numbers fails the type check (required)",
+      "value": {
+        "p": [
+          1,
+          2
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with an object fails the type check (required)",
+      "value": {
+        "p": {}
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "integer with an empty string fails the type check (required)",
+      "value": {
+        "p": ""
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "integer",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with a string fails the type check (required)",
+      "value": {
+        "p": "abc"
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with an integer fails the type check (required)",
+      "value": {
+        "p": 5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with a float fails the type check (required)",
+      "value": {
+        "p": 1.5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with an array of strings fails the type check (required)",
+      "value": {
+        "p": [
+          "a"
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with an array of numbers fails the type check (required)",
+      "value": {
+        "p": [
+          1,
+          2
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with an object fails the type check (required)",
+      "value": {
+        "p": {}
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "boolean with an empty string fails the type check (required)",
+      "value": {
+        "p": ""
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "boolean",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with an integer fails the type check (required)",
+      "value": {
+        "p": 5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with a float fails the type check (required)",
+      "value": {
+        "p": 1.5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with a boolean fails the type check (required)",
+      "value": {
+        "p": true
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with an array of strings fails the type check (required)",
+      "value": {
+        "p": [
+          "a"
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with an array of numbers fails the type check (required)",
+      "value": {
+        "p": [
+          1,
+          2
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "single-select with an object fails the type check (required)",
+      "value": {
+        "p": {}
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "single-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with a string fails the type check (required)",
+      "value": {
+        "p": "abc"
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with an integer fails the type check (required)",
+      "value": {
+        "p": 5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with a float fails the type check (required)",
+      "value": {
+        "p": 1.5
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with a boolean fails the type check (required)",
+      "value": {
+        "p": true
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with an array of numbers fails the type check (required)",
+      "value": {
+        "p": [
+          1,
+          2
+        ]
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with an object fails the type check (required)",
+      "value": {
+        "p": {}
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "multi-select with an empty string fails the type check (required)",
+      "value": {
+        "p": ""
+      },
+      "properties": [
+        {
+          "id": "p",
+          "type": "multi-select",
+          "required": true,
+          "format": {}
+        }
+      ],
+      "expected": false
+    }
+  ],
+  "format": [
+    {
+      "name": "text at or above the minimum length",
+      "value": "abcde",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "minimum": 5
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "text below the minimum length",
+      "value": "abc",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "minimum": 5
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "text at or below the maximum length",
+      "value": "abc",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "maximum": 3
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "text above the maximum length",
+      "value": "abcd",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "maximum": 3
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a text maximum of zero means no maximum",
+      "value": "abcd",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "maximum": 0
+        }
+      },
+      "expected": true,
+      "quirk": "maximum-zero-no-maximum"
+    },
+    {
+      "name": "a null text minimum means zero",
+      "value": "",
+      "property": {
+        "id": "t",
+        "type": "text",
+        "format": {
+          "minimum": null
+        }
+      },
+      "expected": true,
+      "quirk": "null-minimum-zero"
+    },
+    {
+      "name": "integer at or above the minimum",
+      "value": 5,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "minimum": 5
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "integer below the minimum",
+      "value": 4,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "minimum": 5
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "integer at or below the maximum",
+      "value": 5,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "maximum": 5
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "integer above the maximum",
+      "value": 6,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "maximum": 5
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "an integer maximum of zero means no maximum",
+      "value": 100,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "maximum": 0
+        }
+      },
+      "expected": true,
+      "quirk": "maximum-zero-no-maximum"
+    },
+    {
+      "name": "integer on the step",
+      "value": 4,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "minimum": 0,
+          "step": 2
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "integer off the step",
+      "value": 5,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "minimum": 0,
+          "step": 2
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "an integer off the step but equal to the maximum is accepted",
+      "value": 5,
+      "property": {
+        "id": "n",
+        "type": "integer",
+        "format": {
+          "minimum": 0,
+          "step": 2,
+          "maximum": 5
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a boolean always conforms",
+      "value": true,
+      "property": {
+        "id": "b",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": true
+    },
+    {
+      "name": "a single-select value in the options",
+      "value": "a",
+      "property": {
+        "id": "s",
+        "type": "single-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a single-select value not in the options",
+      "value": "c",
+      "property": {
+        "id": "s",
+        "type": "single-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a multi-select at or above the minimum count",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "minimum": 1
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a multi-select below the minimum count",
+      "value": [],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "minimum": 1
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a multi-select at or below the maximum count",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "maximum": 1
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a multi-select above the maximum count",
+      "value": [
+        "a",
+        "b"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "maximum": 1
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a multi-select maximum defaults to the number of options",
+      "value": [
+        "a",
+        "b"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": true,
+      "quirk": "multi-select-maximum-defaults-to-options"
+    },
+    {
+      "name": "a multi-select above the number of options",
+      "value": [
+        "a",
+        "b",
+        "c"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": false,
+      "quirk": "multi-select-maximum-defaults-to-options"
+    },
+    {
+      "name": "a multi-select whose values are all options",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a multi-select with a value that is not an option",
+      "value": [
+        "c"
+      ],
+      "property": {
+        "id": "m",
+        "type": "multi-select",
+        "format": {
+          "options": [
+            {
+              "id": "a"
+            },
+            {
+              "id": "b"
+            }
+          ]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a property with an unknown type fails every format check",
+      "value": "x",
+      "property": {
+        "id": "p",
+        "type": "unknown-type",
+        "format": {}
+      },
+      "expected": false,
+      "quirk": "unknown-type-fails-format"
+    },
+    {
+      "name": "an empty format conforms",
+      "value": "x",
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": true
+    },
+    {
+      "name": "text with an integer fails the type check",
+      "value": 5,
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "text with a float fails the type check",
+      "value": 1.5,
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "text with a boolean fails the type check",
+      "value": true,
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "text with an array of strings fails the type check",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "text with an array of numbers fails the type check",
+      "value": [
+        1,
+        2
+      ],
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "text with an object fails the type check",
+      "value": {},
+      "property": {
+        "id": "p",
+        "type": "text",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with a string fails the type check",
+      "value": "abc",
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with a float fails the type check",
+      "value": 1.5,
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with a boolean fails the type check",
+      "value": true,
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with an array of strings fails the type check",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with an array of numbers fails the type check",
+      "value": [
+        1,
+        2
+      ],
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with an object fails the type check",
+      "value": {},
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "integer with an empty string fails the type check",
+      "value": "",
+      "property": {
+        "id": "p",
+        "type": "integer",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with a string fails the type check",
+      "value": "abc",
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with an integer fails the type check",
+      "value": 5,
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with a float fails the type check",
+      "value": 1.5,
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with an array of strings fails the type check",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with an array of numbers fails the type check",
+      "value": [
+        1,
+        2
+      ],
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with an object fails the type check",
+      "value": {},
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "boolean with an empty string fails the type check",
+      "value": "",
+      "property": {
+        "id": "p",
+        "type": "boolean",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with an integer fails the type check",
+      "value": 5,
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with a float fails the type check",
+      "value": 1.5,
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with a boolean fails the type check",
+      "value": true,
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with an array of strings fails the type check",
+      "value": [
+        "a"
+      ],
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with an array of numbers fails the type check",
+      "value": [
+        1,
+        2
+      ],
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "single-select with an object fails the type check",
+      "value": {},
+      "property": {
+        "id": "p",
+        "type": "single-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with a string fails the type check",
+      "value": "abc",
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with an integer fails the type check",
+      "value": 5,
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with a float fails the type check",
+      "value": 1.5,
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with a boolean fails the type check",
+      "value": true,
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with an array of numbers fails the type check",
+      "value": [
+        1,
+        2
+      ],
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with an object fails the type check",
+      "value": {},
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    },
+    {
+      "name": "multi-select with an empty string fails the type check",
+      "value": "",
+      "property": {
+        "id": "p",
+        "type": "multi-select",
+        "format": {}
+      },
+      "expected": false
+    }
+  ],
+  "server_only": [
+    {
+      "name": "a shape type that is not a key in the config",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {},
+      "expected_issues": [
+        "unknown_tool"
+      ]
+    },
+    {
+      "name": "a category that is not in the tool's values",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "z",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": []
+        }
+      },
+      "expected_issues": [
+        "unknown_category"
+      ]
+    },
+    {
+      "name": "a category that is in the tool's values",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": []
+        }
+      },
+      "expected_issues": []
+    },
+    {
+      "name": "a property key with no definition",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "q": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "expected_issues": [
+        "unknown_property"
+      ]
+    },
+    {
+      "name": "a single-select value that is not an option",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "c"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_issues": [
+        "unknown_option"
+      ]
+    },
+    {
+      "name": "a required property that is missing",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "integer",
+              "required": true,
+              "format": {}
+            }
+          ]
+        }
+      },
+      "expected_issues": [
+        "missing_required"
+      ]
+    },
+    {
+      "name": "a hidden property that is set",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "integer",
+              "format": {},
+              "visibility": [
+                "eq",
+                [
+                  [
+                    "get",
+                    [
+                      "category"
+                    ]
+                  ],
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "expected_issues": [
+        "hidden_value"
+      ]
+    }
+  ],
+  "clean": [
+    {
+      "name": "a key that isn't defined for the tool is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1,
+        "q": 2
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": [
+        {
+          "id": "q",
+          "reason": "unknown_property"
+        }
+      ]
+    },
+    {
+      "name": "a value of the wrong type is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": "x"
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "type_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "a hidden value is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "type": "integer",
+              "format": {},
+              "visibility": [
+                "eq",
+                [
+                  [
+                    "get",
+                    [
+                      "category"
+                    ]
+                  ],
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "hidden_value"
+        }
+      ]
+    },
+    {
+      "name": "a single-select value that is no longer an option is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": "c"
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a multi-select keeps only the ids that still exist",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": [
+          "a",
+          "c"
+        ]
+      },
+      "expected": {
+        "p": [
+          "a"
+        ]
+      },
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a multi-select with no surviving id is dropped",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": [
+          "c",
+          "d"
+        ]
+      },
+      "expected": {},
+      "removed": [
+        {
+          "id": "p",
+          "reason": "unknown_option"
+        }
+      ]
+    },
+    {
+      "name": "a value that still conforms is kept",
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "visibility": true,
+              "id": "p",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": []
+    },
+    {
+      "name": "a tool that no longer exists leaves the input unchanged",
+      "config": {},
+      "shape_type": "t:box",
+      "category": "a",
+      "input": {
+        "p": 1
+      },
+      "expected": {
+        "p": 1
+      },
+      "removed": []
+    }
+  ],
+  "messages": [
+    {
+      "name": "a tool that is no longer in the configuration",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {},
+      "issue": {
+        "code": "unknown_tool",
+        "severity": "error",
+        "path": "shape_type"
+      },
+      "expected": "Tool no longer in the configuration: \"t:box\""
+    },
+    {
+      "name": "a category that is no longer in the tool's values",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "z",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": []
+        }
+      },
+      "issue": {
+        "code": "unknown_category",
+        "severity": "error",
+        "path": "category"
+      },
+      "expected": "Label \"z\" not found"
+    },
+    {
+      "name": "a property key with no definition",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "q": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_property",
+        "severity": "error",
+        "path": "properties.q"
+      },
+      "expected": "Unknown property \"q\""
+    },
+    {
+      "name": "a value of the wrong type",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abc"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: wrong value type (expected a whole number, got text)"
+    },
+    {
+      "name": "a single-select option that no longer exists",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "c"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Color",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Color: option \"c\" no longer exists"
+    },
+    {
+      "name": "several multi-select options that no longer exist",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a",
+            "c",
+            "d"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: option \"c\", \"d\" no longer exists"
+    },
+    {
+      "name": "an integer below the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 3
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 3 is below the minimum 5"
+    },
+    {
+      "name": "an integer above the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 9
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "maximum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 9 is above the maximum 5"
+    },
+    {
+      "name": "an integer that is not a multiple of the step",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 3
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 0,
+                "step": 2
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Count: 3 is not a multiple of 2"
+    },
+    {
+      "name": "a text shorter than the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abc"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note: 3 characters, minimum 5"
+    },
+    {
+      "name": "a text longer than the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "abcdef"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "format": {
+                "maximum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note: 6 characters, maximum 5"
+    },
+    {
+      "name": "a multi-select with fewer options than the minimum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "minimum": 2,
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  },
+                  {
+                    "id": "c"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: 1 option, minimum 2"
+    },
+    {
+      "name": "a multi-select with more options than the maximum",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Colors",
+              "type": "multi-select",
+              "format": {
+                "maximum": 2,
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  },
+                  {
+                    "id": "c"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Colors: 3 options, maximum 2"
+    },
+    {
+      "name": "a required property with no value",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {}
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "required": true,
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "missing_required",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Note is required"
+    },
+    {
+      "name": "a hidden property that is set",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {},
+              "visibility": [
+                "eq",
+                [
+                  [
+                    "get",
+                    [
+                      "category"
+                    ]
+                  ],
+                  "b"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "hidden_value",
+        "severity": "warning",
+        "path": "properties.p"
+      },
+      "expected": "Count has a value but is hidden by the configuration (warning)"
+    },
+    {
+      "name": "an issue for a property the configuration no longer defines",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "gone": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.gone"
+      },
+      "expected": "Wrong value type: gone"
+    },
+    {
+      "name": "a type mismatch the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 5
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "type_mismatch",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Wrong value type: Count"
+    },
+    {
+      "name": "an out-of-range issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 6
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {
+                "minimum": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "out_of_range",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Out of range: Count"
+    },
+    {
+      "name": "an unknown-option issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "a"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Color",
+              "type": "single-select",
+              "format": {
+                "options": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "unknown_option",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Unknown option: Color"
+    },
+    {
+      "name": "a missing-required issue the stored value no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": "x"
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Note",
+              "type": "text",
+              "required": true,
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "missing_required",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "Missing required value: Note"
+    },
+    {
+      "name": "a hidden-value issue the configuration no longer explains",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {},
+              "visibility": true
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "hidden_value",
+        "severity": "warning",
+        "path": "properties.p"
+      },
+      "expected": "Hidden value (warning): Count"
+    },
+    {
+      "name": "an issue code the plugin does not know",
+      "annotation": {
+        "shape_type": "t:box",
+        "category": "a",
+        "properties": {
+          "p": 1
+        }
+      },
+      "config": {
+        "t:box": {
+          "values": [
+            {
+              "id": "a"
+            }
+          ],
+          "properties": [
+            {
+              "id": "p",
+              "label": "Count",
+              "type": "integer",
+              "format": {}
+            }
+          ]
+        }
+      },
+      "issue": {
+        "code": "something_new",
+        "severity": "error",
+        "path": "properties.p"
+      },
+      "expected": "something_new: Count"
+    }
+  ]
+}

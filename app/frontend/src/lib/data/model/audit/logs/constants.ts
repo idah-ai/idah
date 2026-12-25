@@ -10,6 +10,7 @@ export const logResourceTypes: LabelValue<string>[] = [
   { label: "Datasets", value: "datasets" },
   { label: "Entries", value: "entries" },
   { label: "Annotations", value: "annotations" },
+  { label: "Label Config Versions", value: "label_config_versions" },
   { label: "Projects", value: "projects" },
   { label: "Project Members", value: "project_members" },
 
@@ -37,6 +38,7 @@ export type LogAction =
   | "start"
   | "annotate"
   | "review"
+  | "applied"
   | "failed_log_in_attempt"
   | "exported";
 
@@ -57,6 +59,7 @@ export const logActions: LabelValue<LogAction>[] = [
   { label: "Start", value: "start" },
   { label: "Annotate", value: "annotate" },
   { label: "Review", value: "review" },
+  { label: "Applied", value: "applied" },
 
   { label: "Failed Login Attempt", value: "failed_log_in_attempt" },
 
@@ -77,6 +80,7 @@ export const logEventGroups = [
   },
   { type: "account_sessions", scope: 0, actions: ["logged_out"] },
   { type: "annotations", scope: 4, actions: [...lifecycle, "restored"] },
+  { type: "label_config_versions", scope: 2, actions: ["created", "applied"] },
   { type: "datasets", scope: 2, actions: lifecycle },
   {
     type: "entries",

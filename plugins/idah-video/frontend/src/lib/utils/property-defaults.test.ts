@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { IConfigProperty } from "$idah/v2/types";
+import type { IConfigProperty, IIdahDriverV2 } from "$idah/v2/types";
 import { createPropertyDraft, updatePropertyDraft, withPropertyDefaults } from "./property-defaults";
+import { cleanProperties } from "./clean-properties";
 
 const occlusion: IConfigProperty = {
   id: "occlusion",
@@ -156,5 +157,28 @@ describe("draft property input", () => {
     expect(draft.properties).toStrictEqual({ occlusion: undefined, detail: "none" });
     expect(freshDraft.properties).toStrictEqual({});
     expect(restarted.properties).toStrictEqual({ occlusion: "none", detail: "none" });
+  });
+});
+
+describe("draft defaults survive cleaning", () => {
+  // onEditValue seeds defaults (updatePropertyDraft) and then drops the values
+  // the configuration no longer has (cleanProperties). A default is a valid
+  // value, so cleaning keeps it; a value the chosen category hides is dropped.
+  const hidden = { ...occlusion, id: "hidden" };
+  const driver = {
+    config: { box: { values: [], properties: [occlusion, hidden] } },
+    getFilteredConfig: (_shape: string, draft: Record<string, unknown>) => ({
+      values: [],
+      properties: (draft.properties as Record<string, unknown>).hidden ? [occlusion] : [occlusion, hidden],
+    }),
+  };
+
+  it("keeps the default and drops the value the chosen category hides", () => {
+    const draft = updatePropertyDraft(driver, "box", "car", { hidden: "partial" });
+    const cleaned = cleanProperties(driver as unknown as IIdahDriverV2, "box", "car", draft.properties);
+
+    expect(draft.properties).toEqual({ hidden: "partial", occlusion: "none" });
+    expect(cleaned.properties).toEqual({ occlusion: "none" });
+    expect(cleaned.removed).toEqual([{ id: "hidden", reason: "hidden_value" }]);
   });
 });

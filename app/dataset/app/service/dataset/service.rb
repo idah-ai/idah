@@ -5,10 +5,10 @@ module Dataset
     use datasets: Dataset::Repository,
         projects: Project::Repository,
         entries: Entry::Repository,
-        annotations: Annotation::Repository
+        annotations: Annotation::Repository,
+        label_config_versions: LabelConfigVersion::Service
     use_system project_members: ProjectMember::Repository,
-               note_feeds: NoteFeed::Repository,
-               annotations_system: Annotation::Repository
+               note_feeds: NoteFeed::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
       datasets.index(
@@ -39,7 +39,12 @@ module Dataset
     end
 
     def show(id, included: [])
-      datasets.find!(id, included: included)
+      dataset = datasets.find!(id, included: included)
+      # The entries page reads the dataset's live valid / invalid / unchecked
+      # annotation counts. Computed here so lists and includes don't count
+      # annotations.
+      dataset.label_config_counts = datasets.label_config_counts(id)
+      dataset
     end
 
     def create(record)
@@ -56,11 +61,46 @@ module Dataset
       DeliveryDate.validate!(attributes)
       attributes[:id] = record.id || UUIDv7.generate
       attributes[:project_id] = record.project.id
-      # attributes[:created_by_email] ||= auth_context.metadata[:email]
 
+      template_id = attributes[:label_config_template_id]
+      config = attributes[:labeling_configuration]
+
+      if template_id && config
+        raise Verse::Error::ValidationFailed,
+              "provide either label_config_template_id or labeling_configuration, not both"
+      end
+
+      # The dataset and its own version 1 reference each other, so both are
+      # inserted in one transaction. A template id points the dataset at the
+      # template's latest version; otherwise the dataset gets its own version 1
+      # (`{}` when no config was given). The version id is set on the dataset
+      # before the insert, so the repository skips writing a version of its own.
       datasets.transaction do
-        id = datasets.create(attributes)
-        datasets.find(id)
+        version_id, own_config = label_config_versions.resolve_new_dataset_config(
+          template_id: template_id,
+          config: config,
+          project_id: attributes[:project_id],
+          modality: attributes[:modality]
+        )
+
+        # The version pointer and the generation counter are set here, never by
+        # the client (the create schema accepts read-only fields).
+        attributes[:label_config_version_id] = version_id || UUIDv7.generate
+        attributes[:label_config_generation] = 0
+        datasets.create(attributes)
+
+        if own_config
+          label_config_versions.create_dataset_version(
+            attributes[:id], own_config, id: attributes[:label_config_version_id]
+          )
+        end
+
+        # The pointer was set on insert, not by a move: publish `applied` here.
+        label_config_versions.applied(
+          attributes[:label_config_version_id], dataset_id: attributes[:id], via: "dataset_created"
+        )
+
+        datasets.find(attributes[:id])
       end
     end
 
@@ -68,45 +108,52 @@ module Dataset
       datasets.transaction do
         old_dataset = datasets.find!(record.id)
         DeliveryDate.validate!(record.attributes, old_dataset.delivery_date)
-        datasets.update!(record.id, record.attributes)
 
-        if record.attributes.key?(:labeling_configuration)
-          old_ids = old_dataset.configured_category_ids
+        attributes = record.attributes
+        template_id = attributes[:label_config_template_id]
+        config = attributes[:labeling_configuration]
+        base_version_id = attributes[:base_version_id]
 
-          new_ids = Dataset::Record.new(record.attributes).configured_category_ids
-
-          removed_category_ids = old_ids - new_ids
-
-          added_ids = new_ids - old_ids
-
-          readded_category_ids =
-            if added_ids.any?
-              added_ids & annotations_system.distinct_annotation_categories(record.id)
-            else
-              []
-            end
-
-          changed = removed_category_ids | readded_category_ids
-
-          if changed.any?
-            # Flag the sweep in this request, so the response (and the first
-            # poll) already reports it before the async recompute starts.
-            datasets.no_event { datasets.update!(record.id, { syncing_stats: true, syncing_stats_at: Time.now }) }
-            datasets.labeling_configuration_updated(record.id, changed_category_ids: changed)
-          end
+        if template_id && config
+          raise Verse::Error::ValidationFailed,
+                "provide either label_config_template_id or labeling_configuration, not both"
         end
+
+        # A config input writes a version and moves the dataset onto it. A plain
+        # edit (rename) sends neither and writes no version.
+        if template_id || config
+          raise Verse::Error::ValidationFailed, "base_version_id is required" if base_version_id.nil?
+
+          label_config_versions.apply_dataset_config_input(
+            record.id, template_id: template_id, config: config, base_version_id: base_version_id
+          )
+        end
+
+        # The config is written as a version above, so it never reaches this
+        # update.
+        attributes.delete(:labeling_configuration)
+        attributes.delete(:label_config_template_id)
+        attributes.delete(:base_version_id)
+
+        datasets.update!(record.id, attributes)
 
         datasets.find!(record.id)
       end
     end
 
     def delete(id)
-      dataset = datasets.find!(id)
-      if %w[in_progress completed].include?(dataset.status)
-        raise Verse::Error::Unauthorized, "Unable to delete in progress or completed dataset"
-      end
+      datasets.transaction do
+        dataset = datasets.find!(id)
+        if %w[in_progress completed].include?(dataset.status)
+          raise Verse::Error::Unauthorized, "Unable to delete in progress or completed dataset"
+        end
 
-      datasets.delete!(id)
+        # Lock the rows the cascade will delete, bottom-up (annotation -> entry),
+        # so a delete can't deadlock with a save or a sweep batch.
+        annotations.lock_for_delete({ dataset_id: id })
+        entries.lock_for_delete({ dataset_id: id })
+        datasets.delete!(id)
+      end
     end
 
     def notify_dataset_completed(dataset_id)
@@ -140,14 +187,47 @@ module Dataset
       datasets.transaction do
         now = Time.now
 
+        # With labels, the copy rule decides whether the new dataset points at
+        # the source's template version or gets its own version holding a copy
+        # of the source's config. Without labels, it gets its own version 1 `{}`.
+        version_id = nil
+        config = {}
+
+        if with_labels
+          plan = label_config_versions.copy_rule(duping_dataset, target_modality: duping_dataset.modality)
+          if plan[:point]
+            version_id = plan[:point]
+          else
+            config = plan[:copy]
+          end
+        end
+
+        # The new dataset's own version id, generated here so the version is
+        # written by the version service (which publishes `created`) rather than
+        # by the dataset repository's insert.
+        own_version_id = version_id || UUIDv7.generate
+
+        # `duping_dataset.fields` carries the source's config and version
+        # pointer, which the new dataset must not inherit, plus sweep and
+        # submitted-count state that a fresh copy must not show.
+        fields = duping_dataset.fields.except(
+          :labeling_configuration,
+          :label_config_version_id,
+          :label_config_generation,
+          :syncing_stats,
+          :syncing_stats_at,
+          :entries_submitted_count
+        )
+
         dataset_id = datasets.create(
           {
-            **duping_dataset.fields,
+            **fields,
             delivery_date: nil,
             id: UUIDv7.generate,
             name: dataset_name || "#{duping_dataset.name} - duplicated",
             status: "pending",
-            labeling_configuration: with_labels ? duping_dataset.labeling_configuration : {},
+            labeling_configuration: config,
+            label_config_version_id: own_version_id,
             feedback_configuration: duping_dataset.feedback_configuration,
             entries_total_count: 0,
             entries_completed_count: 0,
@@ -156,6 +236,14 @@ module Dataset
             updated_at: now,
           }
         )
+
+        # The copy case writes the new dataset's own version 1; the point case
+        # reuses the source's template version. Either way the pointer was set on
+        # insert, so publish `applied` here.
+        unless version_id
+          label_config_versions.create_dataset_version(dataset_id, config, id: own_version_id)
+        end
+        label_config_versions.applied(own_version_id, dataset_id: dataset_id, via: "duplicated")
 
         dataset = datasets.find(dataset_id)
 

@@ -3,30 +3,46 @@
 require "spec_helper"
 
 RSpec.describe EntryStats::CoreStats do
-  def make_entry(annotations: [], config: {})
-    dataset = instance_double(Dataset::Record, labeling_configuration: config)
-    allow(dataset).to receive(:configured_category_ids).and_return(
-      config.each_value.flat_map do |tool_config|
-        next [] unless tool_config.is_a?(Hash)
-
-        Array(tool_config[:values]).filter_map { |v| v[:id] }
-      end
+  def make_entry(annotations: [], config: {}, version_id: "v1")
+    dataset = instance_double(
+      Dataset::Record,
+      labeling_configuration: config,
+      label_config_version_id: version_id
     )
     instance_double(Entry::Record, dataset: dataset, annotations: annotations)
   end
 
-  def make_annotation(category:, type: nil, deleted: false)
+  def make_annotation(
+    category:,
+    type: nil,
+    deleted: false,
+    issues: [],
+    has_errors: false,
+    checked: "v1"
+  )
     instance_double(
       Annotation::Record,
       category: category,
       shape_type: type,
-      deleted_at: deleted ? Time.now.utc : nil
+      deleted_at: deleted ? Time.now.utc : nil,
+      label_config_issues: issues,
+      label_config_has_errors: has_errors,
+      label_config_checked_version_id: checked
     )
   end
 
+  def issue(code)
+    { code: code, severity: :error, path: "x" }
+  end
+
   describe ".call" do
-    it "returns zero annotation count and no category keys when there are no annotations" do
-      expect(described_class.call(make_entry)).to eq("annotation.count" => "0", "orphan_category.count" => "0")
+    it "returns zero counts when there are no annotations" do
+      result = described_class.call(make_entry)
+
+      expect(result["annotation.count"]).to eq("0")
+      expect(result["label_config_issue.count"]).to eq("0")
+      expect(result["label_config_issue.unchecked.count"]).to eq("0")
+      expect(result["orphan_category.count"]).to eq("0")
     end
 
     context "with annotations and no labeling config" do
@@ -45,7 +61,15 @@ RSpec.describe EntryStats::CoreStats do
       it "skips annotations that have no category value" do
         annotations = [
           make_annotation(category: "cat"),
-          instance_double(Annotation::Record, category: nil, shape_type: nil, deleted_at: nil)
+          instance_double(
+            Annotation::Record,
+            category: nil,
+            shape_type: nil,
+            deleted_at: nil,
+            label_config_issues: [],
+            label_config_has_errors: false,
+            label_config_checked_version_id: "v1"
+          )
         ]
         result = described_class.call(make_entry(annotations: annotations))
 
@@ -54,89 +78,50 @@ RSpec.describe EntryStats::CoreStats do
       end
     end
 
-    context "with orphan categories (not in labeling configuration)" do
-      let(:config) do
-        {
-          "tool" => { values: [{ id: "cat" }, { id: "dog" }] }
-        }
-      end
-
-      it "counts annotations whose category is not in the config" do
+    context "with the stored check columns" do
+      it "counts flagged annotations, per-code issues and unchecked annotations" do
         annotations = [
-          make_annotation(category: "cat"),
-          make_annotation(category: "bird"),
-          make_annotation(category: "bird"),
-          make_annotation(category: "fish")
+          make_annotation(category: "cat", issues: [], has_errors: false),
+          make_annotation(category: "bird", issues: [issue(:unknown_category)], has_errors: true),
+          make_annotation(category: "fish", issues: [issue(:unknown_category)], has_errors: true),
+          make_annotation(category: "dog", issues: [], has_errors: false, checked: "old")
         ]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
+        result = described_class.call(make_entry(annotations: annotations))
 
-        # 2 bird annotations + 1 fish annotation; cat is configured
-        expect(result["orphan_category.count"]).to eq("3")
-      end
-
-      it "reports 0 when all annotation categories are in the config" do
-        annotations = [
-          make_annotation(category: "cat"),
-          make_annotation(category: "dog")
-        ]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
-
-        expect(result["orphan_category.count"]).to eq("0")
-      end
-
-      it "reports 0 when there are no annotations" do
-        result = described_class.call(make_entry(config: config))
-
-        expect(result["orphan_category.count"]).to eq("0")
-      end
-
-      it "does not count a configured-but-unused category as orphaned" do
-        annotations = [make_annotation(category: "cat")]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
-
-        expect(result["orphan_category.count"]).to eq("0")
-      end
-
-      it "counts each annotation individually, not just distinct categories" do
-        annotations = [
-          make_annotation(category: "bird"),
-          make_annotation(category: "bird"),
-          make_annotation(category: "bird")
-        ]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
-
-        expect(result["orphan_category.count"]).to eq("3")
-      end
-
-      it "excludes deleted annotations from the orphan count" do
-        annotations = [
-          make_annotation(category: "bird"),
-          make_annotation(category: "bird", deleted: true)
-        ]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
-
-        # only the non-deleted bird annotation counts
-        expect(result["orphan_category.count"]).to eq("1")
-      end
-
-      it "includes all annotations when there is no labeling configuration" do
-        annotations = [
-          make_annotation(category: "cat"),
-          make_annotation(category: "dog")
-        ]
-        result = described_class.call(make_entry(annotations: annotations, config: {}))
-
-        # No configured categories → both annotations are orphans
+        expect(result["label_config_issue.count"]).to eq("2")
+        expect(result["label_config_issue.unknown_category.count"]).to eq("2")
+        expect(result["label_config_issue.unchecked.count"]).to eq("1")
         expect(result["orphan_category.count"]).to eq("2")
       end
 
-      it "excludes annotations without a category value" do
+      it "counts warnings per code without flagging the annotation" do
         annotations = [
-          make_annotation(category: "bird"),
-          instance_double(Annotation::Record, category: nil, shape_type: nil, deleted_at: nil)
+          make_annotation(category: "cat", issues: [issue(:hidden_value)], has_errors: false)
         ]
-        result = described_class.call(make_entry(annotations: annotations, config: config))
+        result = described_class.call(make_entry(annotations: annotations))
 
+        expect(result["label_config_issue.count"]).to eq("0")
+        expect(result["label_config_issue.hidden_value.count"]).to eq("1")
+        expect(result["orphan_category.count"]).to eq("0")
+      end
+
+      it "reports 0 for every code when there are no issues" do
+        result = described_class.call(make_entry(annotations: [make_annotation(category: "cat")]))
+
+        expect(result["label_config_issue.unknown_tool.count"]).to eq("0")
+        expect(result["label_config_issue.unknown_category.count"]).to eq("0")
+      end
+
+      it "excludes deleted annotations from the issue counts" do
+        annotations = [
+          make_annotation(category: "bird", issues: [issue(:unknown_category)], has_errors: true),
+          make_annotation(
+            category: "bird", issues: [issue(:unknown_category)], has_errors: true, deleted: true
+          )
+        ]
+        result = described_class.call(make_entry(annotations: annotations))
+
+        expect(result["label_config_issue.count"]).to eq("1")
         expect(result["orphan_category.count"]).to eq("1")
       end
     end
@@ -183,7 +168,7 @@ RSpec.describe EntryStats::CoreStats do
         allow(PluginSystem::SystemShapes).to receive(:for_all).and_return(Set["idah-image:done-area"])
       end
 
-      it "excludes system-shape annotations from every count" do
+      it "excludes system-shape annotations from the annotation and shape counts" do
         config = { "idah-video:bounding-box" => { values: [{ id: "cat" }] } }
         annotations = [
           make_annotation(category: "cat", type: "idah-video:bounding-box"),
@@ -192,19 +177,25 @@ RSpec.describe EntryStats::CoreStats do
         result = described_class.call(make_entry(annotations: annotations, config: config))
 
         expect(result["annotation.count"]).to eq("1")
-        expect(result.keys.grep(/^category\./)).to be_empty
         expect(result["shape.bounding-box.count"]).to eq("1")
         expect(result["shape.done-area.count"]).to be_nil
-        expect(result["orphan_category.count"]).to eq("0")
       end
 
-      it "reports 0 orphans when only system-shape annotations are present" do
+      it "reports no counts when only system-shape annotations are present" do
         annotations = [make_annotation(category: "done_area", type: "idah-image:done-area")]
         result = described_class.call(make_entry(annotations: annotations))
 
         expect(result["annotation.count"]).to eq("0")
-        expect(result["orphan_category.count"]).to eq("0")
         expect(result.keys.none? { |k| k.start_with?("category.", "shape.") }).to be true
+      end
+
+      it "does not count system-shape annotations as unchecked" do
+        annotations = [
+          make_annotation(category: "done_area", type: "idah-image:done-area", checked: "old")
+        ]
+        result = described_class.call(make_entry(annotations: annotations))
+
+        expect(result["label_config_issue.unchecked.count"]).to eq("0")
       end
     end
 

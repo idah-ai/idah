@@ -76,7 +76,7 @@ RSpec.describe Exports::Options do
   end
 
   describe ".validate!" do
-    let(:general) { { include_medias: "none", completed_entries: true } }
+    let(:general) { { include_medias: "none", completed_entries: true, invalid_annotations: "exclude" } }
 
     it "fills in the defaults of the exporter's options" do
       expect(subject.validate!(schema, general)).to eq(
@@ -124,6 +124,11 @@ RSpec.describe Exports::Options do
 
     it "passes the general options through as they are" do
       expect(subject.validate!(Verse::Schema.empty, general)).to eq(general)
+    end
+
+    it "treats invalid_annotations as a general option" do
+      expect(subject.validate!(Verse::Schema.empty, { invalid_annotations: "exclude_entries" }))
+        .to eq({ invalid_annotations: "exclude_entries" })
     end
   end
 end

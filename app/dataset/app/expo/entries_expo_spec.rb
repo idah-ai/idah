@@ -684,7 +684,8 @@ RSpec.describe EntriesExpo, type: :exposition, database: true, as: :admin do
     it "accepts 100 Dataset IDs" do
       ids = Array.new(100) { UUIDv7.generate }
       entries.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           ids.map do |id|
             { id: id, project_id: project_id, modality: "video", labeling_configuration: "{}",
               workflow_configuration: "{}" }
@@ -1308,7 +1309,8 @@ RSpec.describe EntriesExpo, type: :exposition, database: true, as: :admin do
     it "accepts 100 Dataset IDs" do
       ids = Array.new(100) { UUIDv7.generate }
       entries.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           ids.map do |id|
             { id: id, project_id: project_id, modality: "video", labeling_configuration: "{}",
               workflow_configuration: "{}" }

@@ -1,0 +1,21 @@
+{
+  "_comment": [
+    "The display label for each label-configuration check issue code stored by",
+    "AnnotationValidator (label_config_issue.<code>.count). The single source of",
+    "the wording; the host module (app/frontend/src/lib/plugin/v2/utils/",
+    "label-config-issue-labels.ts) and each plugin's copy",
+    "(plugins/*/frontend/src/lib/utils/label-config-issue-labels.ts) keep a",
+    "TypeScript copy, and each copy has a test asserting it equals this file.",
+    "Runtime code never imports this file: Dockerfile.frontend copies only",
+    "app/frontend and Dockerfile.service copies only plugins/, so the build",
+    "cannot reach common/. Only tests read it."
+  ],
+  "unknown_tool": "Unknown tool",
+  "unknown_category": "Label not found",
+  "unknown_property": "Unknown property",
+  "type_mismatch": "Wrong value type",
+  "unknown_option": "Unknown option",
+  "out_of_range": "Out of range",
+  "missing_required": "Missing required value",
+  "hidden_value": "Hidden value (warning)"
+}

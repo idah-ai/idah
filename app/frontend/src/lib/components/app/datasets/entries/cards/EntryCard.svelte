@@ -35,13 +35,13 @@
   // Props
   interface Props {
     entry: EntryRecord;
-    orphanCategoryCount: number;
+    annotationErrorCount: number;
     today: Date;
     selectedEntryIds: string[];
     onRowSelect: (selectedId: string) => void;
     onEntryUpdated: () => void;
   }
-  let { entry, orphanCategoryCount, today, selectedEntryIds, onRowSelect, onEntryUpdated }: Props = $props();
+  let { entry, annotationErrorCount, today, selectedEntryIds, onRowSelect, onEntryUpdated }: Props = $props();
   let effectiveDeliveryDate = $derived(entry.delivery_date || entry.dataset?.delivery_date);
 
   let deliveryDateWarning = $derived(
@@ -507,7 +507,7 @@
       <!-- STATUS & ACTIONS -->
       <div>
         <div class="flex items-center gap-2">
-          <EntryAnnotationErrorBadge count={orphanCategoryCount} />
+          <EntryAnnotationErrorBadge count={annotationErrorCount} />
 
           {#if jobProgress < 1}
             <div class="flex flex-col gap-1">

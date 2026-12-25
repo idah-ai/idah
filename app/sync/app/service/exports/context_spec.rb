@@ -70,9 +70,9 @@ RSpec.describe Exports::Context do
     let(:dataset3) { double("Dataset3") }
 
     before do
-      allow(Exports::DatasetContext).to receive(:new).with(1, nil).and_return(dataset1)
-      allow(Exports::DatasetContext).to receive(:new).with(2, nil).and_return(dataset2)
-      allow(Exports::DatasetContext).to receive(:new).with(3, nil).and_return(dataset3)
+      allow(Exports::DatasetContext).to receive(:new).with(1, nil, options).and_return(dataset1)
+      allow(Exports::DatasetContext).to receive(:new).with(2, nil, options).and_return(dataset2)
+      allow(Exports::DatasetContext).to receive(:new).with(3, nil, options).and_return(dataset3)
     end
 
     it "returns an Enumerator" do
@@ -113,10 +113,10 @@ RSpec.describe Exports::Context do
     context "with entry_ids" do
       let(:context) { described_class.new(job, dataset_ids, options, %w[e1 e2]) }
 
-      it "passes entry_ids to each DatasetContext" do
-        expect(Exports::DatasetContext).to receive(:new).with(1, %w[e1 e2]).and_return(dataset1)
-        expect(Exports::DatasetContext).to receive(:new).with(2, %w[e1 e2]).and_return(dataset2)
-        expect(Exports::DatasetContext).to receive(:new).with(3, %w[e1 e2]).and_return(dataset3)
+      it "passes entry_ids and the options to each DatasetContext" do
+        expect(Exports::DatasetContext).to receive(:new).with(1, %w[e1 e2], options).and_return(dataset1)
+        expect(Exports::DatasetContext).to receive(:new).with(2, %w[e1 e2], options).and_return(dataset2)
+        expect(Exports::DatasetContext).to receive(:new).with(3, %w[e1 e2], options).and_return(dataset3)
 
         expect(context.datasets.to_a).to eq([dataset1, dataset2, dataset3])
       end

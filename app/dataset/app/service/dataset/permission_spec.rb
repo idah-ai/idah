@@ -128,6 +128,10 @@ RSpec.describe Dataset::Service, database: true do
     )
   }
 
+  # A config that passes the schema (each tool needs `values` and `properties`).
+  let(:valid_config) { { "tool" => { "values" => [], "properties" => [] } } }
+  let(:valid_config_sym) { { tool: { values: [], properties: [] } } }
+
   let(:update_data) do
     {
       data: {
@@ -137,7 +141,8 @@ RSpec.describe Dataset::Service, database: true do
           name: "Updated Dataset",
           modality: "image",
           labels: ["mouse", "deer"],
-          labeling_configuration: { status: "updated" },
+          labeling_configuration: valid_config,
+          base_version_id: dataset_repo.find!(first_dataset_id).label_config_version_id,
           workflow_configuration: { status: "updated" },
           project_id: first_project_id
         }
@@ -153,7 +158,7 @@ RSpec.describe Dataset::Service, database: true do
           name: "Created Dataset",
           modality: "image",
           labels: ["cat", "dog"],
-          labeling_configuration: { status: "created" },
+          labeling_configuration: valid_config,
           workflow_configuration: { status: "created" },
         },
         relationships: {
@@ -207,7 +212,7 @@ RSpec.describe Dataset::Service, database: true do
         expect(record.name).to eq "Created Dataset"
         expect(record.modality).to eq "image"
         expect(record.labels).to eq ["cat", "dog"]
-        expect(record.labeling_configuration).to eq({ status: "created" })
+        expect(record.labeling_configuration).to eq(valid_config_sym)
         expect(record.workflow_configuration).to eq({ status: "created" })
       end
 
@@ -217,7 +222,7 @@ RSpec.describe Dataset::Service, database: true do
         expect(record.name).to eq "Updated Dataset"
         expect(record.modality).to eq "image"
         expect(record.labels).to eq ["mouse", "deer"]
-        expect(record.labeling_configuration).to eq({ status: "updated" })
+        expect(record.labeling_configuration).to eq(valid_config_sym)
         expect(record.workflow_configuration).to eq({ status: "updated" })
       end
 
@@ -392,7 +397,7 @@ RSpec.describe Dataset::Service, database: true do
         expect(record.name).to eq "Created Dataset"
         expect(record.modality).to eq "image"
         expect(record.labels).to eq ["cat", "dog"]
-        expect(record.labeling_configuration).to eq({ status: "created" })
+        expect(record.labeling_configuration).to eq(valid_config_sym)
         expect(record.workflow_configuration).to eq({ status: "created" })
       end
 
@@ -402,7 +407,7 @@ RSpec.describe Dataset::Service, database: true do
         expect(record.name).to eq "Updated Dataset"
         expect(record.modality).to eq "image"
         expect(record.labels).to eq ["mouse", "deer"]
-        expect(record.labeling_configuration).to eq({ status: "updated" })
+        expect(record.labeling_configuration).to eq(valid_config_sym)
         expect(record.workflow_configuration).to eq({ status: "updated" })
       end
 

@@ -18,7 +18,8 @@
     setLabelConfigController,
     type LabelConfigController,
   } from "@/components/app/datasets/labels/label-config-controller.svelte";
-  import DuplicateConfigModal from "@/components/app/datasets/labels/overlays/duplicate-config-modal.svelte";
+  import { groupConfigKeys } from "@/components/app/datasets/labels/label-config-groups";
+  import ApplyToDatasetsModal from "@/components/app/datasets/labels/overlays/apply-to-datasets-modal.svelte";
   import DropdownMenus from "@/components/app/dropdown-menus/dropdown-menus.svelte";
   import Tooltips from "@/components/app/tooltips/tooltips.svelte";
   import { Button } from "@/components/ui/button";
@@ -42,11 +43,17 @@
     modalityLabel: string;
     controller: LabelConfigController;
     permission: { resource: Resource; scopes?: Scope[]; projectId?: string; minRole?: string };
-    /** Whether to show the "duplicate configuration to other datasets" affordance
-     *  (only meaningful when editing a dataset's config, not a template). */
-    allowDuplicateToDatasets?: boolean;
-    /** Current dataset id, used to exclude it from the duplicate-to-datasets target list. */
+    /** Whether to show the "apply this version to other datasets" affordance
+     *  (only meaningful when the dataset is on the latest version of a shared
+     *  template, not on its own config). */
+    applyToDatasetsVersionId?: string | null;
+    /** The template this dataset is on, so the apply modal's "select all" can
+     *  target the datasets already on that template. */
+    applyToDatasetsTemplateId?: string | null;
+    /** Current dataset id, used to exclude it from the apply-to-datasets target list. */
     datasetId?: string;
+    /** Render the config without any editing affordances (e.g. viewing an old version). */
+    readonly?: boolean;
   }
   let {
     modality,
@@ -55,8 +62,10 @@
     modalityLabel,
     controller,
     permission,
-    allowDuplicateToDatasets = false,
+    applyToDatasetsVersionId = null,
+    applyToDatasetsTemplateId = null,
     datasetId,
+    readonly = false,
   }: Props = $props();
 
   // Share the controller instance with descendants (CategoryTree reads its orderMap).
@@ -65,37 +74,16 @@
   let labelConfig = $derived(controller.labelConfig);
 
   // Variables
-  let duplicating = $state(false);
-  let openDuplicateConfigModal = $state(false);
+  let openApplyToDatasetsModal = $state(false);
   // Selection lives in the controller so load()/apply() can point it at the
   // first shape (e.g. after applying a template).
   let selectedLabelConfig = $derived(labelConfig[controller.selectedConfigKey] ?? null);
 
   let orderedConfigKeys = $derived(controller.getOrderedConfigKeys(labelConfig));
 
-  /** Group label for a config key: "Shapes", "Tagging", or null for unknown. */
-  function getConfigGroupLabel(labelConfigKey: string): string | null {
-    if (labelConfigKey === "entry:root") return "Tagging";
-    const shapeKey = labelConfigKey.split(":").slice(1).join(":");
-    if (shapeKey in shapes) return "Shapes";
-    if (shapeKey in tagging) return "Tagging";
-    return null;
-  }
-
-  /** Config keys grouped by their section, preserving display order. */
-  let orderedConfigGroups = $derived.by(() => {
-    const groups: Array<{ group: string | null; keys: string[] }> = [];
-    for (const key of orderedConfigKeys) {
-      const group = getConfigGroupLabel(key);
-      const last = groups[groups.length - 1];
-      if (last && last.group === group) {
-        last.keys.push(key);
-      } else {
-        groups.push({ group, keys: [key] });
-      }
-    }
-    return groups;
-  });
+  /** Config keys grouped by their section (one group per section, in the order
+   *  the sections first appear). */
+  let orderedConfigGroups = $derived(groupConfigKeys(orderedConfigKeys, shapes, tagging));
 
   /** Drag-and-drop reorder state for the shape (configuration) list. */
   let shapeDragState = $state<{
@@ -324,43 +312,39 @@
         <CardTitle>Configurations</CardTitle>
         <CardDescription class="text-xs">Select a label configuration to manage</CardDescription>
 
-        <Can
-          action="update"
-          resource={permission.resource}
-          scopes={permission.scopes}
-          projectId={permission.projectId}
-          minRole={permission.minRole}
-        >
-          <CardAction>
-            {#if allowDuplicateToDatasets}
-              <Tooltips align="center">
-                {#snippet trigger()}
-                  <Button
-                    variant="secondary"
-                    size="icon-sm"
-                    loading={duplicating}
-                    loadingLabel="Duplicating"
-                    onclick={() => (openDuplicateConfigModal = true)}
-                  >
-                    <CopyIcon />
+        {#if !readonly}
+          <Can
+            action="update"
+            resource={permission.resource}
+            scopes={permission.scopes}
+            projectId={permission.projectId}
+            minRole={permission.minRole}
+          >
+            <CardAction>
+              {#if applyToDatasetsVersionId}
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button variant="secondary" size="icon-sm" onclick={() => (openApplyToDatasetsModal = true)}>
+                      <CopyIcon />
+                    </Button>
+                  {/snippet}
+
+                  {#snippet content()}
+                    Apply this version to other datasets
+                  {/snippet}
+                </Tooltips>
+              {/if}
+
+              <DropdownMenus menus={labelConfigMenus} align="end">
+                {#snippet trigger({ props })}
+                  <Button {...props} variant="secondary" size="icon-sm">
+                    <PlusIcon />
                   </Button>
                 {/snippet}
-
-                {#snippet content()}
-                  Duplicate configurations to other datasets
-                {/snippet}
-              </Tooltips>
-            {/if}
-
-            <DropdownMenus menus={labelConfigMenus} align="end">
-              {#snippet trigger({ props })}
-                <Button {...props} variant="secondary" size="icon-sm">
-                  <PlusIcon />
-                </Button>
-              {/snippet}
-            </DropdownMenus>
-          </CardAction>
-        </Can>
+              </DropdownMenus>
+            </CardAction>
+          </Can>
+        {/if}
       </CardHeader>
 
       <CardContent class="flex flex-col gap-2">
@@ -390,29 +374,31 @@
               ondragleave={shapeDrag.leave}
               ondrop={(e) => shapeDrag.drop(e, labelConfigKey)}
             >
-              <Can
-                action="update"
-                resource={permission.resource}
-                scopes={permission.scopes}
-                projectId={permission.projectId}
-                minRole={permission.minRole}
-              >
-                <span
-                  role="button"
-                  tabindex="-1"
-                  aria-label="Drag to reorder configuration"
-                  draggable="true"
-                  class="shrink-0 cursor-grab opacity-0 transition-opacity duration-200 group-hover/shape:opacity-100 active:cursor-grabbing"
-                  ondragstart={(e) => {
-                    e.dataTransfer?.setData("text/plain", labelConfigKey);
-                    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-                    shapeDrag.start(labelConfigKey);
-                  }}
-                  ondragend={shapeDrag.end}
+              {#if !readonly}
+                <Can
+                  action="update"
+                  resource={permission.resource}
+                  scopes={permission.scopes}
+                  projectId={permission.projectId}
+                  minRole={permission.minRole}
                 >
-                  <GripVerticalIcon class="text-muted-foreground size-4" />
-                </span>
-              </Can>
+                  <span
+                    role="button"
+                    tabindex="-1"
+                    aria-label="Drag to reorder configuration"
+                    draggable="true"
+                    class="shrink-0 cursor-grab opacity-0 transition-opacity duration-200 group-hover/shape:opacity-100 active:cursor-grabbing"
+                    ondragstart={(e) => {
+                      e.dataTransfer?.setData("text/plain", labelConfigKey);
+                      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+                      shapeDrag.start(labelConfigKey);
+                    }}
+                    ondragend={shapeDrag.end}
+                  >
+                    <GripVerticalIcon class="text-muted-foreground size-4" />
+                  </span>
+                </Can>
+              {/if}
 
               <Button
                 variant={isSelect ? "default" : "secondary"}
@@ -447,20 +433,22 @@
                   </Tooltips>
                 {/if}
 
-                <DropdownMenus menus={getLabelConfigActionMenus(labelConfigKey)} align="end">
-                  {#snippet trigger({ props })}
-                    <Button
-                      {...props}
-                      variant="ghost"
-                      size="icon-sm"
-                      class={cn("ml-auto opacity-0 transition-opacity duration-200 group-hover:opacity-100 ", {
-                        "opacity-100": props["data-state"] === "open",
-                      })}
-                    >
-                      <EllipsisVerticalIcon />
-                    </Button>
-                  {/snippet}
-                </DropdownMenus>
+                {#if !readonly}
+                  <DropdownMenus menus={getLabelConfigActionMenus(labelConfigKey)} align="end">
+                    {#snippet trigger({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon-sm"
+                        class={cn("ml-auto opacity-0 transition-opacity duration-200 group-hover:opacity-100 ", {
+                          "opacity-100": props["data-state"] === "open",
+                        })}
+                      >
+                        <EllipsisVerticalIcon />
+                      </Button>
+                    {/snippet}
+                  </DropdownMenus>
+                {/if}
               </Button>
             </div>
           {/each}
@@ -487,7 +475,7 @@
         </CardDescription>
 
         <CardAction>
-          {#if hasAtLeastOneCategory}
+          {#if !readonly && hasAtLeastOneCategory}
             <Button size="sm" onclick={() => addCategory()}>
               <PlusIcon />
               New Category
@@ -506,6 +494,7 @@
             onChangeSelectableCategory={changeSelectableCategory}
             onRemoveCategory={removeCategory}
             onReorderCategory={reorderCategory}
+            {readonly}
           />
         {:else}
           <ResponseBlock
@@ -527,7 +516,7 @@
         </CardDescription>
 
         <CardAction>
-          {#if hasAtLeastOneProperty}
+          {#if !readonly && hasAtLeastOneProperty}
             {@render AddNewPropertyButton()}
           {/if}
         </CardAction>
@@ -543,6 +532,7 @@
               visibilityErrors={controller.getPropertyVisibilityErrors(controller.selectedConfigKey, property.id)}
               onSetProperty={setProperty}
               onRemoveProperty={removeProperty}
+              {readonly}
             />
           {:else}
             <ResponseBlock
@@ -552,7 +542,9 @@
               size="sm"
             >
               {#snippet actions()}
-                {@render AddNewPropertyButton()}
+                {#if !readonly}
+                  {@render AddNewPropertyButton()}
+                {/if}
               {/snippet}
             </ResponseBlock>
           {/each}
@@ -576,6 +568,13 @@
   </Button>
 {/snippet}
 
-{#if allowDuplicateToDatasets}
-  <DuplicateConfigModal action="create" {labelConfig} {modality} {datasetId} bind:open={openDuplicateConfigModal} />
+{#if applyToDatasetsVersionId}
+  <ApplyToDatasetsModal
+    action="create"
+    versionId={applyToDatasetsVersionId}
+    {modality}
+    {datasetId}
+    templateId={applyToDatasetsTemplateId ?? undefined}
+    bind:open={openApplyToDatasetsModal}
+  />
 {/if}

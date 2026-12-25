@@ -90,4 +90,19 @@ RSpec.describe LabelConfigTemplatesExpo, type: :exposition, as: :system do
 
     expect(last_response.status).to eq 204
   end
+
+  it "unarchives a template" do
+    expect(service).to receive(:unarchive).with(1).and_return(template_record)
+    post "/label_config_templates/1/unarchive"
+
+    expect(last_response.status).to eq 200
+    expect(deserialize(JSON.parse(last_response.body, symbolize_names: true)).id).to eq "1"
+  end
+
+  it "allows the versions include" do
+    expect(service).to receive(:show).with(1, included: ["versions"]).and_return(template_record)
+    get "/label_config_templates/1?included[]=versions"
+
+    expect(last_response.status).to eq 200
+  end
 end

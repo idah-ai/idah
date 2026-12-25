@@ -1,38 +1,61 @@
 <script lang="ts">
-  import { ArrowDownIcon, GalleryVerticalEndIcon, SaveIcon, Trash2Icon } from "@lucide/svelte";
+  import {
+    ArchiveIcon,
+    ArchiveRestoreIcon,
+    ArrowDownIcon,
+    GalleryVerticalEndIcon,
+    PlusIcon,
+    SaveIcon,
+  } from "@lucide/svelte";
 
   import * as Sheet from "$lib/components/ui/sheet";
   import ResponseBlock from "@/components/app/blocks/response-block.svelte";
   import DatasetModalityBadge from "@/components/app/datasets/badges/DatasetModalityBadge.svelte";
   import LabelConfigEditor from "@/components/app/datasets/labels/label-config-editor.svelte";
+  import LabelConfigVersionsPanel from "@/components/app/datasets/labels/label-config-versions-panel.svelte";
+  import ApplyToDatasetsModal from "@/components/app/datasets/labels/overlays/apply-to-datasets-modal.svelte";
+  import LabelConfigTemplateSaveModal from "@/components/app/datasets/labels/overlays/LabelConfigTemplateSaveModal.svelte";
   import EditableTextField from "@/components/app/forms/fields/editable-text/EditableTextField.svelte";
   import SingleSelectDatasourceField from "@/components/app/forms/fields/select/single/single-select-datasource-field.svelte";
+  import Tooltips from "@/components/app/tooltips/tooltips.svelte";
+  import Badge from "@/components/ui/badge/badge.svelte";
   import Button from "@/components/ui/button/button.svelte";
+  import Label from "@/components/ui/label/label.svelte";
+  import Switch from "@/components/ui/switch/switch.svelte";
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+  import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
   import { LabelConfigController } from "@/components/app/datasets/labels/label-config-controller.svelte";
   import { showConfirmModal } from "@/components/app/overlays/modals/confirm-modal.service.svelte";
   import { confirmModalResult } from "@/components/app/overlays/modals/confirm-modal.types";
   import { showToast } from "@/components/ui/toast/index.svelte";
+  import { DatasetRecord, datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import {
     labelConfigTemplateDataSource,
     LabelConfigTemplateRecord,
   } from "@/data/model/dataset/label-config-template/record";
+  import {
+    labelConfigVersionDataSource,
+    LabelConfigVersionRecord,
+  } from "@/data/model/dataset/label-config-version/record";
   import { pluginsBackendDataSource } from "@/data/model/setting/plugin/record";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
   import { refetches } from "@/utils/refetch";
 
   import type { ModalityShapes, ModalityTagging } from "@/data/model/setting/plugin/types";
-  import type { IConfig } from "@/plugin/v2/types";
   import type { Resource, Scope } from "@/security/types";
 
   interface Props {
     open: boolean;
     /** Dataset modality used to scope the template picker to matching templates. */
     datasetModality: string;
-    onApply?: (config: IConfig) => void;
-    onMutated?: (templates: LabelConfigTemplateRecord[]) => void;
+    organizationId: number | string;
+    /** Called after a mutation, so the host (the template menu) reloads its list. */
+    onMutated?: () => void;
+    /** Called when the sheet closes, so the host can refresh its own data. */
+    onClosed?: () => void;
   }
-  let { open = $bindable(), datasetModality, onApply, onMutated }: Props = $props();
+  let { open = $bindable(), datasetModality, organizationId, onMutated, onClosed }: Props = $props();
 
   const resource: Resource = "dataset:label_config_templates";
   const permission: { resource: Resource; scopes: Scope[] } = {
@@ -43,29 +66,50 @@
   const controller = new LabelConfigController();
   let selectedTemplateId = $state<string | null>(null);
   let selectedTemplateName = $state<string>("");
+  let selectedTemplate = $state<LabelConfigTemplateRecord | null>(null);
   let modality = $state("");
   let shapes = $state<ModalityShapes>({});
   let tagging = $state<ModalityTagging>({});
   let modalityLabel = $state("");
   let saving = $state(false);
+  let applying = $state(false);
   let loaded = $state(false);
   let templates = $state<LabelConfigTemplateRecord[]>([]);
+  let createModalOpen = $state(false);
+  let applyToDatasetsOpen = $state(false);
+  let showArchived = $state(false);
+  // The selected tab in the editor area.
+  let activeTab = $state("configuration");
+  // The datasets on the template's older versions, to preselect in the apply modal.
+  let datasetsOnOlderVersions = $state<DatasetRecord[]>([]);
 
   const isSelected = $derived(selectedTemplateId !== null);
   const templatesIsEmpty = $derived(templates.length === 0);
+  const versions = $derived<LabelConfigVersionRecord[]>(
+    [...(selectedTemplate?.versions ?? [])].sort((a, b) => b.version - a.version),
+  );
+  const latestVersion = $derived(versions[0] ?? null);
+  const latestInvalid = $derived((selectedTemplate?.label_config_schema_errors?.length ?? 0) > 0);
+  const archived = $derived(selectedTemplate?.archived ?? false);
 
-  /** Templates carry no modality field; derive it from the config keys
-   *  ("{modality}:{shapeKey}"), ignoring the special "entry:*" keys. */
-  function deriveModality(config: IConfig): string {
-    const key = Object.keys(config).find((k) => !k.startsWith("entry:"));
-    return key ? key.split(":")[0] : "";
-  }
+  // Notify the host when the sheet closes so it can refresh (e.g. the dataset
+  // page re-reads the dataset and shows the "newer version" alert).
+  let wasOpen = false;
+  $effect(() => {
+    if (wasOpen && !open) onClosed?.();
+    wasOpen = open;
+  });
 
   async function loadTemplates() {
     try {
       const res = await labelConfigTemplateDataSource.list({
-        fields: { [LabelConfigTemplateRecord.type]: ["name"] },
-        filters: { modality: datasetModality },
+        fields: { [LabelConfigTemplateRecord.type]: ["name", "latest_version"] },
+        filters: {
+          modality: datasetModality,
+          organization_id: organizationId,
+          ...(showArchived ? { archived: true } : {}),
+        },
+        noCache: true,
       });
       templates = res.data;
     } catch (error) {
@@ -75,20 +119,43 @@
 
   async function refreshSheetData() {
     await loadTemplates();
-    onMutated?.(templates);
+    onMutated?.();
     if (selectedTemplateId) await loadTemplate(selectedTemplateId);
   }
 
+  /** The datasets on the template that are behind its latest version, to preselect in the apply modal. */
+  async function loadDatasetsOnOlderVersions(templateId: string) {
+    const res = await datasetsBackendDataSource.list({
+      fields: {
+        [DatasetRecord.type]: ["id", "name", "label_config_version_id", "label_config_newer_version_available"],
+      },
+      filters: { label_config_template_id: templateId },
+      sort: ["name"],
+      noCache: true,
+    });
+    datasetsOnOlderVersions = res.data.filter((dataset) => dataset.label_config_newer_version_available);
+  }
+
   async function loadTemplate(id: string | number | null) {
-    selectedTemplateId = id === null ? null : String(id);
+    const nextId = id === null ? null : String(id);
+    // Switching template resets the editor area; a same-template reload (save,
+    // archive) keeps the current tab.
+    if (nextId !== selectedTemplateId) {
+      activeTab = "configuration";
+    }
+    selectedTemplateId = nextId;
     loaded = false;
     if (selectedTemplateId === null) return;
 
     try {
-      const res = await labelConfigTemplateDataSource.get(selectedTemplateId);
+      const res = await labelConfigTemplateDataSource.get(selectedTemplateId, {
+        included: ["versions"],
+        noCache: true,
+      });
+      selectedTemplate = res.data;
       selectedTemplateName = res.data.name;
       controller.load(res.data.labeling_configuration);
-      modality = deriveModality(res.data.labeling_configuration);
+      modality = res.data.modality;
       if (modality) {
         const showModalityRes = await pluginsBackendDataSource.showModality(modality);
         shapes = showModalityRes.shapes;
@@ -99,16 +166,15 @@
         tagging = {};
         modalityLabel = "";
       }
+      await loadDatasetsOnOlderVersions(selectedTemplateId);
       loaded = true;
     } catch (error) {
       showActionFailedToast(error);
-    } finally {
-      //
     }
   }
 
   async function saveChanges() {
-    if (!selectedTemplateId) return;
+    if (!selectedTemplateId || !latestVersion) return;
     if (controller.hasVisibilityErrors) {
       showToast.error({
         title: "Fix visibility conditions",
@@ -119,16 +185,19 @@
 
     saving = true;
     try {
-      const cleaned = controller.getCleanedConfig();
-      await labelConfigTemplateDataSource.update(selectedTemplateId, {
-        attributes: {
-          name: selectedTemplateName,
-          labeling_configuration: cleaned,
+      await labelConfigVersionDataSource.create(
+        {
+          attributes: {
+            template_id: Number(selectedTemplateId),
+            base_version_id: latestVersion.id,
+            labeling_configuration: controller.getCleanedConfig(),
+          },
         },
-      });
-      controller.markSaved(cleaned);
+        { showErrorToast: false },
+      );
       $refetches.labelConfigTemplates.list = new Date();
-      showToast.success({ title: "Template updated", description: "The changes have been saved." });
+      showToast.success({ title: "Template updated", description: "A new version has been saved." });
+      await loadTemplate(selectedTemplateId);
     } catch (error) {
       showActionFailedToast(error);
     } finally {
@@ -150,21 +219,20 @@
     }
   }
 
-  async function confirmDeleteTemplate(): Promise<void> {
+  async function archiveTemplate() {
+    if (!selectedTemplateId) return;
     const templateId = selectedTemplateId;
-    if (!templateId) return;
 
     await showConfirmModal({
-      title: "Delete Template",
-      description: `Are you sure you want to delete this template "${selectedTemplateName}"? This action cannot be undone.`,
-      confirmLabel: "Yes, Delete",
+      title: "Archive Template",
+      description: `Are you sure you want to archive this template "${selectedTemplateName}"? Datasets on it keep working; it can be unarchived.`,
+      confirmLabel: "Yes, Archive",
       onConfirm: async () => {
         try {
           await labelConfigTemplateDataSource.delete(templateId);
-          selectedTemplateId = null;
-          loaded = false;
           $refetches.labelConfigTemplates.list = new Date();
-          showToast.success({ title: "Template deleted", description: "The template has been deleted." });
+          showToast.success({ title: "Template archived" });
+          await loadTemplate(templateId);
         } catch (error) {
           showActionFailedToast(error);
           return confirmModalResult.KeepOpen;
@@ -173,13 +241,22 @@
     });
   }
 
-  async function applyTemplate() {
-    if (controller.hasUnsavedChanges) {
-      await saveChanges();
-      if (controller.hasUnsavedChanges) return; // save failed, keep the sheet open to retry
+  async function unarchiveTemplate() {
+    if (!selectedTemplateId) return;
+    try {
+      await labelConfigTemplateDataSource.unarchive(selectedTemplateId);
+      $refetches.labelConfigTemplates.list = new Date();
+      showToast.success({ title: "Template unarchived" });
+      await loadTemplate(selectedTemplateId);
+    } catch (error) {
+      showActionFailedToast(error);
     }
-    onApply?.(controller.getCleanedConfig());
-    open = false;
+  }
+
+  /** Move datasets onto the latest version: pick targets, those on older versions preselected. */
+  function applyLatest() {
+    if (!latestVersion || latestInvalid) return;
+    applyToDatasetsOpen = true;
   }
 </script>
 
@@ -196,7 +273,7 @@
     dataSource={labelConfigTemplateDataSource}
     listOptions={{
       sort: ["name", "created_at"],
-      filters: { modality: datasetModality },
+      filters: { modality: datasetModality, ...(showArchived ? { archived: true } : {}) },
     }}
     value={selectedTemplateId}
     onSelected={loadTemplate}
@@ -205,19 +282,29 @@
 
 <Sheet.Root bind:open>
   <Sheet.Content class="max-w-[85vw] min-w-[85vw]">
-    <Sheet.Header class="flex-row items-center gap-4">
-      {#key $refetches.labelConfigTemplates.list}
+    <Sheet.Header class="flex-row items-center gap-4 pr-12">
+      {#key `${$refetches.labelConfigTemplates.list}-${showArchived}`}
         {@render SingleSelectTemplateField()}
       {/key}
 
       <DatasetModalityBadge modality={datasetModality} />
+
+      <div class="flex items-center gap-2">
+        <Switch id="show-archived" checked={showArchived} onCheckedChange={(checked) => (showArchived = checked)} />
+        <Label for="show-archived">Show archived</Label>
+      </div>
+
+      <Button class="ml-auto" variant="outline" onclick={() => (createModalOpen = true)}>
+        <PlusIcon />
+        New Template
+      </Button>
     </Sheet.Header>
 
     {#key $refetches.labelConfigTemplates.list}
       {#await refreshSheetData() then}
         <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-          {#if isSelected && loaded}
-            <section class="flex items-center">
+          {#if isSelected && loaded && selectedTemplate}
+            <section class="flex items-center gap-4">
               <EditableTextField
                 inputClass="min-w-80"
                 value={selectedTemplateName}
@@ -225,56 +312,150 @@
                 placeholder="Untitled"
               />
 
-              <div class="ml-auto flex items-center gap-4">
-                <Button variant="destructive-outline" disabled={!loaded} onclick={confirmDeleteTemplate}>
-                  <Trash2Icon />
-                  Delete
-                </Button>
+              {#if latestVersion}
+                <Badge variant="outline">v{latestVersion.version}</Badge>
+              {/if}
 
-                <Button
-                  variant="outline"
-                  loading={saving}
-                  loadingLabel="Saving"
-                  disabled={!loaded || !controller.hasUnsavedChanges || controller.hasVisibilityErrors}
-                  onclick={saveChanges}
-                >
-                  <SaveIcon />
-                  {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
-                </Button>
+              {#if archived}
+                <Badge variant="secondary">Archived</Badge>
+              {/if}
 
-                <Button disabled={!loaded} loading={saving} loadingLabel="Saving" onclick={applyTemplate}>
-                  <ArrowDownIcon />
-                  Apply This Template
-                </Button>
+              <div class="ml-auto flex items-center gap-2">
+                {#if archived}
+                  <Button variant="outline" onclick={unarchiveTemplate}>
+                    <ArchiveRestoreIcon />
+                    Unarchive
+                  </Button>
+                {:else}
+                  <Button variant="destructive-outline" onclick={archiveTemplate}>
+                    <ArchiveIcon />
+                    Archive
+                  </Button>
+                {/if}
+
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button
+                      variant="outline"
+                      loading={saving}
+                      loadingLabel="Saving"
+                      disabled={!loaded || !controller.hasUnsavedChanges || controller.hasVisibilityErrors}
+                      onclick={saveChanges}
+                    >
+                      <SaveIcon />
+                      {controller.hasUnsavedChanges ? "Save Changes" : "Saved"}
+                    </Button>
+                  {/snippet}
+
+                  {#snippet content()}Update template{/snippet}
+                </Tooltips>
+
+                <Tooltips align="center">
+                  {#snippet trigger()}
+                    <Button
+                      disabled={!loaded || latestInvalid || archived}
+                      loading={applying}
+                      loadingLabel="Applying"
+                      onclick={applyLatest}
+                    >
+                      <ArrowDownIcon />
+                      Apply Latest to Datasets
+                    </Button>
+                  {/snippet}
+
+                  {#snippet content()}Apply this template's latest version to datasets on it{/snippet}
+                </Tooltips>
               </div>
             </section>
-          {/if}
 
-          <section class="h-full">
-            {#if loaded}
-              <LabelConfigEditor {modality} {shapes} {tagging} {modalityLabel} {controller} {permission} />
-            {:else}
-              <div class="flex h-full items-center justify-center">
-                <ResponseBlock
-                  icon={GalleryVerticalEndIcon}
-                  title={templatesIsEmpty ? "No Templates Yet" : "No Template Selected"}
-                  description={templatesIsEmpty
-                    ? "You haven't created any label config templates. Build a configuration, then use “Save as a template to reuse it across datasets."
-                    : "Select a label configuration template to view, edit, or apply it."}
-                >
-                  {#snippet actions()}
-                    {#if !templatesIsEmpty}
-                      {#key $refetches.labelConfigTemplates.list}
-                        {@render SingleSelectTemplateField()}
-                      {/key}
-                    {/if}
-                  {/snippet}
-                </ResponseBlock>
-              </div>
+            {#if latestInvalid}
+              <Alert variant="destructive">
+                <AlertTitle>This template's latest version fails the schema</AlertTitle>
+                <AlertDescription>
+                  <ul class="list-disc pl-4">
+                    {#each selectedTemplate.label_config_schema_errors as error (error)}
+                      <li>{error}</li>
+                    {/each}
+                  </ul>
+                  Fix the config and save a new version before applying it.
+                </AlertDescription>
+              </Alert>
             {/if}
-          </section>
+
+            <Tabs bind:value={activeTab} class="flex h-full min-h-0 flex-col gap-4">
+              <TabsList class="w-fit">
+                <TabsTrigger value="configuration">Configuration</TabsTrigger>
+                <TabsTrigger value="versions">Versions</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="configuration" class="min-h-0 flex-1">
+                <LabelConfigEditor {modality} {shapes} {tagging} {modalityLabel} {controller} {permission} />
+              </TabsContent>
+
+              <TabsContent value="versions" class="min-h-0 flex-1">
+                {#key selectedTemplateId}
+                  <LabelConfigVersionsPanel
+                    {versions}
+                    {modality}
+                    {shapes}
+                    {tagging}
+                    {modalityLabel}
+                    {permission}
+                    active={activeTab === "versions"}
+                  />
+                {/key}
+              </TabsContent>
+            </Tabs>
+          {:else}
+            <div class="flex h-full items-center justify-center">
+              <ResponseBlock
+                icon={GalleryVerticalEndIcon}
+                title={templatesIsEmpty ? "No Templates Yet" : "No Template Selected"}
+                description={templatesIsEmpty
+                  ? "You haven't created any label config templates. Build a configuration, then use “Save as a template” to reuse it across datasets."
+                  : "Select a label configuration template to view, edit, or apply it."}
+              >
+                {#snippet actions()}
+                  {#if !templatesIsEmpty}
+                    {#key $refetches.labelConfigTemplates.list}
+                      {@render SingleSelectTemplateField()}
+                    {/key}
+                  {/if}
+                {/snippet}
+              </ResponseBlock>
+            </div>
+          {/if}
         </div>
       {/await}
     {/key}
   </Sheet.Content>
 </Sheet.Root>
+
+<LabelConfigTemplateSaveModal
+  title="Template"
+  action="create"
+  config={{}}
+  modality={datasetModality}
+  {organizationId}
+  bind:open={createModalOpen}
+  onSaved={async (template) => {
+    $refetches.labelConfigTemplates.list = new Date();
+    await loadTemplates();
+    await loadTemplate(template.id);
+  }}
+/>
+
+{#if latestVersion && selectedTemplate}
+  <ApplyToDatasetsModal
+    action="create"
+    versionId={latestVersion.id}
+    modality={selectedTemplate.modality}
+    preselected={datasetsOnOlderVersions}
+    templateId={selectedTemplateId ?? undefined}
+    bind:open={applyToDatasetsOpen}
+    onApplied={async () => {
+      await loadTemplate(selectedTemplateId);
+      onMutated?.();
+    }}
+  />
+{/if}

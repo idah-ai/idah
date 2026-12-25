@@ -1,6 +1,8 @@
 import { field, Record, RecordFactory, type } from "@/data/model/Record";
 import { createBackendDataSource } from "@/data/BackendDataSource";
 
+import type { ILabelConfigVersionLabel } from "@/plugin/v2/types";
+
 /** One change entry: [op, path, old, new] as recorded by the backend. */
 export type AnnotationChangeEntry = ["+" | "-" | "~", string, unknown, unknown];
 
@@ -15,6 +17,9 @@ export class AnnotationChangeRecord extends Record {
   @field() public op!: "baseline" | "created" | "updated" | "deleted" | "restored";
   @field() public version!: number;
   @field() public changes!: AnnotationChangeEntry[];
+
+  /** The label-config versions this row references, resolved by the backend. */
+  @field() public label_config_versions!: { [id: string]: ILabelConfigVersionLabel } | null;
 
   @field() public changed_at!: Date;
 }

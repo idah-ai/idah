@@ -69,7 +69,15 @@ describe("createChangesAdapter", () => {
         filters: { entry_id: entryId },
         sort: ["-changed_at"],
         fields: {
-          "dataset:annotation_changes": ["annotation_id", "account_id", "account_email", "op", "version", "changed_at"],
+          "dataset:annotation_changes": [
+            "annotation_id",
+            "account_id",
+            "account_email",
+            "op",
+            "version",
+            "changed_at",
+            "label_config_versions",
+          ],
         },
         count: true,
         noCache: true,

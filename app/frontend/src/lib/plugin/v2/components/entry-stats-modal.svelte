@@ -90,13 +90,14 @@
         rows: {
           label: string;
           sortKey: string;
+          order?: number;
           value: string;
           tags?: IStatTag[];
         }[];
       }
     >();
 
-    for (const { key, value, section, sectionHeader, unitHeader, label, tags } of stats) {
+    for (const { key, value, section, sectionHeader, unitHeader, label, order, tags } of stats) {
       if (section === "time") continue; // rendered via timeGroups
       const rest = key.split(".").slice(1);
       const rowLabel = label ?? humanizeKey(rest, unitHeader ?? "");
@@ -104,13 +105,19 @@
       if (!map.has(section)) {
         map.set(section, { header: sectionHeader ?? humanizeKey([section]), unitHeader, rows: [] });
       }
-      map.get(section)!.rows.push({ label: rowLabel, sortKey: rest.join("."), value, tags });
+      map.get(section)!.rows.push({ label: rowLabel, sortKey: rest.join("."), order, value, tags });
     }
 
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, group]) => {
-        const rows = group.rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        // Rows with an explicit `order` come first, in that order (the label
+        // config rows); the rest keep the alphabetical-by-key order.
+        const rows = group.rows.sort(
+          (a, b) =>
+            (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
+            a.sortKey.localeCompare(b.sortKey),
+        );
         return {
           section: group.header,
           unitHeader: group.unitHeader,

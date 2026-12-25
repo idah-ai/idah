@@ -63,6 +63,8 @@ jobs:
           filters: |
             frontend:
               - added|modified: '${{ env.FRONTEND_DIR }}/**'
+              # The frontend unit tests read the shared label-config cases.
+              - '${{ env.COMMON_DIR }}/data/**'
             iam:
               - added|modified: '${{ env.IAM_DIR }}/**'
               - '${{ env.COMMON_DIR }}/**'

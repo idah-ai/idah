@@ -16,7 +16,15 @@ import { annotationsBackendDataSource, AnnotationRecord } from "@/data/model/dat
 
 // Sparse fieldset: headers only, no `changes` payload.
 const HEADER_FIELDS = {
-  "dataset:annotation_changes": ["annotation_id", "account_id", "account_email", "op", "version", "changed_at"],
+  "dataset:annotation_changes": [
+    "annotation_id",
+    "account_id",
+    "account_email",
+    "op",
+    "version",
+    "changed_at",
+    "label_config_versions",
+  ],
 };
 
 // Full fieldset: headers plus the diff payload.
@@ -29,6 +37,7 @@ const FULL_FIELDS = {
     "version",
     "changed_at",
     "changes",
+    "label_config_versions",
   ],
 };
 
@@ -81,6 +90,7 @@ export function mapChange(rec: AnnotationChangeRecord): IAnnotationChange {
     op: rec.op,
     version: rec.version,
     changed_at: parseChangedAt(rec.changed_at),
+    label_config_versions: rec.label_config_versions ?? null,
   };
 }
 

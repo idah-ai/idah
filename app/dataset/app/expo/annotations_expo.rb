@@ -17,7 +17,12 @@ class AnnotationsExpo < BaseExpo
   json_api Annotation::Record do
     show
     index do
-      allowed_filters :updated_at__gt, :deleted
+      allowed_filters :updated_at__gt,
+                      :deleted,
+                      :label_config_status,
+                      :label_config_status__in,
+                      :label_config_status__neq
+      blacklist_filters :dataset_label_config_version_id
     end
     create do
       authorized_relationships entry: [:link]

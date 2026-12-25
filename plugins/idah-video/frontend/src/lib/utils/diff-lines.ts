@@ -8,6 +8,8 @@
 // Path parsing mirrors AnnotationDiff.parse_path / escape / unescape
 // (app/dataset/app/util/annotation_diff.rb).
 
+import type { ILabelConfigVersionLabel } from "$idah/v2/types";
+
 export type ChangeEntry = ["+" | "-" | "~", string, unknown, unknown];
 export type LineKind = "add" | "del" | "ctx" | "more";
 export interface DiffLine {
@@ -16,6 +18,14 @@ export interface DiffLine {
   kind: LineKind;
   /** True when the value was cut by the per-value length cap. */
   truncated?: boolean;
+}
+
+/** Options for `diffLines`. */
+export interface DiffOptions {
+  /** Skip the per-value length cap (used by "Show full value"). */
+  fullValues?: boolean;
+  /** The row's resolved label-config versions, to label `label_config_version_id` changes. */
+  versions?: Record<string, ILabelConfigVersionLabel> | null;
 }
 
 const INDENT = "  ";
@@ -174,19 +184,52 @@ function parentLines(segs: Segment[], fullValues: boolean): { raw: string; text:
 }
 
 /**
+ * The display label for one side of a `label_config_version_id` change: the
+ * template and number for a template version, "Dataset config vN" for the
+ * dataset's own, "none" for null, and the short id when the version is gone.
+ */
+export function versionChangeLabel(id: unknown, versions?: Record<string, ILabelConfigVersionLabel> | null): string {
+  if (id === null || id === undefined || id === "") return "none";
+  const key = String(id);
+  const info = versions?.[key];
+  if (!info) return key.slice(0, 8);
+  if (info.owner === "template") return `${info.template_name ?? "Template"} v${info.version}`;
+  return `Dataset config v${info.version}`;
+}
+
+/**
  * `cap`: maximum lines before a "Show N more lines" row; pass Infinity for the full list.
  * `opts.fullValues`: skip the per-value length cap (used by "Show full value").
+ * `opts.versions`: resolved label-config versions, for `label_config_version_id` changes.
  */
 export function diffLines(
   changes: ChangeEntry[],
   cap: number = MAX_LINES,
-  opts: { fullValues?: boolean } = {},
+  opts: DiffOptions = {},
 ): DiffLine[] {
   const fullValues = opts.fullValues ?? false;
+  const versions = opts.versions ?? null;
   const raw: Raw[] = [];
   let prevParents: string[] = [];
 
-  for (const [op, path, oldValue, newValue] of changes) {
+  for (const rawEntry of changes as unknown[]) {
+    // A malformed row (not a [op, path, old, new] list) is skipped, never
+    // allowed to break the whole history panel.
+    if (!Array.isArray(rawEntry) || rawEntry.length < 4) continue;
+    const [op, path, oldValue, newValue] = rawEntry as [unknown, unknown, unknown, unknown];
+    if (typeof path !== "string" || (op !== "+" && op !== "-" && op !== "~")) continue;
+
+    // A label-config version change reads as one line, not as a raw UUID diff.
+    if (path === "label_config_version_id") {
+      raw.push({
+        sign: " ",
+        depth: 0,
+        text: `Label configuration: ${versionChangeLabel(oldValue, versions)} → ${versionChangeLabel(newValue, versions)}`,
+      });
+      prevParents = [];
+      continue;
+    }
+
     const segs = parsePath(path);
     const leaf = segs[segs.length - 1];
     // Parents = every segment before the leaf, plus the leaf's array name when the leaf is keyed.
@@ -235,7 +278,10 @@ export function diffLines(
 
 /** First `[frame=N]` key in a row's paths. */
 export function firstFrame(changes: ChangeEntry[]): number | null {
-  for (const [, path] of changes) {
+  for (const rawEntry of changes as unknown[]) {
+    if (!Array.isArray(rawEntry) || rawEntry.length < 2) continue;
+    const path = rawEntry[1];
+    if (typeof path !== "string") continue;
     for (const s of parsePath(path)) {
       if (s.keyed?.key === "frame" && typeof s.keyed.value === "number") return s.keyed.value;
     }

@@ -29,6 +29,7 @@ admin:
     - "dataset:entry_category_counts.read.*"
     - "dataset:entry_work_times.read.*"
     - "dataset:label_config_templates.*.*"
+    - "dataset:label_config_versions.*.*"
     - "dataset:feedback_config_templates.*.*"
 
     # Media Service

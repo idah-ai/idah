@@ -17,3 +17,22 @@ export const includeMedias: Array<LabelValue<string>> = [
     description: "Original and other processed media files will be exported.",
   },
 ];
+
+/** How invalid annotations (errors under the dataset's current version) are exported. */
+export const invalidAnnotations: Array<LabelValue<string>> = [
+  {
+    label: "Include",
+    value: "include",
+    description: "Export everything, as today.",
+  },
+  {
+    label: "Exclude",
+    value: "exclude",
+    description: "Skip invalid annotations; warnings and unchecked annotations are kept.",
+  },
+  {
+    label: "Exclude entries",
+    value: "exclude_entries",
+    description: "Skip entries that contain an invalid annotation.",
+  },
+];

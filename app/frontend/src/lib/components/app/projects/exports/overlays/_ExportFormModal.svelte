@@ -17,7 +17,7 @@
 
   import { exportingExportRecords } from "@/components/app/sync/exports/store";
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
-  import { includeMedias } from "@/data/model/sync/exports/constant";
+  import { includeMedias, invalidAnnotations } from "@/data/model/sync/exports/constant";
   import {
     defaultExportOptionValues,
     exportOptionChoices,
@@ -47,6 +47,7 @@
   let exporting = $state<boolean>(false);
   let selectedExporter = $state<string>("");
   let selectedIncludeMedias = $state<string>("original");
+  let selectedInvalidAnnotations = $state<string>("include");
   let completedEntriesOnly = $state<boolean>(true);
 
   // The selected format's own options, declared by its exporter
@@ -58,6 +59,7 @@
   function resetForm(): void {
     selectedExporter = "";
     selectedIncludeMedias = "original";
+    selectedInvalidAnnotations = "include";
     completedEntriesOnly = true;
     optionValues = {};
   }
@@ -93,6 +95,7 @@
         exporter: selectedExporter,
         includeMedias: selectedIncludeMedias,
         completedEntries: completedEntriesOnly,
+        invalidAnnotations: selectedInvalidAnnotations,
         options: exportOptionPayload(optionFields, optionValues),
       });
 
@@ -265,6 +268,34 @@
       bordered
       bind:checked={completedEntriesOnly}
     />
+
+    <!-- HOW INVALID ANNOTATIONS ARE EXPORTED -->
+    <SingleSelectField
+      name="{resource}/invalid_annotations"
+      label="Invalid annotations"
+      placeholder="Select how invalid annotations are exported"
+      required
+      choices={invalidAnnotations}
+      value={selectedInvalidAnnotations}
+      onSelected={(selectedValue) => {
+        selectedInvalidAnnotations = selectedValue as string;
+      }}
+    >
+      {#snippet slotChoice({ choice, select })}
+        {@const { label, description, value } = choice}
+        <CommandItem value={String(value)} onSelect={() => select(choice)}>
+          <CheckIcon
+            class={cn("mr-2 size-4", {
+              "opacity-0": value !== selectedInvalidAnnotations,
+            })}
+          />
+          <div class="flex flex-col gap-0">
+            <p>{label}</p>
+            <small class="text-muted-foreground max-w-xs whitespace-normal">{description}</small>
+          </div>
+        </CommandItem>
+      {/snippet}
+    </SingleSelectField>
 
     <div class="flex flex-col gap-1">
       <Text size="sm" weight="medium">Selected datasets</Text>

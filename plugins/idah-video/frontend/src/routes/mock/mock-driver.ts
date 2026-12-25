@@ -5,6 +5,7 @@ import type {
   IIdahDriverV2,
   IMediaInfo,
   IConfig,
+  IConfigProperty,
   IShapeConfig,
   IAnnotationsDriverV2,
   INotesDriverV2,

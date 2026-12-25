@@ -50,4 +50,33 @@ RSpec.describe Exports::DatasetContext do
       expect(result).to all(be_a(Exports::EntryContext))
     end
   end
+
+  describe "#entries with invalid_annotations" do
+    it "adds has_invalid_annotation: false for exclude_entries" do
+      described_class.new(dataset_id, nil, { invalid_annotations: "exclude_entries" }).entries
+
+      expect(Api[:idah].dataset.entries).to have_received(:index_all)
+        .with(filter: { dataset_id:, has_invalid_annotation: false }, included: [])
+    end
+
+    it "keeps every entry for exclude" do
+      described_class.new(dataset_id, nil, { invalid_annotations: "exclude" }).entries
+
+      expect(Api[:idah].dataset.entries).to have_received(:index_all)
+        .with(filter: { dataset_id: }, included: [])
+    end
+
+    it "keeps every entry for include" do
+      described_class.new(dataset_id, nil, { invalid_annotations: "include" }).entries
+
+      expect(Api[:idah].dataset.entries).to have_received(:index_all)
+        .with(filter: { dataset_id: }, included: [])
+    end
+
+    it "passes the options to each EntryContext" do
+      expect(Exports::EntryContext).to receive(:new).with(entry_response, { invalid_annotations: "exclude" })
+
+      described_class.new(dataset_id, nil, { invalid_annotations: "exclude" }).entries
+    end
+  end
 end

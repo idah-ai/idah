@@ -15,7 +15,22 @@ const record = (id: string, category: string, properties: Record<string, unknown
   id, shape_type: box, shape_args: {}, category, properties,
 });
 const driver = {
-  config: { [box]: { values: [{ id: "vehicle", label: "Vehicle" }, { id: "pedestrian", label: "Pedestrian" }], properties: [] } },
+  config: {
+    [box]: {
+      values: [{ id: "vehicle", label: "Vehicle" }, { id: "pedestrian", label: "Pedestrian" }],
+      // The tool's full property list, as the real driver's config carries it.
+      // cleanProperties reads it to tell an unknown key from a hidden one.
+      properties: [
+        { ...property("occluded"), type: "boolean" },
+        property("condition"),
+        property("crossing"),
+        { ...property("wheel"), type: "integer" },
+        { ...property("score"), type: "integer" },
+        property("note"),
+        property("detail"),
+      ],
+    },
+  },
   getFilteredConfig: (_shape: string, value: Record<string, unknown>) => ({
     values: [],
     properties: value.category === "vehicle"
@@ -170,9 +185,13 @@ describe("bulk category preparation", () => {
       ...driver,
       getFilteredConfig: (_shape: string, value: { properties: Record<string, unknown> }) => ({
         values: [],
-        properties: [property("occluded"), property("score"), property("note"),
+        properties: [
+          { ...property("occluded"), type: "boolean" },
+          { ...property("score"), type: "integer" },
+          property("note"),
           ...(value.properties.occluded === true && Number(value.properties.score) > 4 && value.properties.note !== ""
-            ? [dependent] : [])],
+            ? [dependent] : []),
+        ],
       }),
     } as IIdahDriverV2;
     const items = [

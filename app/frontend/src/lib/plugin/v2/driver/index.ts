@@ -26,6 +26,7 @@ import type {
 import { AstProcessor } from "../utils/ast-evaluator";
 import { modKey } from "../utils/browser";
 import { IdbBackedAnnotationsDriverAdapter, type ReloadReason } from "./adapter/idb-driver";
+import { isVersionOutdated } from "./version-notice";
 import { createReloadScheduler } from "./reload-scheduler";
 import { dismissToast, showToast } from "@/components/ui/toast/index.svelte";
 import registerCommands from "./command";
@@ -41,6 +42,9 @@ const PLUGIN_ID = "idah-video"; // TODO: make this dynamic from the route param
 
 /** Fixed id for the "close other tabs" toast so it can be dismissed on unblock. */
 const BLOCKED_TOAST_ID = "idb-blocked";
+
+/** Fixed id for the "label configuration updated" toast so repeats replace it. */
+const LABEL_CONFIG_TOAST_ID = "label-config-updated";
 
 /**
  * Return a config whose shape keys are ordered by their persisted `order` field.
@@ -69,6 +73,12 @@ export class IdahDriverV2 implements IIdahDriverV2 {
   private pendingCount = 0;
   #readOnly = false;
   #scheduleReload: () => void;
+
+  // The dataset's label-config version as loaded by this tool, and whether the
+  // reload notice has already been shown. Write responses carrying a different
+  // version trigger the notice once.
+  #labelConfigVersionId: string | null;
+  #labelConfigNoticeShown = false;
 
   // ── Adapters exposed to the user ──────────────────────────────────────
 
@@ -131,6 +141,7 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this._entryStatus = opts.entryStatus;
     this._timeTracking = opts.timeTracking;
     this._workTimes = opts.workTimes;
+    this.#labelConfigVersionId = opts.dataset.label_config_version_id ?? null;
     this.accountSettingsMgr = new AccountSettingsManager(this._dataset.modality, this.id);
     this.rpc.setErrorObserver((err) => {
       this.syncErrorListeners.forEach((cb) => cb(err));
@@ -165,9 +176,12 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       isReadOnly: () => this.#readOnly,
       onReloadRequired: (reason) => this.#handleReloadRequired(reason),
       onUnblocked: () => this.#dismissBlockedToast(),
+      onWriteResponse: (response) => this.#handleWriteResponse(response),
     });
     this.idbAnnotationsDriver = idbDriver;
-    this.annotations = idbDriver?.sealed() ?? new AnnotationsDriverAdapter(this._id, this.rpc);
+    this.annotations =
+      idbDriver?.sealed() ??
+      new AnnotationsDriverAdapter(this._id, this.rpc, undefined, (response) => this.#handleWriteResponse(response));
 
     // Build notes driver with observer-based push interface
     const notesAdapter = new NotesDriverAdapter(this._id);
@@ -289,6 +303,24 @@ export class IdahDriverV2 implements IIdahDriverV2 {
 
   #dismissBlockedToast(): void {
     dismissToast(BLOCKED_TOAST_ID);
+  }
+
+  /**
+   * A write response carried the dataset's current label-config version. When it
+   * differs from the version this tool loaded, the config changed under us:
+   * show a reload notice (once). The tool handles versions no further than that.
+   */
+  #handleWriteResponse(response: unknown): void {
+    if (this.#labelConfigNoticeShown) return;
+    if (!isVersionOutdated(this.#labelConfigVersionId, response)) return;
+    this.#labelConfigNoticeShown = true;
+    showToast.info({
+      id: LABEL_CONFIG_TOAST_ID,
+      title: "Label configuration updated",
+      description: "Reload to see the new label configuration.",
+      dismissable: true,
+      duration: Infinity,
+    });
   }
 
   #reload(): void {
@@ -541,6 +573,7 @@ export async function createIdahDriverV2(entryId: string): Promise<IdahDriverV2>
     id: dataset.id,
     name: dataset.name,
     modality: dataset.modality,
+    label_config_version_id: dataset.label_config_version_id ?? null,
   };
 
   const projectInfo: IProjectInfo = {

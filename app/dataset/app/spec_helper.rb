@@ -48,6 +48,25 @@ ensure
   logger.level = level
 end
 
+# Insert datasets directly, each with its own version 1. `labeling_configuration`
+# is not a `datasets` column any more (the config lives in `label_config_versions`),
+# so it is pulled out of the row and stored as the dataset's version 1. The
+# dataset -> version key is deferred, so the row and its version are inserted
+# together. Shared here so the expo specs don't each define a top-level method
+# (which would collide across files).
+module DatasetInsertHelper
+  def insert_datasets(db, rows)
+    versions = rows.map do |row|
+      config = row.delete(:labeling_configuration) || "{}"
+      version_id = UUIDv7.generate
+      row[:label_config_version_id] = version_id
+      { id: version_id, dataset_id: row[:id], version: 1, labeling_configuration: config }
+    end
+    db[:datasets].multi_insert(rows)
+    db[:label_config_versions].multi_insert(versions)
+  end
+end
+
 RSpec.configure do |config|
   config.before :suite do
     # Remove the files in tmp/storage/test
@@ -61,6 +80,7 @@ RSpec.configure do |config|
 
   config.include Rack::Test::Methods
   config.include Verse::JsonApi::Deserializer
+  config.include DatasetInsertHelper
 
   config.include RSpec::Mocks::ExampleMethods
   config.include WebMock::API
@@ -80,6 +100,11 @@ RSpec.configure do |config|
   )
   Verse::Spec.add_user(:annotator, "user", user_data: { id: 4, email: "annotator@example.com", name: "Annotator User" })
   Verse::Spec.add_user(:reviewer, "user", user_data: { id: 5, email: "reviewer@example.com", name: "Reviewer User" })
+  Verse::Spec.add_user(
+    :foreign_owner,
+    "user",
+    user_data: { id: 6, email: "foreign@example.com", name: "Foreign Owner User" }
+  )
   Verse::Spec.add_user(:anonymous, "anonymous")
 
   config.example_status_persistence_file_path = ".rspec_status"

@@ -39,13 +39,9 @@ RSpec.describe EntryStats::Recompute, database: true do
     )
   end
 
-  def fetch_entry
-    entry_repo.find!(entry_id, included: [:dataset, :annotations])
-  end
-
   describe ".call" do
     it "persists core stats for the entry" do
-      described_class.call(fetch_entry)
+      described_class.call(entry_id)
 
       keys = stat_repo.index({ entry_id__eq: entry_id }).map(&:key)
       expect(keys).to include("annotation.count")
@@ -69,12 +65,12 @@ RSpec.describe EntryStats::Recompute, database: true do
 
       it "logs the error" do
         expect(Verse.logger).to receive(:error).with(/simulated generator failure/)
-        described_class.call(fetch_entry)
+        described_class.call(entry_id)
       end
 
       it "still persists core stats despite the plugin failure" do
         allow(Verse.logger).to receive(:error)
-        described_class.call(fetch_entry)
+        described_class.call(entry_id)
 
         keys = stat_repo.index({ entry_id__eq: entry_id }).map(&:key)
         expect(keys).to include("annotation.count")

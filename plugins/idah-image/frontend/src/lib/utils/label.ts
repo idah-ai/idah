@@ -57,6 +57,26 @@ export function isAnnotationLabelVisible(
   return label.unresolved || (visibility !== "never" && normalVisibility);
 }
 
+/** Minimal structural view of an annotation's stored label-config check fields. */
+type CheckedAnnotation = {
+  label_config_has_errors?: boolean | null;
+  label_config_issues?: { severity?: string }[] | null;
+};
+
+/**
+ * Whether an annotation should show the on-canvas error indicator.
+ *
+ * `unresolved` is the client-side "category not in the config" check, which
+ * flags an orphan before the sweep has stored its issue. The stored fields
+ * cover every other code (missing required, out of range, wrong type, ...), so
+ * the indicator is not limited to a missing label.
+ */
+export function annotationHasErrors(annotation: CheckedAnnotation, unresolved: boolean): boolean {
+  if (unresolved) return true;
+  if (annotation.label_config_has_errors === true) return true;
+  return (annotation.label_config_issues ?? []).some((issue) => issue.severity === "error");
+}
+
 /**
  * Resolve the label text for an annotation.
  *

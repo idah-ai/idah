@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require_relative "../../../app/service/jobs/scheduler"
 
 module Spec
   class CustomJob < Jobs::Base
@@ -199,7 +198,7 @@ RSpec.describe Jobs::Scheduler do
       it "reschedules the job" do
         expect(job_repository).to receive(:lock_available).and_return([reschedule_job])
         allow(job_repository).to receive(:next_scheduled_time).and_return(nil)
-        expect(job_repository).to receive(:reschedule).with(3, "pending", scheduled_at: be_within(1).of(Time.now + 60))
+        expect(job_repository).to receive(:reschedule).with(3, scheduled_at: be_within(1).of(Time.now + 60))
         # The job should not complete, so no update_progress to 1.0
         expect(job_repository).not_to receive(:update_progress).with(3, 1.0)
 
@@ -216,7 +215,7 @@ RSpec.describe Jobs::Scheduler do
       it "sets the job as errored" do
         expect(job_repository).to receive(:lock_available).and_return([error_job])
         allow(job_repository).to receive(:next_scheduled_time).and_return(nil)
-        expect(job_repository).to receive(:error).with(4, error: "Something went wrong")
+        expect(job_repository).to receive(:error).with(4, "Something went wrong")
         # The job should not complete, so no update_progress to 1.0
         expect(job_repository).not_to receive(:update_progress).with(4, 1.0)
 
@@ -281,6 +280,50 @@ RSpec.describe Jobs::Scheduler do
         sleep 0.1
         scheduler_thread = subject.instance_variable_get(:@scheduler)
         expect(scheduler_thread).to be_alive
+      end
+    end
+
+    # The mocked examples above assert the scheduler calls the repository with
+    # the right arguments; these run the dispatch against a real repository so a
+    # wrong call (a stray positional argument, a hash instead of the message)
+    # fails here instead of being swallowed as a job error.
+    context "against a real repository", database: true do
+      before do
+        allow(thread_pool).to receive(:run) { |&block| block.call }
+        subject.instance_variable_set(:@thread_pool, thread_pool)
+      end
+
+      it "reschedules a job without recording an error" do
+        job_id = job_repository.create(
+          job_class: "Spec::RescheduleJob",
+          arguments: {},
+          status: "running",
+          scheduled_at: Time.now,
+          retry_count: 0
+        )
+
+        subject.process(job_repository.find!(job_id))
+
+        reloaded = job_repository.find!(job_id)
+        expect(reloaded.status).to eq("pending")
+        expect(reloaded.retry_count).to eq(1)
+        expect(reloaded.error).to be_nil
+      end
+
+      it "errors a job with the message" do
+        job_id = job_repository.create(
+          job_class: "Spec::ErrorJob",
+          arguments: {},
+          status: "running",
+          scheduled_at: Time.now,
+          retry_count: 0
+        )
+
+        subject.process(job_repository.find!(job_id))
+
+        reloaded = job_repository.find!(job_id)
+        expect(reloaded.status).to eq("errored")
+        expect(reloaded.error).to eq("Something went wrong")
       end
     end
   end

@@ -8,6 +8,7 @@
   import { getDriver } from "$lib/state/driver.svelte";
   import { selection } from "$lib/state/selection.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
+  import { cleanProperties } from "$lib/utils/clean-properties";
   import { DEFAULT_MODE, IMAGE_MASK, NON_DRAWABLE_SHAPE_TYPES } from "$lib/types";
 
   import type { IConfigProperty } from "$idah/v2/types";
@@ -114,6 +115,30 @@
   function reselectCategory(reselectedCategoryId?: string) {
     if (reselectedCategoryId != undefined) onReSelectCategory?.(reselectedCategoryId);
   }
+
+  // The values the configuration no longer has (hidden, unknown, wrong type or a
+  // gone option) for the selected annotation. Drives the Clean action in the
+  // edit panel, which is only shown when there is something to drop.
+  let staleCount = $derived.by(() => {
+    if (!sel || isTaggingAnnotation) return 0;
+    try {
+      return cleanProperties(
+        getDriver(),
+        shapeType ?? "",
+        annotationValue.category ?? "",
+        (annotationValue.properties ?? {}) as Record<string, unknown>,
+      ).removed.length;
+    } catch {
+      return 0;
+    }
+  });
+
+  /** Drop the values the configuration no longer has, without changing the
+   *  category or a property. */
+  function cleanStaleValues() {
+    // Re-run the write with the current values: onEditValue cleans them first.
+    onEditValue({ ...annotationValue });
+  }
 </script>
 
 {#if !sel || isTaggingAnnotation}
@@ -155,5 +180,7 @@
     {onValueChange}
     {disabled}
     {usedMaskCategories}
+    {staleCount}
+    onClean={cleanStaleValues}
   />
 {/if}

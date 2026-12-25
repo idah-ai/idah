@@ -45,9 +45,14 @@
   let statsSyncFailures = 0;
   let statsSyncStartedAt = 0;
   let statsSyncTimeout: ReturnType<typeof setTimeout> | undefined;
+  // Callbacks to run once when the current sweep ends (e.g. reload the counts).
+  const sweepEndCallbacks = new Set<() => void>();
 
   const statsSyncContext: DatasetStatsSyncContext = {
-    start: startStatsSyncPolling,
+    start: (onSweepEnd) => {
+      if (onSweepEnd) sweepEndCallbacks.add(onSweepEnd);
+      startStatsSyncPolling();
+    },
   };
 
   setContext(datasetStatsSyncContext, statsSyncContext);
@@ -131,6 +136,10 @@
         stopStatsSyncPolling();
         clearCache(entriesBasePath);
         $refetches.entries.list = new Date();
+        // The sweep is over: let the page refresh its counts, then forget the
+        // callbacks so a later sweep does not run stale ones.
+        for (const cb of sweepEndCallbacks) cb();
+        sweepEndCallbacks.clear();
         return;
       }
     } catch {
