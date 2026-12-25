@@ -76,7 +76,12 @@ module Annotation
     # which includes the source's `version`). Records a `created` history row
     # with one `+` entry per tracked field that is not nil, inside the same
     # transaction as the insert.
-    def create(attributes, preserve_display_numbers: false)
+    #
+    # Callers pass attributes either as a hash or as bare keywords
+    # (`create(project_id:, ...)`); with a keyword parameter present Ruby 3
+    # routes bare keywords to `**attrs`, so fold them back into `attributes`.
+    def create(attributes = nil, preserve_display_numbers: false, **attrs)
+      attributes = attrs if attributes.nil?
       with_db_mode(:rw) do
         transaction do
           attributes = attributes.dup.merge(version: 1)
