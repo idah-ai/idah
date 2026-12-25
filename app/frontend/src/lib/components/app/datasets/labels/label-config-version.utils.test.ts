@@ -6,6 +6,7 @@ import {
   isInvalidConfigError,
   isNotLatestError,
   isStaleError,
+  keepRefreshAction,
   NOT_LATEST_DETAIL,
   STALE_BASE_DETAIL,
   STALE_EXPECTED_DETAIL,
@@ -84,6 +85,22 @@ describe("versionLabel", () => {
   it("labels a dataset-owned version", () => {
     expect(versionLabel({ label_config_version_owner: "dataset", label_config_version_number: 2 }, "Vehicles")).toBe(
       "Dataset config v2",
+    );
+  });
+});
+
+describe("keepRefreshAction", () => {
+  it("keeps the editor when the version id is unchanged", () => {
+    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v1", hasUnsavedChanges: true })).toBe("keep");
+  });
+
+  it("loads the new config when the version changed without unsaved edits", () => {
+    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: false })).toBe("load");
+  });
+
+  it("reports a conflict when the version changed with unsaved edits", () => {
+    expect(keepRefreshAction({ previousVersionId: "v1", nextVersionId: "v2", hasUnsavedChanges: true })).toBe(
+      "conflict",
     );
   });
 });

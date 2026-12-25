@@ -21,8 +21,10 @@
     organizationId: number | string;
     /** Apply a template's latest version to this dataset. */
     onApplyTemplate: (template: LabelConfigTemplateRecord) => Promise<void> | void;
+    /** Called when the browse-templates sheet closes, so the host can refresh. */
+    onSheetClosed?: () => void;
   }
-  let { modality, organizationId, onApplyTemplate }: Props = $props();
+  let { modality, organizationId, onApplyTemplate, onSheetClosed }: Props = $props();
 
   let labelConfigTemplateManagementDialogOpen = $state(false);
   let templates = $state<LabelConfigTemplateRecord[]>([]);
@@ -105,4 +107,5 @@
   datasetModality={modality}
   {organizationId}
   onMutated={loadTemplates}
+  onClosed={onSheetClosed}
 />

@@ -3,7 +3,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SaveIcon, TriangleAlertIcon } from "@lucide/svelte";
-  import { getContext, onMount } from "svelte";
+  import { getContext, onMount, untrack } from "svelte";
 
   import LabelConfigTemplateDropdownMenu from "@/components/app/datasets/labels/dropdown-menus/LabelConfigTemplateDropdownMenu.svelte";
   import LabelConfigEditor from "@/components/app/datasets/labels/label-config-editor.svelte";
@@ -48,6 +48,7 @@
     isInvalidConfigError,
     isNotLatestError,
     isStaleError,
+    keepRefreshAction,
     versionLabel,
   } from "@/components/app/datasets/labels/label-config-version.utils";
 
@@ -75,6 +76,12 @@
   let tagging = $state<ModalityTagging>({});
   let modalityLabel = $state("");
   let loaded = $state(false);
+  // The version the editor's config is based on. Kept separate from the dataset's
+  // current version so a "keep" refresh that moved the dataset underneath unsaved
+  // edits still saves against the old base and lets the server detect the conflict.
+  let editorBaseVersionId = $state<string | null>(null);
+  // The "out of date" prompt is shown once per conflict, not on every refresh.
+  let staleMessageShown = false;
   // Set right before re-triggering goto() from the modal so beforeNavigate doesn't re-block it.
   let bypassNavigationGuard = false;
 
@@ -121,6 +128,10 @@
    */
   async function fetchData(options: { editor?: "load" | "markSaved" | "keep" } = {}): Promise<void> {
     const editor = options.editor ?? "load";
+    // Read the previous version without tracking it: this runs inside the
+    // `{#await fetchData()}` block, and tracking `dataset` here would make the
+    // block re-run every time fetchData reassigns it (an infinite loop).
+    const previousVersionId = untrack(() => dataset?.label_config_version_id ?? null);
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       included: ["label_config_version"],
       fields: {
@@ -165,8 +176,37 @@
       template = null;
     }
 
-    if (editor === "load") controller.load(dataset.labeling_configuration);
-    else if (editor === "markSaved") controller.markSaved(dataset.labeling_configuration);
+    if (editor === "load") {
+      controller.load(dataset.labeling_configuration);
+      editorBaseVersionId = dataset.label_config_version_id;
+      staleMessageShown = false;
+    } else if (editor === "markSaved") {
+      controller.markSaved(dataset.labeling_configuration);
+      editorBaseVersionId = dataset.label_config_version_id;
+      staleMessageShown = false;
+    } else {
+      // A "keep" refresh (counts-only, or the sheet closing) must not silently
+      // swap the config under unsaved edits: compare the dataset's version id
+      // before and after and decide what to do with the editor.
+      const action = keepRefreshAction({
+        previousVersionId,
+        nextVersionId: dataset.label_config_version_id,
+        hasUnsavedChanges: controller.hasUnsavedChanges,
+      });
+      if (action === "load") {
+        controller.load(dataset.labeling_configuration);
+        editorBaseVersionId = dataset.label_config_version_id;
+        staleMessageShown = false;
+      } else if (action === "conflict") {
+        // Keep the edits and the old base so the next save still conflicts; warn once.
+        if (!staleMessageShown) {
+          staleMessageShown = true;
+          void showReloadMessage();
+        }
+      } else {
+        staleMessageShown = false;
+      }
+    }
     loaded = true;
 
     // A sweep may already be running (e.g. the page was opened mid-sweep): make
@@ -225,7 +265,7 @@
         {
           attributes: {
             dataset_id: datasetId,
-            base_version_id: dataset.label_config_version_id,
+            base_version_id: editorBaseVersionId,
             labeling_configuration: controller.getCleanedConfig(),
           },
         },
@@ -307,7 +347,7 @@
     }
 
     updatingTemplate = true;
-    const baseVersionId = dataset.label_config_version_id;
+    const baseVersionId = editorBaseVersionId;
     try {
       let newVersionId: string;
       try {
@@ -456,6 +496,7 @@
           {modality}
           organizationId={project.organization_id}
           onApplyTemplate={applyTemplate}
+          onSheetClosed={() => void fetchData({ editor: "keep" })}
         />
 
         {#if dataset}

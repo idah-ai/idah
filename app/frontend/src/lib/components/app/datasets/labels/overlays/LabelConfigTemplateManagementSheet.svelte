@@ -50,8 +50,10 @@
     organizationId: number | string;
     /** Called after a mutation, so the host (the template menu) reloads its list. */
     onMutated?: () => void;
+    /** Called when the sheet closes, so the host can refresh its own data. */
+    onClosed?: () => void;
   }
-  let { open = $bindable(), datasetModality, organizationId, onMutated }: Props = $props();
+  let { open = $bindable(), datasetModality, organizationId, onMutated, onClosed }: Props = $props();
 
   const resource: Resource = "dataset:label_config_templates";
   const permission: { resource: Resource; scopes: Scope[] } = {
@@ -85,6 +87,14 @@
   const latestVersion = $derived(versions[0] ?? null);
   const latestInvalid = $derived((selectedTemplate?.label_config_schema_errors?.length ?? 0) > 0);
   const archived = $derived(selectedTemplate?.archived ?? false);
+
+  // Notify the host when the sheet closes so it can refresh (e.g. the dataset
+  // page re-reads the dataset and shows the "newer version" alert).
+  let wasOpen = false;
+  $effect(() => {
+    if (wasOpen && !open) onClosed?.();
+    wasOpen = open;
+  });
 
   async function loadTemplates() {
     try {
