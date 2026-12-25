@@ -1,6 +1,8 @@
 // Helpers shared by the labels page and the template screen: classifying the
 // server's rejections and labelling the dataset's current version.
 
+import { pluralizeUnit } from "@/utils/unit";
+
 /** Server detail when a save's base version is no longer the owner's latest. */
 export const STALE_BASE_DETAIL = "the version moved since it was loaded";
 /** Server detail when an apply target's current version differs from the expected one. */
@@ -148,4 +150,13 @@ export function keepRefreshAction(params: {
 }): KeepRefreshAction {
   if (params.editorBaseVersionId === params.nextVersionId) return "keep";
   return params.hasUnsavedChanges ? "conflict" : "load";
+}
+
+/**
+ * The label for the count of annotations that don't match the label config in
+ * use. Each annotation is counted once, however many errors it has. The wording
+ * matches the entries page's annotation-error alert.
+ */
+export function annotationsWithErrorsLabel(count: number): string {
+  return `${count} ${pluralizeUnit(count, "annotation has", "annotations have")} errors`;
 }

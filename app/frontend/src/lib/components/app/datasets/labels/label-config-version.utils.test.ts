@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  annotationsWithErrorsLabel,
   errorDetail,
   invalidConfigErrors,
   isInvalidConfigError,
@@ -201,5 +202,15 @@ describe("ownVersionsNote", () => {
 
   it("is plural above one", () => {
     expect(ownVersionsNote(3)).toBe("This dataset also has 3 versions of its own.");
+  });
+});
+
+describe("annotationsWithErrorsLabel", () => {
+  it("is singular at one", () => {
+    expect(annotationsWithErrorsLabel(1)).toBe("1 annotation has errors");
+  });
+
+  it("is plural above one", () => {
+    expect(annotationsWithErrorsLabel(4)).toBe("4 annotations have errors");
   });
 });

@@ -48,6 +48,7 @@
   import { refetches } from "@/utils/refetch";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
   import {
+    annotationsWithErrorsLabel,
     invalidConfigErrors,
     isInvalidConfigError,
     isNotLatestError,
@@ -129,7 +130,7 @@
   );
   const canApplyToDatasets = $derived(onLatestTemplate && !configInvalid);
   const canUpdateTemplate = $derived(onLatestTemplate && !configInvalid);
-  const flaggedCount = $derived(dataset?.label_config_invalid_count ?? 0);
+  const annotationsWithErrorsCount = $derived(dataset?.label_config_invalid_count ?? 0);
   // The source of the versions list, from the dataset's current version owner.
   const currentSource = $derived(versionSource(dataset?.label_config_version_owner ?? null));
   // The source the shown list belongs to; null until the first load. The heading
@@ -653,8 +654,22 @@
               <Badge variant="outline">v{version.number}</Badge>
             {/if}
 
-            {#if flaggedCount > 0}
-              <Badge variant="destructive">{flaggedCount} flagged</Badge>
+            {#if annotationsWithErrorsCount > 0}
+              <Tooltips align="center">
+                {#snippet trigger()}
+                  <Badge variant="destructive">
+                    <TriangleAlertIcon />
+                    {annotationsWithErrorsLabel(annotationsWithErrorsCount)}
+                  </Badge>
+                {/snippet}
+
+                {#snippet content()}
+                  <p class="max-w-xs">
+                    These annotations don't match the label configuration in use. Each annotation is counted once, even
+                    if it has several errors.
+                  </p>
+                {/snippet}
+              </Tooltips>
             {/if}
           {/if}
         </div>
