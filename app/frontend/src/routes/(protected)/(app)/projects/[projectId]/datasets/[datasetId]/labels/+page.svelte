@@ -50,6 +50,7 @@
     isStaleError,
     keepRefreshAction,
     versionLabel,
+    versionParts,
   } from "@/components/app/datasets/labels/label-config-version.utils";
 
   import type { ModalityShapes, ModalityTagging } from "@/data/model/setting/plugin/types";
@@ -500,7 +501,18 @@
         />
 
         {#if dataset}
-          <Badge variant="outline">{versionLabel(dataset, template?.name ?? null)}</Badge>
+          {@const version = versionParts(dataset, template?.name ?? null)}
+          <Badge variant="outline" title={versionLabel(dataset, template?.name ?? null)}>{version.kind}</Badge>
+
+          {#if version.name}
+            <Badge variant="outline" class="max-w-64" title={version.name}>
+              <span class="min-w-0 truncate">{version.name}</span>
+            </Badge>
+          {/if}
+
+          {#if version.number != null}
+            <Badge variant="outline">v{version.number}</Badge>
+          {/if}
 
           {#if flaggedCount > 0}
             <Badge variant="destructive">{flaggedCount} flagged</Badge>

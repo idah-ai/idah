@@ -50,14 +50,34 @@ export function invalidConfigErrors(error: unknown): string[] {
     : [];
 }
 
+/** The parts of the dataset's current-version label, so the UI can render them as tags. */
+export interface VersionParts {
+  /** The owner kind: "Template" or "Dataset configuration". */
+  kind: string;
+  /** The template name, when the version is template-owned and readable. */
+  name: string | null;
+  /** The version number, or null when unknown. */
+  number: number | null;
+}
+
+/** Split the dataset's current version into the parts shown as tags. */
+export function versionParts(
+  version: { label_config_version_owner: "template" | "dataset" | null; label_config_version_number: number | null },
+  templateName: string | null,
+): VersionParts {
+  if (version.label_config_version_owner === "template") {
+    return { kind: "Template", name: templateName, number: version.label_config_version_number };
+  }
+  return { kind: "Dataset configuration", name: null, number: version.label_config_version_number };
+}
+
 /** The label shown for the dataset's current version. */
 export function versionLabel(
   version: { label_config_version_owner: "template" | "dataset" | null; label_config_version_number: number | null },
   templateName: string | null,
 ): string {
-  const number = version.label_config_version_number;
-  if (version.label_config_version_owner === "template") return `${templateName ?? "Template"} v${number}`;
-  return `Dataset config v${number}`;
+  const { kind, name, number } = versionParts(version, templateName);
+  return name ? `${kind}: ${name} v${number}` : `${kind}: v${number}`;
 }
 
 /** What a "keep" refresh (counts-only) should do with the editor. */

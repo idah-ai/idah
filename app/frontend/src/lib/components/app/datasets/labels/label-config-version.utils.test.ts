@@ -11,6 +11,7 @@ import {
   STALE_BASE_DETAIL,
   STALE_EXPECTED_DETAIL,
   versionLabel,
+  versionParts,
 } from "./label-config-version.utils";
 
 const rejected = (detail: string) => ({ status: 422, errors: [{ detail }] });
@@ -72,19 +73,49 @@ describe("invalidConfigErrors", () => {
 describe("versionLabel", () => {
   it("names the template for a template-owned version", () => {
     expect(versionLabel({ label_config_version_owner: "template", label_config_version_number: 3 }, "Vehicles")).toBe(
-      "Vehicles v3",
+      "Template: Vehicles v3",
     );
   });
 
-  it("falls back to 'Template' when the name is unknown", () => {
+  it("falls back to a bare 'Template' when the name is unknown", () => {
     expect(versionLabel({ label_config_version_owner: "template", label_config_version_number: 3 }, null)).toBe(
-      "Template v3",
+      "Template: v3",
     );
   });
 
   it("labels a dataset-owned version", () => {
     expect(versionLabel({ label_config_version_owner: "dataset", label_config_version_number: 2 }, "Vehicles")).toBe(
-      "Dataset config v2",
+      "Dataset configuration: v2",
+    );
+  });
+});
+
+describe("versionParts", () => {
+  it("splits a template-owned version into kind, name and number", () => {
+    expect(
+      versionParts({ label_config_version_owner: "template", label_config_version_number: 3 }, "Vehicles"),
+    ).toEqual({
+      kind: "Template",
+      name: "Vehicles",
+      number: 3,
+    });
+  });
+
+  it("leaves the name null when the template is unreadable", () => {
+    expect(versionParts({ label_config_version_owner: "template", label_config_version_number: 3 }, null)).toEqual({
+      kind: "Template",
+      name: null,
+      number: 3,
+    });
+  });
+
+  it("labels a dataset-owned version", () => {
+    expect(versionParts({ label_config_version_owner: "dataset", label_config_version_number: 2 }, "Vehicles")).toEqual(
+      {
+        kind: "Dataset configuration",
+        name: null,
+        number: 2,
+      },
     );
   });
 });
