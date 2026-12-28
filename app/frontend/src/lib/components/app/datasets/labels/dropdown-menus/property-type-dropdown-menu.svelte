@@ -11,7 +11,6 @@
   import { fieldTypes, type FieldType } from "@/data/model/dataset/labels";
   import type { IConfigPropertyType } from "@/plugin/v2/types";
 
-  // Props
   interface Props {
     label: string;
     selectedFieldType: FieldType | undefined;

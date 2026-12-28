@@ -12,7 +12,6 @@
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     entryRecord?: EntryRecord;
     entryIds: string[];
@@ -20,13 +19,11 @@
   }
   let { action, open = $bindable(), title = "Assign to", entryRecord, entryIds, onAssigned }: Props = $props();
 
-  // Variables
   let submitting: boolean = $state(false);
   let fieldErrors: Hash = $state({});
   let selectedMemberAccountId: number | null = $derived(entryRecord?.assigned_to_id ?? null);
   let selectedEntryCount: number = $derived(entryIds.length);
 
-  // Functions
   function setValue(value: Hash): void {
     selectedMemberAccountId = value.assigned_to_id;
   }
@@ -38,7 +35,6 @@
     for (const entryId of entryIds) {
       await entriesBackendDataSource.assign({ id: entryId, memberAccountId: selectedMemberAccountId });
 
-      /** Get the email of selected member */
       const projectMemberRes = await projectMembersBackendDataSource.list({
         fields: {
           [ProjectMemberRecord.type]: ["email"],

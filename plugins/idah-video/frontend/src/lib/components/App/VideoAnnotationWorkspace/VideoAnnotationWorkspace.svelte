@@ -71,7 +71,6 @@
   );
   let selGroup = $derived(selection.value?.type === "group" ? selection.value : undefined);
 
-  // Variables
   const editableWorkflowSteps = ["annotate", "review"];
 
   let mediaUrl = $derived(media.url);
@@ -220,7 +219,6 @@
     // annotations are now derived from the global data store
     // The store is already preloaded in initDataStores()
 
-    // Find entry-root annotation from the global store
     const entryRootAnnotation = (data.annotations?.items ?? []).find((ann) => ann.shape_type === "entry:root");
     if (entryRootAnnotation) entryRoot.value = entryRootAnnotation;
   });
@@ -334,7 +332,6 @@
       if (requirementFullfilled)
         updateAnnotationValue($state.snapshot(selAnnotation), category, $state.snapshot(effectiveProperties));
     } else if (selGroup) {
-      // Update category for all annotations in the group
       getDriver().command.call("idah-video:annotation.update-group-category", {
         groupId: selGroup.groupId,
         categoryIdToBeUpdate: category,

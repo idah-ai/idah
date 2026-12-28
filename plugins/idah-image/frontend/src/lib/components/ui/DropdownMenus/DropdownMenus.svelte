@@ -15,7 +15,6 @@
     IDropdownMenus,
   } from "$lib/components/ui/DropdownMenus/types";
 
-  // Props
   interface Props {
     class?: string | null;
     align?: DropdownMenuContentAlignment;

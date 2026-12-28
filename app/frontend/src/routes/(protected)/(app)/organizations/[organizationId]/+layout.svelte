@@ -18,13 +18,11 @@
 
   import type { BaseTabs } from "@/components/ui/tabs/tabs.types";
 
-  // Props
   interface Props {
     children: Snippet;
   }
   let { children }: Props = $props();
 
-  // Variables
   type OrganizationTab = "projects" | "owners";
   let organizationId = $derived(page.params.organizationId as string);
   let activeTab = $derived(page.url.pathname.split("/").pop() as OrganizationTab);
@@ -34,14 +32,12 @@
     { label: "Organization Owners", value: "owners" },
   ];
 
-  // Records
   let organization: OrganizationRecord = $state(new OrganizationRecord());
 
   $effect(() => {
     setContext("organization", organization);
   });
 
-  // Functions
   async function fetchOrganization() {
     const organizationRes = await organizationsBackendDataSource.get(organizationId, {
       fields: {

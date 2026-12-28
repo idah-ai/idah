@@ -16,7 +16,6 @@
   import { accountAuthService } from "@/data/model/iam/accounts/auth/records";
   import { AuthContext } from "@/security/AuthContext";
 
-  // Variables
   let resource: string = "iam:account";
   let showPassword = $state(false);
   let signingIn = $state(false);
@@ -47,7 +46,6 @@
 
   let errorCode: "invalid_credentials" | "account_disabled" | "error" | null = $state(null);
 
-  // Functions
   async function signInWithEmailAndPassword(): Promise<void> {
     signingIn = true;
 
@@ -92,7 +90,6 @@
 
       {#snippet content()}
         <Form>
-          <!-- EMAIL -->
           <InputField
             name="{resource}/email"
             label="Email"
@@ -102,7 +99,6 @@
             oninput={(e) => (email = e.currentTarget.value)}
           />
 
-          <!-- PASSWORD -->
           <section class="flex flex-col">
             <InputField
               name="{resource}/password"

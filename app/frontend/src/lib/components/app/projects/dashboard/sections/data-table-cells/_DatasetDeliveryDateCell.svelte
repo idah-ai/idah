@@ -4,7 +4,6 @@
   import DateText from "@/components/app/texts/date-text.svelte";
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
 
-  // Props
   interface Props {
     row: DatasetRecord;
   }

@@ -11,7 +11,6 @@
   import Separator from "@/components/ui/separator/separator.svelte";
   import Spinner from "@/components/ui/spinner/spinner.svelte";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
 </script>
 

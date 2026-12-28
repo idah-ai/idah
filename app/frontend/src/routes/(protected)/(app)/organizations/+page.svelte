@@ -19,14 +19,12 @@
 
   pageBreadcrumbsStore.set([organizationBreadcrumb]);
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let openNewOrganizationFormModal: boolean = $state(false);
   let columns = $state(organizationColumns);
   let canUpdateOrganization = $state(false);
   let canDeleteOrganization = $state(false);
 
-  // Functions
   function openNewOrganizationModal(): void {
     openNewOrganizationFormModal = true;
   }

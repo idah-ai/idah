@@ -12,20 +12,17 @@
 
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     entryRecord?: EntryRecord;
     entryIds: string[];
   }
   let { action, open = $bindable(), title = "Set Priority", entryRecord, entryIds }: Props = $props();
 
-  // Variables
   let resource: string = EntryRecord.type;
   let submitting: boolean = $state(false);
   let selectedPriority: number | null = $derived(entryRecord?.priority ?? null);
   let selectedEntryCount: number = $derived(entryIds.length);
 
-  // Functions
   function resetForm(): void {
     selectedPriority = null;
   }

@@ -33,7 +33,6 @@
   import type { IConfigProperty, IConfigValue } from "@/plugin/v2/types";
   import type { Resource, Scope } from "@/security/types";
 
-  // Props
   interface Props {
     modality: string;
     shapes: ModalityShapes;
@@ -64,7 +63,6 @@
 
   let labelConfig = $derived(controller.labelConfig);
 
-  // Variables
   let duplicating = $state(false);
   let openDuplicateConfigModal = $state(false);
   // Selection lives in the controller so load()/apply() can point it at the
@@ -243,7 +241,6 @@
     };
   }
 
-  // Functions
   function getSelectLabelConfigLabel(selectedLabelConfigKey: string): string {
     if (!selectedLabelConfigKey) return "";
 

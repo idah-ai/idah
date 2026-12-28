@@ -116,13 +116,11 @@ export class CommandManagerV2 {
     if (action.undo) {
       // Clear redo stack — we're creating a new undoable action
       this.redoStack = [];
-      // Attempt combine with the previous action in the stack
       const last = this.undoStack[this.undoStack.length - 1];
       if (last) {
         const diff = Date.now() - last.timestamp;
         if (diff < this.combineWindow && action.isCombinable(last.action)) {
           const combined = action.combine(last.action);
-          // Replace the last entry with the combined action
           this.undoStack[this.undoStack.length - 1] = {
             action: combined,
             timestamp: Date.now(),
@@ -135,7 +133,6 @@ export class CommandManagerV2 {
         }
       }
 
-      // Normal push
       this.undoStack.push({ action, timestamp: Date.now() });
       if (this.undoStack.length > this.maxStack) {
         this.undoStack.shift();

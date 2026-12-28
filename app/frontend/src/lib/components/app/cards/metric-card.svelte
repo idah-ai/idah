@@ -3,7 +3,6 @@
 
   import * as Card from "@/components/ui/card/index";
 
-  // Props
   interface Props {
     title: string;
     value?: string | number;

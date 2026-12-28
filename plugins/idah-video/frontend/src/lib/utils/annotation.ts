@@ -66,7 +66,6 @@ export function getSortedGroupIds(): string[] {
     const gid = (ann as any).metadata?.group_id ?? ann.id;
     if (seen.has(gid)) continue;
     seen.add(gid);
-    // Find or create group
     let group = groups.find((g) => g.groupId === gid);
     if (!group) {
       group = { groupId: gid, annotations: [] };

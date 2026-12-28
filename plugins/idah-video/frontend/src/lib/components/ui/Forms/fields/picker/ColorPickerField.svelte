@@ -18,7 +18,6 @@
 
   import type { FormFieldBaseProps } from "$lib/components/ui/Forms/form-field.types";
 
-  // Props
   interface Props extends FormFieldBaseProps {
     value: string | null | undefined;
     onValueChange?: (value: string | null | undefined) => void;
@@ -40,7 +39,6 @@
     slotSuggestion,
   }: Props = $props();
 
-  // Functions
   function handleValueChange(newValue: string | null) {
     onValueChange?.(newValue);
   }

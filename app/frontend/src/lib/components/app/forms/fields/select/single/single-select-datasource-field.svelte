@@ -23,7 +23,6 @@
   import type { Record } from "@/data/model/Record";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props extends SingleSelectDataSourceFieldBaseProps<T> {
     value: string | number | null;
     additionalChoices?: Choice[];
@@ -53,7 +52,6 @@
     additionalChoices = [],
     onSelected,
 
-    // Slots
     slotLabel,
     slotTrigger,
     slotTriggerValue,
@@ -62,13 +60,11 @@
     slotErrors,
   }: Props = $props();
 
-  // Type
   type Choice = LabelValue<string | number, T>;
 
   // Elements
   let commandListElement: HTMLDivElement | null = $state(null);
 
-  // Variables
   let open: boolean = $state(false);
   let choices: Choice[] = $state([]);
   let page = $state(1);
@@ -77,7 +73,6 @@
   let selectedChoice = $derived(choices.find((choice) => choice.value == value));
   let showClearButton = $derived(clearable && !!selectedChoice);
 
-  // Lifecycle
   onMount(async () => {
     choices = [...additionalChoices, ...(await fetchChoices())];
 
@@ -111,7 +106,6 @@
     }
   });
 
-  // Functions
   function openPopover(): void {
     if (!disabled) return;
     open = true;
@@ -122,10 +116,8 @@
 
     const listOpts: ListOptions = { ...listOptions };
 
-    /** Set default pagination */
     if (!listOpts.pagination) listOpts.pagination = { page, itemsPerPage };
 
-    /** Set default sort */
     if (!listOpts.sort) listOpts.sort = ["-id"];
 
     if (searchValue && searchValue) {
@@ -141,7 +133,6 @@
     const response = await dataSource.list({ ...listOpts, count: true });
     hasMore = response.meta?.count ? response.meta?.count > page * itemsPerPage : false;
 
-    // Return filtered choices excluding hiddenChoices
     return response.data
       .map((item) => ({
         label: item[displayKey],

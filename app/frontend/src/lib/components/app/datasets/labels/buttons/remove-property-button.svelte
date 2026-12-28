@@ -4,7 +4,6 @@
   import Tooltips from "@/components/app/tooltips/tooltips.svelte";
   import Button from "@/components/ui/button/button.svelte";
 
-  // Props
   interface Props {
     propertyKey: "property" | "tag";
     onClick: () => void;

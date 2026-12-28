@@ -5,7 +5,6 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: organizationRecord }: DataTableCellBaseProps<OrganizationRecord> = $props();
 </script>
 

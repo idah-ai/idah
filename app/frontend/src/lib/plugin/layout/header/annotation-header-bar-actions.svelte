@@ -52,7 +52,6 @@
   import type { ISettingItem } from "@/plugin/v2/types";
   import { SvelteMap } from "svelte/reactivity";
 
-  // Props
   interface Props {
     // Concrete driver (not the sealed IIdahDriverV2) — same as this component's
     // parent — so core-only adapters like `settingsAdapter` are reachable.
@@ -62,7 +61,6 @@
   }
   let { driver, noteSidebarOpen = false, onNoteToggle }: Props = $props();
 
-  // Variables
   let loading = $state(false);
   let openSettingsPopover = $state(false);
   let openThemeMenu = $state(false);
@@ -215,7 +213,6 @@
     (props.onpointerdown as ((e: PointerEvent) => void) | undefined)?.(e);
   }
 
-  // Persist auto-select preference in localStorage
   let autoSelectNextEntryStore = writableWithLocal("auto-select-next-entry", false);
   let autoSelectNextEntry = $state($autoSelectNextEntryStore);
   $effect(() => {
@@ -231,7 +228,6 @@
     if (driver.entryStatus === "completed") driver.setMode("review");
   });
 
-  // Unresolved note feed count
   let unresolvedFeedCount = $state(0);
 
   $effect(() => {
@@ -257,7 +253,6 @@
       });
   });
 
-  // Track mode changes reactively
   let currentMode = $state(untrack(() => driver.mode));
   $effect(() => {
     const d = driver;
@@ -285,7 +280,6 @@
     },
   };
 
-  // Functions
   async function submitAnnotation() {
     loading = true;
     await submit();

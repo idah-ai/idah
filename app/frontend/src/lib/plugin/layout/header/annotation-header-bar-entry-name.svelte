@@ -2,7 +2,6 @@
   import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
   import { truncate } from "@/utils/string";
 
-  // Props
   interface Props {
     name: string;
   }

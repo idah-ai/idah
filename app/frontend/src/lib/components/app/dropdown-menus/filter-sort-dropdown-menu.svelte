@@ -38,23 +38,19 @@
   import type { Filters } from "@/data/filtering";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props<T extends Record> {
     columnKey: string;
     columnSetting: ColumnSettings<T>;
     contexts?: Hash;
 
-    // DataSource
     filters: Filters;
     sort: Sort;
     disabledActiveStateFilterSortKeys?: Array<string>;
 
-    // Functions
     onFilter: (params: FilterDataSourceParams) => Promise<void>;
     onSort: (params: SortDataSourceParams) => Promise<void>;
     onHide(columnKey: string): void;
 
-    // Slots
     trigger?: Snippet<
       [
         {
@@ -74,21 +70,17 @@
     columnSetting,
     contexts,
 
-    // DataSource
     filters,
     sort,
     disabledActiveStateFilterSortKeys,
 
-    // Functions
     onFilter,
     onSort,
     onHide,
 
-    // Slots
     trigger,
   }: Props<T> = $props();
 
-  // Variables
   let openDropdown: boolean = $state(false);
 
   let { label, filterable, hidable, sortable, filterComponent, filterOptions } = $derived(columnSetting);
@@ -151,7 +143,6 @@
     lastMonth: { label: "Last Month" },
   };
 
-  // Functions
   function closeDropdown(): void {
     openDropdown = false;
   }
@@ -187,7 +178,6 @@
       return;
     }
 
-    /** Get the current filter values */
     const minValue = isMin ? Number(value) : filters[`${filterKey}__gte`] || undefined;
     const maxValue = isMax ? Number(value) : filters[`${filterKey}__lte`] || undefined;
 
@@ -409,7 +399,6 @@
             {/if}
           {:else if filterOptions?.filterBy === "number-range"}
             <div class="flex items-center gap-2 px-2">
-              <!-- MIN -->
               <NumberField
                 name={filterKeyWithOperation}
                 label="Min"
@@ -417,7 +406,6 @@
                 value={filters[`${filterKey}__gte`]}
                 oninput={(e) => filterByNumber("min", e)}
               ></NumberField>
-              <!-- MAX -->
               <NumberField
                 name={filterKeyWithOperation}
                 label="Max"

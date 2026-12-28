@@ -50,28 +50,24 @@ module IdahVideo
         args += ["-avoid_negative_ts", "make_zero"]  # Shift timestamps to start at zero
         args += ["-fflags", "+genpts"]               # Generate PTS if missing
 
-        # Input file
         args += ["-i", file]
 
-        # Build filter_complex to create all scaled variants efficiently
         # Uses split to decode video once, then scales to multiple resolutions
         args += ["-filter_complex", build_filter_complex(variants)]
 
-        # Map all video and audio streams for each variant
         # Each variant needs both video and audio mapped
         variants.each do |variant|
-          args += ["-map", "[v#{variant.name}]"] # Map scaled video stream
-          args += ["-map", "0:a"] if variant.audiobitrate # Map original audio stream if present
+          args += ["-map", "[v#{variant.name}]"]
+          args += ["-map", "0:a"] if variant.audiobitrate
         end
 
         # Global video encoding settings (apply to all outputs)
-        args += ["-c:v", "libx264"]          # Use H.264 video codec
-        args += ["-preset", "veryfast"]      # Encoding speed preset
+        args += ["-c:v", "libx264"]
+        args += ["-preset", "veryfast"]
         args += ["-profile:v", "main"]       # H.264 profile for compatibility
         args += ["-pix_fmt", "yuv420p"]      # force 4:2:0 mode (won't work with 4:4:4)
         args += ["-crf", "20"]               # Constant Rate Factor for quality
 
-        # Calculate keyframe interval (keyint = fps * segment_duration)
         keyint = (fps * streaming_time_per_segment).round
         args += ["-g", keyint.to_s]          # GOP size: frames between keyframes
         args += ["-keyint_min", keyint.to_s] # Minimum GOP size
@@ -80,7 +76,7 @@ module IdahVideo
 
         # Global audio encoding settings (apply to all outputs)
         if variants.any?(&:audiobitrate)
-          args += ["-c:a", "aac"]              # Use AAC audio codec
+          args += ["-c:a", "aac"]
           args += ["-ar", "48000"]             # Audio sample rate: 48kHz
         end
 
@@ -96,12 +92,12 @@ module IdahVideo
         args += ["-muxpreload", "0"]
 
         # HLS output format and settings
-        args += ["-f", "hls"] # Output format: HLS
+        args += ["-f", "hls"]
         args += ["-hls_time", streaming_time_per_segment.to_s]  # Target segment duration
-        args += ["-hls_playlist_type", "vod"]                   # VOD playlist type
-        args += ["-hls_flags", "independent_segments"]          # Independent segments
-        args += ["-hls_segment_type", "mpegts"]                 # Segment type: MPEG-TS
-        args += ["-hls_start_number_source", "0"]               # Start numbering from 0
+        args += ["-hls_playlist_type", "vod"]
+        args += ["-hls_flags", "independent_segments"]
+        args += ["-hls_segment_type", "mpegts"]
+        args += ["-hls_start_number_source", "0"]
 
         # Build var_stream_map: defines which video/audio pairs go to which variant
         # Format: "v:0,a:0,name:240p v:1,a:1,name:360p ..."
@@ -114,7 +110,6 @@ module IdahVideo
         end.join(" ")
         args += ["-var_stream_map", var_stream_map]
 
-        # Master playlist filename
         args += ["-master_pl_name", "master.m3u8"]
 
         # Segment filename pattern: %v will be replaced with variant name
@@ -223,7 +218,6 @@ module IdahVideo
           filter_parts << "[s#{index}]scale=#{variant.width}:#{variant.height}[v#{variant.name}]"
         end
 
-        # Join all filters with semicolons into a single filter_complex string
         filter_parts.join(";")
       end
     end

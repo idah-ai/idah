@@ -236,7 +236,6 @@ describe("annotation.add (mask path)", () => {
       category: "cat",
     });
 
-    // Do the creation
     await action.do();
     expect(mockCreate).toHaveBeenCalled();
 
@@ -404,7 +403,6 @@ describe("annotation.add (mask path)", () => {
       await action.do();
       expect(_mockPoints).toEqual([]);
 
-      // One more undo for good measure
       await action.undo();
       expect(_mockPoints).toEqual([[0.1, 0.2], [0.3, 0.4]]);
     });

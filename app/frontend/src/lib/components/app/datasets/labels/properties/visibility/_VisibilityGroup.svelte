@@ -15,7 +15,6 @@
   import { cn } from "@/utils";
   import { isRuleGroup, newGroup, type RuleGroup, type RuleItem } from "@/utils/visibility_rules";
 
-  // Props
   interface Props {
     group: RuleGroup;
     fields: VisibilityField[];
@@ -26,10 +25,8 @@
   }
   let { group, fields, root = false, onChange, onRemove }: Props = $props();
 
-  // Variables
   let canAdd = $derived(selectableFields(fields).length > 0);
 
-  // Functions
   function setItem(index: number, item: RuleItem) {
     // A nested group left with no conditions is removed.
     const items =

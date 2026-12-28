@@ -101,7 +101,6 @@ export class InMemoryStore<T extends { id: string }> {
       });
     }
 
-    // Return shallow copies
     return result.map((r) => ({ ...r }));
   }
 

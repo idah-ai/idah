@@ -31,7 +31,6 @@ module Annotation
     end
 
     def create(record)
-      # Validate required relationships
       unless record.entry
         raise Verse::Error::ValidationFailed,
               "entry relationship is required to create an annotation"
@@ -62,7 +61,6 @@ module Annotation
       # project, or an annotator/reviewer membership on the entry's project.
       ensure_annotation_create_access!(entry.project_id)
 
-      # Assign attributes
       attributes = record.attributes
       attributes[:id] = record.id || UUIDv7.generate
       attributes[:project_id] = entry.project_id

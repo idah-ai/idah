@@ -73,7 +73,6 @@
       const shape = record.shape_args as IImageAnnotationShape | undefined;
       if (!shape || !shape.points?.length) return null;
 
-      // Compute centroid of the annotation shape points
       const points = shape.points;
       const cx = points.reduce((s, p) => s + p[0], 0) / points.length;
       const cy = points.reduce((s, p) => s + p[1], 0) / points.length;

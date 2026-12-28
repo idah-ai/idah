@@ -4,10 +4,8 @@
   import { EntryRecord } from "@/data/model/dataset/entries/record";
   import { truncate } from "@/utils/string";
 
-  // Props
   let { row: entry }: { row: EntryRecord } = $props();
 
-  // Variables
   const truncateLength = 40;
   const entryName = $derived(entry.name || entry.resource);
   const entryNameIsTooLong = $derived(entryName.length > truncateLength);

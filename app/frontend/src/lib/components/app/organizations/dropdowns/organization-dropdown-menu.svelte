@@ -18,19 +18,16 @@
 
   import type { DropdownMenuContentAlignment, IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   interface Props {
     organizationId: string;
     align?: DropdownMenuContentAlignment;
   }
   let { organizationId, align = "center" }: Props = $props();
 
-  // Lifecycle
   onMount(async () => {
     await Promise.all([checkRights(), fetchOrganization(), loadRelatedProjects()]);
   });
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let canUpdateOrganization = $state(false);
   let canDeleteOrganization = $state(false);
@@ -63,7 +60,6 @@
     },
   });
 
-  // Functions
   async function checkRights() {
     canUpdateOrganization = (await currentAccount?.can("update", "iam:organizations")) || false;
     canDeleteOrganization = (await currentAccount?.can("delete", "iam:organizations")) || false;

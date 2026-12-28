@@ -23,14 +23,12 @@
   import { resolveTargets } from "$lib/commands/annotation/_extend_utils";
   import { canMerge } from "$lib/commands/annotation/_merge_utils";
 
-  // Props
   interface Props extends ContextMenuComponentProps {
     item: TimelineItem;
     currentFrame?: number;
   }
   let { item, currentFrame }: Props = $props();
 
-  // Variables
   let { trackId, startRange, endRange, rawData } = $derived(item);
   let frame = $derived(currentFrame ?? viewport.video.currentFrame.value);
   let isKeyframe = $derived(rawData.shape_args.frames.some((f: {frame: number, x?: number, y?: number}) => f.frame === frame));

@@ -22,7 +22,6 @@
 
   import type { InputFieldBaseProps } from "$lib/components/ui/Forms/form-field.types";
 
-  // Props
   interface Props extends Omit<InputFieldBaseProps, "suffixIcon"> {
     type?: HTMLInputTypeAttribute;
     value: string | null | undefined;

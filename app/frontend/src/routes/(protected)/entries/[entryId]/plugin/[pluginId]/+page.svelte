@@ -7,11 +7,9 @@
 
   import { createIdahDriverV2, type IdahDriverV2 } from "@/plugin/v2/driver";
 
-  // Variables
   let entryId: string = page.params.entryId as string;
   let driverPromise: Promise<IdahDriverV2> | undefined = $state();
 
-  // Lifecycle
   onMount(() => {
     driverPromise = createIdahDriverV2(entryId);
   });

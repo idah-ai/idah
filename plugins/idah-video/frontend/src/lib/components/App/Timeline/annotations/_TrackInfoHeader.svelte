@@ -14,13 +14,11 @@
   import type { Menus } from "$lib/components/App/ContextMenu/types";
   import type { IVideoAnnotationRecord } from "$lib/types";
 
-  // Props
   interface Props {
     annotations: IVideoAnnotationRecord[];
   }
   let { annotations }: Props = $props();
 
-  // Variables
   const isAllHidden = $derived(annotations.length > 0 && annotations.every((ann) => annotation.isHidden(ann)));
   const isAllLocked = $derived(annotations.length > 0 && annotations.every((ann) => annotation.isLocked(ann)));
   const isSomeLocked = $derived(annotations.some((ann) => annotation.isLocked(ann)));

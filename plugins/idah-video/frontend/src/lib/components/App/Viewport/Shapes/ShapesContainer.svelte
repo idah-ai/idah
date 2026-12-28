@@ -429,7 +429,6 @@
         if (!shape) {
           return { id: ann.id, kind: "", data: null };
         }
-        // Resolve interpolated geometry for the current displayed frame
         const interpolated = getInterpolatedFrame(shape, viewport.video.displayedFrame.value, true, ann.shape_type);
         if (!interpolated || !interpolated.points) {
           // Shape has no keyframe data for this frame — skip by returning unknown kind
@@ -653,7 +652,6 @@
       });
       _snapResult = result;
 
-      // Update debug info
       snapDebug.cursor = scenePixelCursor;
       snapDebug.threshold = snapThreshold;
       snapDebug.snapped = result?.point ?? null;

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Setup jobs scheduler for sync processing.
 SCHEDULER = Jobs::Scheduler.new
 EXECUTOR = Executor.new(4)
 

@@ -21,7 +21,6 @@
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
   import type { JsonApiErrorResponse } from "@/data/model/types";
 
-  // Props
   interface Props {
     datasetId: string;
     datasetName: string;
@@ -31,7 +30,6 @@
 
   let { datasetId, datasetName, projectId, align = "end" }: Props = $props();
 
-  // Variables
   let canCreateDataset = $state(false);
   let canUpdateDataset = $state(false);
   let canDeleteDataset = $state(false);
@@ -88,7 +86,6 @@
   let openDuplicateDatasetFormModal: boolean = $state(false);
   let openExportFormModal: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     await Promise.all([checkRights()]);
 
@@ -96,7 +93,6 @@
     datasetRecord = datasetRes.data;
   });
 
-  // Functions
   async function checkRights() {
     const account = $authStatus.authContext;
 

@@ -14,7 +14,6 @@
   import type { LabelValue } from "@/utils/types";
   import type { Record } from "@/data/model/Record";
 
-  // Props
   let {
     open = $bindable(false),
     onCloseAutoFocus,
@@ -57,7 +56,6 @@
     option?: Snippet<[LabelValue<string | number>]>;
   } = $props();
 
-  // Variables
   let optionsOpen = $state(false);
   let searchValue = $state("");
   const emptyChoicePlaceholder = $derived(

@@ -11,7 +11,6 @@
 
   import { logEventGroups } from "@/data/model/audit/logs/constants";
 
-  // Props
   let {
     open = $bindable(false),
     onCloseAutoFocus,
@@ -28,12 +27,10 @@
     onChange: (events: string[]) => void | Promise<void>;
   } = $props();
 
-  // Variables
   let search = $state("");
   let expanded = $state(["accounts"]);
   const query = $derived(search.trim().toLowerCase());
 
-  // Functions
   function setChoices(values: string[], checked: boolean): void | Promise<void> {
     return onChange(
       checked ? [...new Set([...selected, ...values])] : selected.filter((value) => !values.includes(value)),

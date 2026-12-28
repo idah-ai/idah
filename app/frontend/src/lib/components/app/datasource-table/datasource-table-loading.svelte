@@ -2,7 +2,6 @@
   import Spinner from "@/components/ui/spinner/spinner.svelte";
   import { TableCell, TableRow } from "@/components/ui/table";
 
-  // Props
   let { columnSpan }: { columnSpan: number } = $props();
 </script>
 

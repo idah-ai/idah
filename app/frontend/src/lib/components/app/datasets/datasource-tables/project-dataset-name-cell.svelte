@@ -6,10 +6,8 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { DatasetRecord } from "@/data/model/dataset/dataset-record";
 
-  // Props
   let { record: dataset }: DataTableCellBaseProps<DatasetRecord> = $props();
 
-  // Variables
   let projectId = $derived(page.params.projectId);
 </script>
 

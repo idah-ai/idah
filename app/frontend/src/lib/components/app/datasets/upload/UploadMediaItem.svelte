@@ -24,7 +24,6 @@
   }
   let { uploadItem, maxRetries = 3, title, label, warning = false, entries = [] }: Props = $props();
 
-  // Variables
   const { name, uploadedMedias, skippedMedias, errorMedias, isZip, status } = $derived(uploadItem);
 
   const running = $derived(status === "uploading" || status === "retrying");

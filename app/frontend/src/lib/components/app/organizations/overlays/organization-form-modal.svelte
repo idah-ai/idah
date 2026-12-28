@@ -18,13 +18,11 @@
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     organizationRecord?: OrganizationRecord;
   }
   let { action, open = $bindable(), title, organizationRecord }: Props = $props();
 
-  // Variables
   let newRecord: boolean = $derived(action === "create");
   let fieldErrors: Hash = $state({});
   let submitting: boolean = $state(false);
@@ -53,7 +51,6 @@
   }
   const changeTracker = new FormChangeTracker(serializeEditableFields, () => organizationRecord);
 
-  // Functions
   function closeThisModal(): void {
     open = false;
   }

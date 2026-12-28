@@ -335,7 +335,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with project in owned org scope" do
       it "can index" do
-        # Setup: create note comments to test visibility
         project_owner_note_comment_id
         annotator_note_comment_id
         reviewer_first_note_comment_id
@@ -392,7 +391,6 @@ RSpec.describe NoteComment::Service, database: true do
           subject.delete(reviewer_first_note_comment_id)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { note_comment_repo.find!(reviewer_first_note_comment_id) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -427,7 +425,6 @@ RSpec.describe NoteComment::Service, database: true do
           subject.delete(@not_owned_org_note_comment)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { note_comment_repo.find!(@not_owned_org_note_comment) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -448,7 +445,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with assigned project" do
       it "can index" do
-        # Setup: create note comments to test visibility
         project_owner_note_comment_id # assigned
         annotator_note_comment_id # assigned
         reviewer_first_note_comment_id # assigned
@@ -512,7 +508,6 @@ RSpec.describe NoteComment::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         project_owner_note_comment_id # assigned
 
         result = subject.index({})
@@ -523,7 +518,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with not assigned project" do
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_comment_id # assigned
         annotator_note_comment_id # assigned
         reviewer_first_note_comment_id # assigned
@@ -579,7 +573,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with assigned project and assigned entries" do
       it "can index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_comment_id # assigned
         annotator_note_comment_id # assigned
         reviewer_first_note_comment_id # assigned
@@ -647,7 +640,6 @@ RSpec.describe NoteComment::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         project_owner_note_comment_id # assigned
 
         result = subject.index({})
@@ -669,7 +661,6 @@ RSpec.describe NoteComment::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_comment_id # assigned
         annotator_note_comment_id # assigned
         reviewer_first_note_comment_id # assigned
@@ -716,7 +707,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with not assigned project" do
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_comment_id # assigned
         annotator_note_comment_id # assigned
         reviewer_first_note_comment_id # assigned
@@ -772,7 +762,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with assigned project and assigned entries" do
       it "can index" do
-        # Setup: create note comments to test visibility
         project_owner_note_comment_id # not assigned
         annotator_note_comment_id # not assigned
         reviewer_first_note_comment_id # not assigned
@@ -822,7 +811,6 @@ RSpec.describe NoteComment::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         reviewer_third_note_comment_id # assigned
 
         result = subject.index({})
@@ -844,7 +832,6 @@ RSpec.describe NoteComment::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note comments to test visibility
         project_owner_note_comment_id # not assigned
         annotator_note_comment_id # not assigned
         reviewer_first_note_comment_id # not assigned
@@ -891,7 +878,6 @@ RSpec.describe NoteComment::Service, database: true do
 
     describe "with not assigned project" do
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_comment_id # not assigned
         annotator_note_comment_id # not assigned
         reviewer_first_note_comment_id # not assigned

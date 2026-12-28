@@ -6,14 +6,12 @@
   import Button from "@/components/ui/button/button.svelte";
   import { TableCell, TableRow } from "@/components/ui/table";
 
-  // Props
   interface Props {
     columnSpan: number;
     isFiltering: boolean;
   }
   let { columnSpan, isFiltering }: Props = $props();
 
-  // Contexts
   const dataTableName: string = getContext("dataTableName");
   const clearFilters = getContext<() => Promise<void>>("clearFilters");
   const addNewRecordButton: Snippet | undefined = getContext("addNewRecordButton");

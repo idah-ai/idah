@@ -123,7 +123,6 @@
 <div class="flex w-full gap-4">
   <div class="flex w-full flex-col items-center justify-between gap-4 lg:flex-row">
     <div class="flex flex-1 items-center gap-4">
-      <!-- SELECT ALL -->
       {#if canUpdateEntry || canDeleteEntry || canExportEntry}
         <div class="pl-6">
           <Checkbox

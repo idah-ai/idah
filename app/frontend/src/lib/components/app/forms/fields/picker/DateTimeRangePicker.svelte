@@ -24,7 +24,6 @@
   import DateRangePanel from "@/components/app/forms/fields/picker/_DateRangePanel.svelte";
   import TimePicker from "@/components/app/forms/fields/picker/TimePicker.svelte";
 
-  // Props
   let {
     open = $bindable(false),
     onCloseAutoFocus,
@@ -49,7 +48,6 @@
     triggerIcon?: typeof IconType;
   } = $props();
 
-  // Variables
   const timePresets: { [label: string]: (now: Date) => [Date, Date] } = {
     "Last hour": (now) => [subHours(now, 1), now],
     "Last 24 hours": (now) => [subHours(now, 24), now],
@@ -78,7 +76,6 @@
     },
   }));
 
-  // Functions
   async function clear(): Promise<void> {
     draftRange = undefined;
     fromTime = "00:00:00";

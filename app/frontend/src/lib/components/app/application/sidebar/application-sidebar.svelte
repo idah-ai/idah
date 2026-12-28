@@ -7,7 +7,6 @@
   import SidebarRail from "@/components/ui/sidebar/sidebar-rail.svelte";
   import Sidebar from "@/components/ui/sidebar/sidebar.svelte";
 
-  // Props
   let { ref = $bindable(null), ...restProps }: ComponentProps<typeof Sidebar> = $props();
 </script>
 

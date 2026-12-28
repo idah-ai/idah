@@ -114,7 +114,6 @@
       for (const ann of data.annotations.items) {
         if (ann.shape_type !== IMAGE_MASK) continue;
 
-        // Skip hidden annotations
         if (annotation.isHidden(ann)) continue;
 
         // For the annotation currently being edited, render only the tiles
@@ -181,7 +180,6 @@
   function renderSessionLayer(): void {
     if (!ctx) return;
 
-    // Resolve the session color
     let sessionColor: [number, number, number, number] = MASK_COLORS[1];
     if (previewColor) {
       sessionColor = parseHexColor(previewColor);

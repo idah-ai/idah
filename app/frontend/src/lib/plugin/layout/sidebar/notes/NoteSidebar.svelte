@@ -36,7 +36,6 @@
   import type { Hash } from "@/utils/types";
   import type { IdahDriverV2 } from "@/plugin/v2/driver";
 
-  // Props
   interface Props {
     driver: IdahDriverV2;
     open: boolean;
@@ -49,7 +48,6 @@
     untrack(() => driver),
   );
 
-  // Variables
   let selectedNoteFeed = $state<NoteFeedRecord | null>(null);
   let selectedNoteCommentId: string | null = $state(null);
   let isAllowToCreateNewNote = $derived(["annotate", "review"].includes(driver.workflowStep));
@@ -97,7 +95,6 @@
     },
   });
 
-  // Lifecycle
   onMount(() => {
     setTimeout(async () => {
       const [_noteFeed, noteFeedIdFromURL, _noteComment, noteCommentIdFromURL] = page.url.hash.split("/");
@@ -141,14 +138,12 @@
     }, 200);
   });
 
-  // Functions
   function selectNoteFeed(noteFeed: NoteFeedRecord) {
     switch (noteFeed.noteType) {
       case "entry": {
         // Clear any previously focused/selected anchor note in the plugin overlay
         driver.notesAdapter?.selectNote(null);
 
-        // Reset viewport zoom/pan to fit the full media
         driver.command.call(`${driver.dataset.modality}:viewport.reset`);
 
         selectedNoteFeed = noteFeed;
@@ -174,7 +169,6 @@
     contentMd = "";
     $refetches.noteFeeds.list = new Date();
 
-    // Remove hash from url if exists
     if (!page.url.hash) return;
     const url = new SvelteURL(window.location.href);
     url.hash = "";
@@ -313,7 +307,6 @@
               <Button {...props} variant="ghost" size="icon-sm">
                 <FunnelIcon />
 
-                <!-- FILTERING INDICATOR -->
                 {#if isFilteringResolved}
                   <div class="bg-primary absolute top-1 right-1 size-2 animate-pulse rounded-full"></div>
                 {/if}
@@ -342,7 +335,6 @@
 
     <div class="flex flex-1 flex-col overflow-y-auto">
       {#key $refetches.noteFeeds.list}
-        <!-- CONTENT::LIST VIEW -->
         {#if isListView}
           {#await loadNoteFeeds()}
             {#each Array.from({ length: 8 }) as _, i (i)}
@@ -370,7 +362,6 @@
       {/key}
 
       {#key ($refetches.noteFeeds.list, $refetches.noteComments.list)}
-        <!-- CONTENT::DETAIL VIEW -->
         {#if isDetailView && selectedNoteFeed}
           {#await loadNoteComments() then { noteFeed, noteComments }}
             {#if noteFeed}

@@ -844,7 +844,6 @@ RSpec.describe Annotation::Service, database: true do
         expect(ann2.shape_args["tile-0x0"]).to eq({ "rle" => "BETA" })
         expect(ann2.shape_args["tile-0x1"]).to eq({ "rle" => "GAMMA" })
 
-        # Each annotation's original shape_args are preserved
         expect(ann1.shape_args).to include(x: 10, y: 20)
         expect(ann2.shape_args).to include(x: 10, y: 20)
 
@@ -865,7 +864,6 @@ RSpec.describe Annotation::Service, database: true do
       end
 
       it "issues exactly one shape query per index/show call, regardless of annotation count" do
-        # Create multiple annotations with shape rows
         ids = [
           repo.create(attributes.merge(properties: { label: "a" })),
           repo.create(attributes.merge(properties: { label: "b" })),
@@ -966,7 +964,6 @@ RSpec.describe Annotation::Service, database: true do
           created_by_email: "other@example.com"
         )
 
-        # Write shape rows to the other annotation
         subject.write_shape(other_annotation_id, "tile-0x0", { rle: "OTHER" })
 
         # Verify that fetching our own annotation does not pull in another
@@ -999,7 +996,6 @@ RSpec.describe Annotation::Service, database: true do
         created = subject.create(record)
         annotation_id = created.id
 
-        # Helper to read raw shape_args from the DB
         raw_shape_args = -> {
           result = nil
           subject.annotations.client { |db| result = db[:annotations].where(id: annotation_id).get(:shape_args) }
@@ -1068,7 +1064,6 @@ RSpec.describe Annotation::Service, database: true do
         subject.write_shape(annotation_id, "tile-0x0", { rle: "ABC" })
         subject.write_shape(annotation_id, "tile-0x1", { rle: "DEF" })
 
-        # Final assertion: raw shape_args still clean
         expect(raw_shape_args.call).not_to have_key("tile-0x0")
         expect(raw_shape_args.call).not_to have_key("tile-0x1")
 

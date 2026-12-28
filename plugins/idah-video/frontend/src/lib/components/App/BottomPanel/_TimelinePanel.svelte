@@ -3,7 +3,6 @@
 
   import { cn, type WithElementRef } from "$lib/utils";
 
-  // Props
   let {
     panelHeight = $bindable(0),
     class: className,

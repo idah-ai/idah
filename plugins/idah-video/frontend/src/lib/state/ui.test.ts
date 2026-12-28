@@ -37,7 +37,6 @@ describe("UIState", () => {
     localStorageMock._reset();
     localStorageMock.getItem.mockClear();
     localStorageMock.setItem.mockClear();
-    // Reset dialogs
     ui.isCommandDialogOpen = false;
     ui.isDebugConsoleOpen = false;
   });

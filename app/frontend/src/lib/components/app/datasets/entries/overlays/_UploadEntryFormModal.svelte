@@ -37,7 +37,6 @@
   import type { PickedFile } from "@/components/app/forms/fields/upload/file-upload.utils";
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
 
-  // Props
   interface CreateEntryFormModalProps extends FormModalBaseProps {
     modality: string;
     canEditDeliveryDate: boolean;
@@ -57,14 +56,12 @@
   let dateErrors = $state<string[]>([]);
   let displayedDeliveryDate = $derived(sameAsDatasetDeliveryDate ? datasetDeliveryDate : selectedDeliveryDate);
 
-  // Types
   interface View {
     current: "select" | "upload";
     isSelect(): boolean;
     isUpload(): boolean;
   }
 
-  // Variables
   let newRecord: boolean = $derived(action === "create");
 
   let projectId = page.params.projectId as string;
@@ -103,7 +100,6 @@
     return false;
   });
 
-  // Functions
   // New entries change the dataset's counts and progress too.
   function refetchEntriesAndDatasets(): void {
     clearCache(resourcePath(datasetBasePath, null, undefined));

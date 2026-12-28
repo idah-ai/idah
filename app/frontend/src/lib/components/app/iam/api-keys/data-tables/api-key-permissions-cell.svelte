@@ -6,10 +6,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: apiKeyRecord, contexts }: DataTableCellBaseProps<ApiKeyRecord> = $props();
 
-  // Types
   type Context = {
     permissions: ApiKeyPermission[];
   };
@@ -19,7 +17,6 @@
     },
   );
 
-  // Functions
   function getPermission(value: string): { title: string } | undefined {
     return permissions.find((permission) => permission.id == value)?.attributes;
   }

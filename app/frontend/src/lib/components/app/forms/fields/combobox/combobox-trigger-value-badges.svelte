@@ -7,7 +7,6 @@
 
   import type { DataSource } from "@/data/DataSource";
 
-  // Props
   interface Props {
     values: Array<string | number | null>;
     maxShown?: number;
@@ -28,10 +27,8 @@
     href,
   }: Props = $props();
 
-  // Records
   let records: Record[] = $state([]);
 
-  // Functions
   async function fetchData(): Promise<void> {
     if (!dataSource) throw new Error("dataSource is required");
     if (!values) return;

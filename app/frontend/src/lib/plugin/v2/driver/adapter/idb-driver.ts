@@ -586,7 +586,6 @@ export const IdbBackedAnnotationsDriverAdapter = <
         tx.onabort = () => reject(tx.error ?? new DOMException("Transaction aborted", "AbortError"));
       });
 
-      // Enqueue the backend sync
       enqueue(backend.setShape(annotationId, key, value));
     },
 

@@ -245,7 +245,6 @@ RSpec.describe Exports::Job do
       end
 
       it "caches the exports service instance" do
-        # Call run_impl which will access exports service multiple times
         subject.run_impl
 
         # Verify Service.new was called only once (due to memoization)

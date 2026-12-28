@@ -137,13 +137,11 @@ async function processIncluded<T extends Record>(
             included: foreignRelation
           });
 
-          // Create a quick index by id for the results:
           const index: Hash = {};
           result.data.forEach((element) => {
             index[element.id] = element;
           });
 
-          // Then add the relation to the included list:
           collection.forEach((record) => {
             includeSet.add(dataSource.type, relation, record.id, index[record[relationDataSource.foreignKey]]);
           });

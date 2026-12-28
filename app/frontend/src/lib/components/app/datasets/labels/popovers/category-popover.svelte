@@ -14,7 +14,6 @@
   import type { ICategoryTreeNode } from "@/components/app/datasets/labels/categories/category-tree-node.svelte";
   import type { IConfigValue } from "@/plugin/v2/types";
 
-  // Props
   interface Props {
     values: IConfigValue[];
     treeItem: ICategoryTreeNode;
@@ -24,7 +23,6 @@
   }
   let { values, treeItem, onEditCategoryId, onEditCategory, onChangeSelectableCategory }: Props = $props();
 
-  // Variables
   let { id, color, text_color, label, children } = $derived(treeItem);
   let selectable = $derived.by(() => {
     /** If the category has no children, it is selectable */
@@ -38,7 +36,6 @@
   });
   let disabledSelectable = $derived(children.length === 0);
 
-  // Functions
   function updateCategory(updatedFields: Partial<IConfigValue>) {
     onEditCategory({
       ...(treeItem as IConfigValue),
@@ -63,7 +60,6 @@
           </div>
         {/if}
 
-        <!-- LABEL -->
         <span class="truncate">{label}</span>
       </Button>
     {/snippet}
@@ -89,7 +85,6 @@
           }}
         />
 
-        <!-- LABEL -->
         <InputField
           name="{id}/label"
           class="px-2"

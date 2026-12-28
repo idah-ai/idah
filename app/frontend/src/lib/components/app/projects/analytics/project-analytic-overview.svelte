@@ -2,7 +2,6 @@
   import MetricCard from "@/components/app/cards/metric-card.svelte";
   import StackedProgressBar from "@/components/app/charts/bars/stacked-progress-bar.svelte";
 
-  // Variables
   let values = [
     { label: "Todo", value: 10, bgColor: "bg-gray-300", textColor: "text-accent-foreground" },
     { label: "Annotated", value: 20, bgColor: "bg-blue-500" },

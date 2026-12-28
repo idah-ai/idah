@@ -253,7 +253,6 @@ describe("MemoryDataSource", () => {
     const ds = makeDataSources().users;
     const result = await ds.update("101", { attributes: { name: "new name" } });
 
-    // Expect the result to be a UserRecord
     expect(result.data).toBeInstanceOf(UserRecord);
     expect(result.data.name).toBe("new name")
   });

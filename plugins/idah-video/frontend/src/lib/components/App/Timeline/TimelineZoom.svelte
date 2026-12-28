@@ -8,7 +8,6 @@
   import { media } from "$lib/state/media.svelte";
   import { claimDriverShortcut } from "$lib/state/driver.svelte";
 
-  // Props
   interface Props {
     zoomFn: ((zoom: number, center?: number) => void) | undefined;
   }

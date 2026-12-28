@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { cn } from "@/utils";
 
-	// Props
 	interface StackedValue {
 		label: string;
 		value: number;
@@ -14,7 +13,6 @@
 	}
 	let { values }: Props = $props();
 
-	// Variables
 	let total: number = $derived(values.reduce((acc, { value }) => acc + value, 0));
 </script>
 

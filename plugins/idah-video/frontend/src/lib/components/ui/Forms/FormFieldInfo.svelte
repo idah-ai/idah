@@ -3,7 +3,6 @@
 
   import Text from "$lib/components/ui/Text/Text.svelte";
 
-  // Props
   interface Props {
     children?: Snippet;
   }

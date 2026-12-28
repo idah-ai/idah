@@ -384,13 +384,10 @@ describe("annotation.merge", () => {
     const mergeAction = mergeCallback();
     await mergeAction.do();
 
-    // Undo merge
     await mergeAction.undo!();
-    // Undo split
     await splitAction.undo!();
     // Redo split (must restore, not create)
     await splitAction.do();
-    // Redo merge
     await mergeAction.do();
 
     // Every store call succeeded (mocks resolve by default); final state is merged

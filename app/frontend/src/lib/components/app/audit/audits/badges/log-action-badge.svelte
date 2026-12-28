@@ -4,7 +4,6 @@
   import { LogRecord } from "@/data/model/audit/logs/record";
   import { humanize } from "@/utils/string";
 
-  // Props
   interface Props {
     logRecord: LogRecord;
   }

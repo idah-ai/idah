@@ -263,7 +263,6 @@ RSpec.describe Entry::Service, database: true do
           subject.delete(@not_owned_org_entry)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { entry_repo.find!(@not_owned_org_entry) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -332,7 +331,6 @@ RSpec.describe Entry::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_entry_id # assigned
 
         result = subject.index({})
@@ -465,7 +463,6 @@ RSpec.describe Entry::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_entry_id # assigned
 
         result = subject.index({})
@@ -603,7 +600,6 @@ RSpec.describe Entry::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         second_entry_id # assigned
 
         result = subject.index({})

@@ -224,7 +224,6 @@ RSpec.describe Dataset::Service, database: true do
       it "can delete" do
         subject.delete(first_dataset_id)
 
-        # the record we tried to delete should not be there anymore
         expect { dataset_repo.find!(first_dataset_id) }.to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -259,7 +258,6 @@ RSpec.describe Dataset::Service, database: true do
           subject.delete(@not_owned_org_dataset)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { dataset_repo.find!(@not_owned_org_dataset) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -421,7 +419,6 @@ RSpec.describe Dataset::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_dataset_id # assigned
 
         result = subject.index({})
@@ -524,7 +521,6 @@ RSpec.describe Dataset::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_entry_id # assigned
 
         result = subject.index({})
@@ -654,7 +650,6 @@ RSpec.describe Dataset::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         second_entry_id # assigned
 
         result = subject.index({})

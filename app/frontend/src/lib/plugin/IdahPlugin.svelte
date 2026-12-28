@@ -17,7 +17,6 @@
   }
   let { driver }: Props = $props();
 
-  // Variables
   let pluginContainerElement = $state<HTMLElement | null>(null);
   let headerBarElement = $state<HTMLElement | null>(null);
   let headerBarHeight = $derived(headerBarElement?.clientHeight ?? 50);
@@ -70,7 +69,6 @@
   onMount(() => trackActivity(document, () => driver.notifyActivity()));
 
   onMount(() => {
-    // Initialise notes cache from backend
     const na = driver.notesAdapter;
     if (na) {
       na.fetchForEntry()
@@ -139,7 +137,6 @@
       accountSettings={driver.accountSettings}
     />
   {/if}
-  <!-- Plugin Container -->
   <div style:height={`calc(100vh - ${headerBarHeight + 1}px)`} bind:this={pluginContainerElement}>
     {#await p}
       Loading Plugins

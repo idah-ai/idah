@@ -136,7 +136,6 @@
     if (!editable) return false;
     if (!baseCenter || baseRadius <= 0) return false;
 
-    // Check body (for panning)
     if (pointInCircle(start, baseCenter, baseRadius, w, h)) {
       panStart = [start[0] * w, start[1] * h];
       _localCenter = [...baseCenter];

@@ -44,7 +44,6 @@ module Jobs
       Verse.logger&.debug "Starting scheduler with #{@thread_pool.size} threads"
       while running
         synchronize do
-          # Pull more job if a thread is free.
           free = @thread_pool.free
           if free > 0
             Verse.logger&.debug "Job pooling (#{free} free threads)"
@@ -52,18 +51,16 @@ module Jobs
             available_jobs.each(&method(:process))
           end
 
-          # Check scheduled jobs
           time = jobs.next_scheduled_time
 
           if time.nil?
             Verse.logger&.debug "No scheduled jobs found. Waiting 60s"
-            @wait_cond.wait(60) # Wait for 60 seconds if no jobs are scheduled
+            @wait_cond.wait(60)
           else
             next_in = time.to_f - Time.now.to_f
 
             if next_in > 0
               Verse.logger&.debug "Next scheduled job in #{next_in} seconds"
-              # Wait until the next scheduled job is ready
               @wait_cond.wait(next_in)
             else
               # Wait a second, to avoid busy looping.
@@ -136,7 +133,6 @@ module Jobs
             end
           end
 
-          # If we reach here, the job has been processed successfully
           jobs.complete(job.id)
           Verse.logger&.debug "Job #{job.id} processed successfully"
         end
@@ -147,14 +143,14 @@ module Jobs
     end
 
     def stop
-      return unless running # Already stopped
+      return unless running
 
       synchronize do
         @running = false
         @wait_cond.signal # Wake up the thread if it's waiting
       end
 
-      @thread_pool.stop # Stop the thread pool
+      @thread_pool.stop
 
       @scheduler.join # Wait for the scheduler thread to finish
 

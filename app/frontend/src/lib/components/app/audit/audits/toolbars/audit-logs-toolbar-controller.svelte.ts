@@ -32,7 +32,6 @@ function annotationFilters(ids: string[]) {
 }
 
 export class AuditLogsToolbarController {
-  // Variables
   private urlFilters = $derived.by(() => convertSearchParamsToHash(this.getUrl().searchParams));
 
   activeFilter = $state<FilterKey>();
@@ -88,7 +87,6 @@ export class AuditLogsToolbarController {
     this.destroyed = true;
   }
 
-  // Functions
   setFilterOpen(key: FilterKey, open: boolean) {
     if (open) this.activeFilter = key;
     else if (this.activeFilter === key) this.activeFilter = undefined;

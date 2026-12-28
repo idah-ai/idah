@@ -7,7 +7,6 @@
 
   import type { TooltipPositionProps } from "@/components/app/tooltips/types";
 
-  // Props
   interface Props extends TooltipPositionProps {
     ignoreNonKeyboardFocus?: boolean;
     class?: string | null;

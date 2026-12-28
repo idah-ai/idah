@@ -6,7 +6,6 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { JsonApiReference } from "@/data/model/types";
 
-  // Props
 
   let { record: dataset }: DataTableCellBaseProps<DatasetRecord> = $props();
   const data = $derived(dataset._jsonapiData?.relationships?.project.data as JsonApiReference);

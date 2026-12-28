@@ -17,7 +17,6 @@ module Exports
 
       @mode = :file
 
-      # Cleanup existing file if it exists
       cleanup_file if @file
 
       @file = file
@@ -29,7 +28,6 @@ module Exports
       end
 
       @mode = :file
-      # Create a tempfile
 
       @file ||= Tempfile.create([PREFIX, format ? ".#{format}" : ""])
     end

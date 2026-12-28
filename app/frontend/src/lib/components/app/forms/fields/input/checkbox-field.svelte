@@ -9,7 +9,6 @@
 
   import type { FormFieldBaseProps } from "@/components/app/forms/form-field.types";
 
-  // Props
   interface Props extends FormFieldBaseProps {
     bordered?: boolean;
     checkboxClass?: string;

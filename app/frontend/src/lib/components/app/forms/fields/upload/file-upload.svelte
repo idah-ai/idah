@@ -17,7 +17,6 @@
 
   import type { FileUploadBaseProps, FileUploadPicker } from "@/components/app/forms/fields/upload/file-upload.types";
 
-  // Props
   let {
     class: className,
     acceptedFileTypes = null,
@@ -26,12 +25,10 @@
     onFilesSelected,
   }: FileUploadBaseProps = $props();
 
-  // Variables
   let inputs: HTMLInputElement[] = $state([]);
   let isDragging: boolean = $state(false);
   let allowFolders: boolean = $derived(pickers.some((picker) => picker.kind === "folder"));
 
-  // Functions
   // Unsupported files (e.g. notes.txt inside a folder) are reported, not silently lost.
   function select(picked: PickedFile[]): void {
     const { accepted, ignored } = partitionAccepted(picked, acceptedFileTypes);

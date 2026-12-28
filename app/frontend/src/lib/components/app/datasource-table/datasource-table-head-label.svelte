@@ -4,7 +4,6 @@
   import { cn, type WithElementRef } from "@/utils";
   import type { HTMLAttributes } from "svelte/elements";
 
-  // Props
   let { class: className, children }: WithElementRef<HTMLAttributes<HTMLSpanElement>> = $props();
 </script>
 

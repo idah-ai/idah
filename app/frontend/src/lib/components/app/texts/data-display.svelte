@@ -4,7 +4,6 @@
   import Text from "@/components/ui/text/Text.svelte";
   import { cn } from "@/utils";
 
-  // Props
   type Value = string | number | boolean | Date | null | undefined;
   interface Props {
     label?: string;

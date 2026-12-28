@@ -71,11 +71,9 @@
     },
   };
 
-  // Variables
   // "datasets" mode lists each picked folder or zip, and the loose files, with the datasets they create.
   const items = $derived(mode === "datasets" ? pickedItems(picked, { looseName }) : []);
 
-  // Functions
   // Nothing is filtered here (no accepted types): the server decides per file and reports what it skipped.
   function handleFilesSelected(added: PickedFile[]): void {
     picked = mergePickedFiles(picked, added);

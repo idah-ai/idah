@@ -9,22 +9,18 @@
   interface Props {
     class?: string | null;
 
-    // Feedback field
     showFeedbackField?: boolean;
     feedbackValues: string[];
     onFeedbackSelected: (selected: string[]) => void;
 
-    // Content field
     contentValue: string | null;
     onContentChange: (newValue: string) => void;
     contentLabel?: string;
     contentPlaceholder?: string;
 
-    // Cancel button
     showCancel?: boolean;
     onCancel?: () => void;
 
-    // Submit button
     onSubmit: () => Promise<void> | void;
     submitLabel?: string;
     loading?: boolean;
@@ -37,22 +33,18 @@
   let {
     class: className,
 
-    // Feedback field
     showFeedbackField = true,
     feedbackValues,
     onFeedbackSelected,
 
-    // Content field
     contentValue,
     onContentChange,
     contentLabel = "Comment",
     contentPlaceholder = "Leave a comment here",
 
-    // Cancel button
     showCancel = false,
     onCancel,
 
-    // Submit
     onSubmit,
     submitLabel = "Save",
     loading = false,

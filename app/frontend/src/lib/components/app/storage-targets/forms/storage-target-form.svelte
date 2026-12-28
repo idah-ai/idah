@@ -28,18 +28,15 @@
   import type { FormBaseProps } from "@/components/app/forms/form.types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props extends FormBaseProps {
     target: StorageTargetRecord;
     newRecord: boolean;
   }
   let { target, newRecord, fieldErrors, onValueChange }: Props = $props();
 
-  // Variables
   const resource: string = StorageTargetRecord.type;
   const locationLocked = "Can't be changed once saved: the files already stored there would be lost.";
 
-  // Variables::Reactive
   let { name, endpoint, region, bucket, prefix, path_style, access_key_id, organization_ids, enabled } =
     $derived(target);
   let secret_access_key: string = $state("");
@@ -73,7 +70,6 @@
   // The save's errors, and a checked step's own: these clear as soon as the field is fixed.
   let errors: Hash = $derived(Object.assign({}, fieldErrors, ...checkedSteps.map((section) => errorsByStep[section])));
 
-  // Functions
   function stepReady(section: StorageTargetSection): boolean {
     return Object.keys(errorsByStep[section]).length === 0;
   }
@@ -173,7 +169,6 @@
       hasErrors={sectionHasErrors("location", errors)}
       onToggle={(open) => toggleSection("location", open)}
     >
-      <!-- STORAGE_TARGET::NAME -->
       <InputField
         name="{resource}/name"
         label="Name"
@@ -365,7 +360,6 @@
         {/snippet}
       </MultipleSelectDatasourceField>
 
-      <!-- STORAGE_TARGET::ENABLED -->
       <SwitchField
         name="{resource}/enabled"
         label="Offer it for new projects"

@@ -5,7 +5,6 @@
   import { Button } from "@/components/ui/button";
   import RangeCalendar from "@/components/ui/range-calendar/range-calendar.svelte";
 
-  // Props
   let {
     draft = $bindable(),
     presets,

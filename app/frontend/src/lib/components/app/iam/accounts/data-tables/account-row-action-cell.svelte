@@ -20,10 +20,8 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   let { record: account }: DataTableCellBaseProps<AccountRecord> = $props();
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let canUpdateAccount = $state(false);
   let canResentInvitation = $state(false);
@@ -60,7 +58,6 @@
   let accountRecord: AccountRecord | undefined = $state(undefined);
   let openEditAccountFormModal: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     canUpdateAccount = (await currentAccount?.can("update", "iam:accounts", ["as_org_owner"])) || false;
 
@@ -75,7 +72,6 @@
       !alreadyJoined && canInvite && canAssignAccountRole(currentAccount?.roleName || "", account.role_name || "user");
   });
 
-  // Functions
   async function fetchAccount() {
     return await accountsBackendDataSource.get(account.id, {
       fields: {

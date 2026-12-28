@@ -457,7 +457,6 @@
   onMount(() => {
     viewport.svgElement = svgEl ?? null;
 
-    // Add a tiny stylesheet for cursor classes
     const style = document.createElement("style");
     const cursorSvg = encodeURIComponent(noteIconSvg.replace('fill="none"', 'fill="white"'));
     style.textContent = `
@@ -723,7 +722,6 @@
       });
       _snapResult = result;
 
-      // Update debug info
       snapDebug.cursor = scenePixelCursor;
       snapDebug.threshold = snapThreshold;
       snapDebug.snapped = result?.point ?? null;

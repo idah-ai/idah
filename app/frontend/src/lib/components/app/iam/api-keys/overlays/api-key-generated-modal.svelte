@@ -6,7 +6,6 @@
   import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
   import { CopyIcon, SquareCheckBigIcon } from "@lucide/svelte";
 
-  // Props
   let {
     open = $bindable(),
     value,
@@ -15,10 +14,8 @@
     value: string;
   } = $props();
 
-  // Variables
   let copied: boolean = $state(false);
 
-  // Functions
   function copyApiKeyToClipboard(): void {
     copied = true;
     navigator.clipboard.writeText(value);

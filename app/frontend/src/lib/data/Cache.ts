@@ -51,7 +51,6 @@ function clearExpireCache() {
 }
 
 function runExpireCache() {
-  // Every 10 seconds, cleanup the expired cache
   setInterval(() => {
     clearExpireCache();
   }, 10000);

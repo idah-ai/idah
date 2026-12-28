@@ -5,10 +5,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: exportRecord, contexts }: DataTableCellBaseProps<ExportRecord> = $props();
 
-  // Variables
   let { datasets: datasetRecords } = $derived(contexts as { datasets: DatasetRecord[] });
 
   let datasetIds = $derived((exportRecord.job as unknown as SyncJobRecord).arguments.dataset_ids);

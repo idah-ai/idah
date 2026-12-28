@@ -186,7 +186,6 @@ RSpec.describe Api::Exposition do
     let(:test_url) { "https://api.example.com/upload" }
 
     it "handles file uploads with multipart/form-data" do
-      # Create a temporary file for testing
       temp_file = Tempfile.new(["test", ".txt"])
       temp_file.write("test file content")
       temp_file.rewind
@@ -212,7 +211,6 @@ RSpec.describe Api::Exposition do
     end
 
     it "calculates multipart content length correctly" do
-      # Create a temporary file for testing
       temp_file = Tempfile.new(["test", ".txt"])
       temp_file.write("test file content")
       temp_file.rewind

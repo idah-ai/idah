@@ -9,7 +9,6 @@
   import { type Point } from "$lib/utils/math/point";
   import LoadingIndicator from "./LoadingIndicator.svelte";
 
-  // Props
   interface Props {
     children: Snippet;
     onPanStart?: () => void;
@@ -17,7 +16,6 @@
   }
   let { children, onPanStart, onPanStop }: Props = $props();
 
-  // Variables
   let size: Point = $state([0, 0]);
   let sizeElement: HTMLDivElement;
   let panOrigin: Point | undefined = $state();
@@ -25,7 +23,6 @@
   /** Zoom delta accumulator for smooth touchpad / mouse wheel zooming. */
   let zoomAccumulator = 0;
 
-  // Functions
   function panTo(x: number, y: number) {
     if (!panOrigin) return;
 

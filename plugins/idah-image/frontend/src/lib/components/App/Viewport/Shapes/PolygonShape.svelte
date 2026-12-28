@@ -142,7 +142,6 @@
   export function startSelection(start: Point, altKey = false): boolean {
     if (!editable || baseVertices.length < 3) return false;
 
-    // Check if clicking on a vertex
     const vi = hitTestVertex(start, vertices, w, h, 6, viewport.workspace.transform.scale);
     if (vi >= 0) {
       if (altKey) {
@@ -176,7 +175,6 @@
       return true;
     }
 
-    // Check if clicking on the polygon body
     if (pointInPolygon(start, vertices)) {
       // Start pan — clear selection
       _selectedIndices = new Set();

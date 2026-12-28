@@ -24,7 +24,6 @@
   import type { FormEventHandler, UIEventHandler } from "svelte/elements";
   import { SvelteMap } from "svelte/reactivity";
 
-  // Props
   interface Props extends MultipleSelectDataSourceFieldBaseProps<T> {
     values: Array<string | number>;
     open?: boolean;
@@ -67,7 +66,6 @@
     class: className,
     onSelected,
 
-    // Slots
     slotLabel,
     slotTrigger,
     slotTriggerValues,
@@ -80,10 +78,8 @@
     slotSearch,
   }: Props = $props();
 
-  // Type
   type Choice = LabelValue<string | number, T>;
 
-  // Variables
   let listElement = $state<HTMLDivElement | null>(null);
   let choices: Choice[] = $state([]);
   let page = $state(0);
@@ -124,7 +120,6 @@
   let allChoicesSelected = $state(false);
   let showClearButton = $derived(clearable && selectedChoices.length > 0);
 
-  // Lifecycle
   onMount(async () => {
     const knownIds = new Set(knownChoices.map(({ value }) => String(value)));
     const missingIds = [...new Set(values.map(String))].filter((id) => !knownIds.has(id) && !hiddenIds.has(id));
@@ -146,7 +141,6 @@
     choicesGeneration++;
   });
 
-  // Functions
   function openPopover(): void {
     if (!disabled) return;
     open = true;
@@ -177,10 +171,8 @@
 
       const listOpts: ListOptions = { ...options, filters: { ...options?.filters } };
 
-      /** Set default pagination */
       if (!listOpts.pagination) listOpts.pagination = { page: nextPage, itemsPerPage };
 
-      /** Set default sort */
       if (!listOpts.sort) listOpts.sort = ["-id"];
 
       if (query) {
@@ -195,7 +187,6 @@
       page = nextPage;
       hasMore = response.meta?.count ? response.meta?.count > page * itemsPerPage : false;
 
-      // Return filtered choices excluding hiddenChoices
       const fetched = response.data
         .map((item) => ({
           label: item[displayKey],

@@ -6,14 +6,12 @@
   import { cn } from "@/utils";
   import { getAvatarFallback } from "@/utils/string";
 
-  // Props
   interface Props {
     class?: string;
     isSelected?: boolean;
   }
   let { class: className, isSelected }: Props = $props();
 
-  // Variables
   const name = "Unassigned";
 </script>
 

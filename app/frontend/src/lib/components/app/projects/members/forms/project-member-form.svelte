@@ -26,20 +26,17 @@
   import type { AssignProjectMemberType } from "@/data/model/dataset/projects/members/type";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props {
     members: Array<AssignProjectMemberType>;
   }
   let { members = $bindable() }: Props = $props();
 
-  // Variables
   const resource: string = ProjectMemberRecord.type;
 
   let projectId = page.params.projectId as string;
   let projectMemberEmails: Array<string> = $state([]);
   let assignableRoles: Array<LabelValue<string | number>> = $state(projectMemberRoles);
 
-  // Lifecycle
   onMount(async () => {
     fetchProjectMembers();
 
@@ -55,7 +52,6 @@
     }
   });
 
-  // Functions
   async function fetchProjectMembers(): Promise<void> {
     const projectMembersRes = await projectMembersBackendDataSource.list({
       fields: {
@@ -106,7 +102,6 @@
     <!-- EACH MEMBERS -->
     {#each members as member, index (index)}
       <div class="flex w-full items-start gap-2">
-        <!-- EMAIL -->
         <ComboboxField
           name="{resource}/member"
           class="flex-1"
@@ -176,7 +171,6 @@
           }}
         />
 
-        <!-- REMOVE MEMBER BUTTON -->
         <Button
           variant="ghost"
           size="icon"
@@ -191,7 +185,6 @@
     {/each}
 
     <div>
-      <!-- ADD MORE MEMBERS BUTTON -->
       <Button variant="secondary" onclick={addMember}>
         <PlusIcon />
         Add Members

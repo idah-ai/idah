@@ -12,7 +12,6 @@ describe("JsonRpcDatasource", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     fetchMock = vi.fn();
-    // Mock fetch so we can control responses
     vi.stubGlobal("fetch", fetchMock);
     rpc = new JsonRpcDatasource("http://test.example/api/rpc");
   });
@@ -24,7 +23,6 @@ describe("JsonRpcDatasource", () => {
 
   describe("debounce behavior", () => {
     it("batches N calls issued synchronously into a single HTTP request", async () => {
-      // Mock a successful response
       fetchMock.mockResolvedValue({
         status: 200,
         json: () =>
@@ -44,7 +42,6 @@ describe("JsonRpcDatasource", () => {
       // Advance past the debounce timeout (15ms)
       await vi.advanceTimersByTimeAsync(20);
 
-      // The fetch should have been called exactly once with both requests
       expect(fetchMock).toHaveBeenCalledOnce();
       const callBody = JSON.parse(fetchMock.mock.calls[0][1].body);
       expect(Array.isArray(callBody)).toBe(true);
@@ -66,7 +63,6 @@ describe("JsonRpcDatasource", () => {
         });
       });
 
-      // First batch of calls
       rpc.call({ method: "write_shape", params: { annotation_id: "a1", key: "tile-0x0", value: { rle: "A" } } });
       await vi.advanceTimersByTimeAsync(20); // flush the debounce
 
@@ -82,14 +78,12 @@ describe("JsonRpcDatasource", () => {
       await vi.advanceTimersByTimeAsync(20);
       expect(fetchMock).toHaveBeenCalledTimes(1); // still only the first batch
 
-      // Resolve the first batch
       resolveFirstBatch({
         status: 200,
         json: () => Promise.resolve([{ jsonrpc: "2.0", id: "0", result: {} }]),
       });
       await vi.advanceTimersByTimeAsync(0);
 
-      // The second batch should now be sent
       expect(fetchMock).toHaveBeenCalledTimes(2);
       const callBody = JSON.parse(fetchMock.mock.calls[1][1].body);
       expect(Array.isArray(callBody)).toBe(true);
@@ -120,7 +114,6 @@ describe("JsonRpcDatasource", () => {
       await vi.advanceTimersByTimeAsync(20); // flush
       await vi.advanceTimersByTimeAsync(0); // process the failure
 
-      // Confirm we're paused
       expect(rpc.isPaused).toBe(true);
       expect(errorObserver).toHaveBeenCalledOnce();
 

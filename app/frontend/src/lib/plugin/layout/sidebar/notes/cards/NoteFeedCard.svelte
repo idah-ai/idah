@@ -10,7 +10,6 @@
   import { deleteNoteFeed, updateNoteFeedContent } from "@/plugin/layout/sidebar/notes/utils/note-feed.svelte";
   import { AuthContext } from "@/security/AuthContext";
 
-  // Props
   interface Props {
     noteFeedRecord: NoteFeedRecord;
     resolvable?: boolean;
@@ -30,13 +29,11 @@
     onNoteFeedDeleted,
   }: Props = $props();
 
-  // Variables
   let { id, content_md, feedback_keys, created_by_email, created_at, edited_at, noteType } = $derived(noteFeedRecord);
   let isAnchorDeleted = $derived(noteFeedRecord.isAnchorDeleted);
 
   let isOwner = $derived(AuthContext.currentAuthContext?.email === created_by_email);
 
-  // Functions
   function selectNoteFeed() {
     onSelectNoteFeed?.();
   }

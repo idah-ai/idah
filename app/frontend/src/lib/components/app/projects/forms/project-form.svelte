@@ -15,29 +15,24 @@
   import type { FormBaseProps } from "@/components/app/forms/form.types";
   import type { ProjectStorageTargetSummary } from "@/data/model/setting/storage_target/utils";
 
-  // Props
   interface Props extends FormBaseProps {
     project: ProjectRecord;
     preSelectedOrganizationId?: string;
   }
   let { project, preSelectedOrganizationId, fieldErrors, onValueChange }: Props = $props();
 
-  // Variables
   const isNewRecord = $derived(!project.id);
 
   let resource: string = ProjectRecord.type;
   let canReadOrganizationAsOrgOwner = $state(false);
 
-  // Variables::Reactive
   let { name, description, organization_id, storage_target_id } = $derived(project);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     canReadOrganizationAsOrgOwner = (await currentAccount?.can("read", "iam:organizations", ["as_org_owner"])) || false;
   });
 
-  // Functions
   $effect(() => {
     onValueChange({ name, description, organization_id, storage_target_id });
   });
@@ -54,7 +49,6 @@
 
 <FieldSet class="p-1">
   <FieldGroup>
-    <!-- PROJECT::NAME -->
     <InputField
       name="{resource}/name"
       label="Name"
@@ -65,7 +59,6 @@
       oninput={(e) => (name = e.currentTarget.value)}
     />
 
-    <!-- PROJECT::ORGANIZATION -->
     {#if !preSelectedOrganizationId && canReadOrganizationAsOrgOwner}
       <SingleSelectDatasourceField
         name="{resource}/organization_id"
@@ -86,7 +79,6 @@
       />
     {/if}
 
-    <!-- PROJECT::STORAGE_TARGET -->
     {#if isNewRecord}
       <ProjectStorageTargetField
         name="{resource}/storage_target_id"
@@ -105,7 +97,6 @@
       {/await}
     {/if}
 
-    <!-- PROJECT::DESCRIPTION -->
     <TextareaField
       name="{resource}/description"
       label="Description"

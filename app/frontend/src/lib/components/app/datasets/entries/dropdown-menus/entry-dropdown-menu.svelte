@@ -28,7 +28,6 @@
   import { refetches } from "@/utils/refetch";
   import type { JsonApiErrorResponse } from "@/data/model/types";
 
-  // Props
   interface Props {
     entry: EntryRecord;
     onUnAssigned?: (entry: EntryRecord) => void;
@@ -38,11 +37,9 @@
 
   let openDeliveryDate = $state(false);
 
-  // Records
   let projectId = page.params.projectId as string;
   let entryRecord: EntryRecord | undefined = $state(undefined);
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let canUpdateEntry = $state(false);
   let canDeleteEntry = $state(false);
@@ -71,7 +68,6 @@
     }).filter((m) => m.label !== "Set Priority"),
   );
 
-  // Lifecycle
   onMount(async () => {
     canUpdateEntry =
       (await currentAccount?.canOnProject("update", "dataset:entries", projectId, "project_owner")) || false;
@@ -81,7 +77,6 @@
       (await currentAccount?.canOnProject("create", "sync:exports", projectId, "project_owner")) || false;
   });
 
-  // Functions
   async function openAssignEntryModal(): Promise<void> {
     const entryRes = await entriesBackendDataSource.get(entry.id, {
       noCache: true,

@@ -25,7 +25,6 @@
   import { cn } from "@/utils";
   import { truncate } from "@/utils/string";
 
-  // Variables
   let showFloatingCard = $derived<boolean>($exportingExportRecords.length > 0);
   let open = $state<boolean>(false);
   let progressInterval = writable<number | undefined>(undefined); // Note: Need to use writable because it's not reactive
@@ -42,7 +41,6 @@
     return exportSummaryLabel($exportingExportRecords, status);
   });
 
-  // Functions
   function hideFloatingCard(): void {
     isDownloadReady = false;
     $exportingExportRecords = [];
@@ -123,7 +121,6 @@
     window.open(`${exportsBasePath}/${exportId}/download`, "_blank");
   }
 
-  // Lifecycles
   $effect(() => {
     periodicCheckSyncJobStatus($exportingExportRecords);
 

@@ -2,7 +2,6 @@
   import { TableCell, TableRow } from "@/components/ui/table";
   import Text from "@/components/ui/text/Text.svelte";
 
-  // Props
   let { columnSpan }: { columnSpan: number } = $props();
 </script>
 

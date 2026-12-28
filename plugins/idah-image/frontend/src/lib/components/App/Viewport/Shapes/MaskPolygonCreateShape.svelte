@@ -138,7 +138,6 @@
     setOnPointsChanged(() => {
       _renderPoints = [...maskPolygonDraft.points];
     });
-    // Initialize from current state
     _renderPoints = [...maskPolygonDraft.points];
 
     return () => {

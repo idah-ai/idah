@@ -15,7 +15,6 @@
   // Clamp length so it doesn't exceed track bounds
   const clampedLength = $derived(Math.max(0, Math.min(length, trackLength - clampedOffset)));
 
-  // Calculate pixel position and width
   const left = $derived(clampedOffset * scale);
   const width = $derived(clampedLength * scale);
 </script>

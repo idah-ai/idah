@@ -5,10 +5,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: apiKeyRecord }: DataTableCellBaseProps<ApiKeyRecord> = $props();
 
-  // Variables
   let { key_label } = $derived(apiKeyRecord);
 </script>
 

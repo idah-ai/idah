@@ -8,10 +8,8 @@
   import type { ProjectRecord } from "@/data/model/dataset/projects/project-record";
   import type { OrganizationRecord } from "@/data/model/iam/organizations/record";
 
-  // Props
   let { record: apiKeyRecord, contexts }: DataTableCellBaseProps<ApiKeyRecord> = $props();
 
-  // Types
   type Context = {
     organizations: OrganizationRecord[];
     projects: ProjectRecord[];
@@ -23,10 +21,8 @@
     },
   );
 
-  // Variables
   let { scopeTypeLabel, scope_value, scope_type } = $derived(apiKeyRecord);
 
-  // Functions
   function getOrganizationName(orgId: string) {
     return organizations.find((org) => org.id == orgId)?.name || orgId;
   }

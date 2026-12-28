@@ -17,19 +17,16 @@
 
   import { ui } from "$lib/state/ui.svelte";
 
-  // Props
   interface Props {
     video: Video | undefined;
     volume: { level: number; muted: boolean };
   }
   let { video = $bindable(), volume }: Props = $props();
 
-  // Variables
   const availableSpeeds = [0.25, 0.5, 1.0, 2, 5];
   let currentSpeed = $state(1);
   let openVideoSettingDropdown = $state(false);
 
-  // Functions
   function setVideoSpeed(selectedSpeed: number): void {
     currentSpeed = selectedSpeed;
     if (video) video.playbackRate(currentSpeed);

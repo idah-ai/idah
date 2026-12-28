@@ -9,7 +9,6 @@
 
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props {
     value: string | null | undefined;
     class?: string | null;
@@ -26,7 +25,6 @@
     showOpacitySlider = false,
   }: Props = $props();
 
-  // Variables
   let colorFormat = $derived("hex");
   let colorFormats: LabelValue<string>[] = [
     { label: "HEX", value: "hex" },
@@ -41,7 +39,6 @@
   let canvasX = $state(0);
   let canvasY = $state(0);
 
-  // Parse external value and derive color state from it
   let colorState = $derived.by(() => {
     if (!value) return { hue: 0, saturation: 0, brightness: 0, opacity: 100 };
 
@@ -73,19 +70,16 @@
     return state || { hue: 0, saturation: 0, brightness: 0, opacity: 100 };
   });
 
-  // Color state derived from external value
   let opacity = $derived(colorState.opacity);
   let hue = $derived(colorState.hue);
   let saturation = $derived(colorState.saturation);
   let brightness = $derived(colorState.brightness);
 
-  // Derived color input based on selected format
   let colorInput = $derived.by(() => {
     const thisRgb = hsvToRgb(hue, saturation, brightness);
     return formatColor({ rgbValue: thisRgb });
   });
 
-  // Functions
   function formatColor(props: { rgbValue: { r: number; g: number; b: number } }): string {
     const { rgbValue } = props;
     const alpha = opacity / 100;
@@ -105,7 +99,6 @@
       }
 
       default:
-        // HEX format
         return rgbToHex(rgbValue.r, rgbValue.g, rgbValue.b);
     }
   }
@@ -359,27 +352,22 @@
     };
   }
 
-  // Detect the format of a color string
   function detectColorFormat(colorString: string | null | undefined): "hex" | "rgb" | "hsl" {
     if (!colorString) return "hex";
 
     const trimmed = colorString.trim();
 
-    // Check for RGB/RGBA
     if (/^rgba?\(/i.test(trimmed)) {
       return "rgb";
     }
 
-    // Check for HSL/HSLA
     if (/^hsla?\(/i.test(trimmed)) {
       return "hsl";
     }
 
-    // Default to HEX
     return "hex";
   }
 
-  // Update color values
   function updateFromHSV() {
     const rgb = hsvToRgb(hue, saturation, brightness);
     value = formatColor({ rgbValue: rgb });
@@ -393,7 +381,6 @@
     const width = canvas.width;
     const height = canvas.height;
 
-    // Get the pure hue color
     const hueColor = hsvToRgb(hue, 100, 100);
 
     // Create gradient from white to hue color (left to right)
@@ -413,7 +400,6 @@
     ctx.fillRect(0, 0, width, height);
   }
 
-  // Handle canvas click/drag
   function handleCanvasMouseDown(e: MouseEvent) {
     isDraggingCanvas = true;
     updateCanvasColor(e);
@@ -438,7 +424,6 @@
     canvasX = x;
     canvasY = y;
 
-    // Calculate saturation and brightness percentages
     saturation = (x / rect.width) * 100;
     brightness = 100 - (y / rect.height) * 100;
 
@@ -452,14 +437,12 @@
     canvasY = ((100 - brightness) / 100) * rect.height;
   }
 
-  // Handle hue changes from slider
   function handleColorChange(value: number) {
     hue = value;
     updateFromHSV();
     drawCanvas();
   }
 
-  // Handle opacity changes from slider
   function handleOpacityChange(value: number) {
     opacity = value;
     updateFromHSV();
@@ -476,12 +459,10 @@
     updateCanvasPosition();
   }
 
-  // Handle color input changes
   function handleColorInputChange(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const inputValue = input.value.trim();
 
-    // Try to parse HEX format
     if (/^#?[0-9A-F]{6}$/i.test(inputValue)) {
       const hexValue = inputValue.startsWith("#") ? inputValue : `#${inputValue}`;
       const rgb = hexToRgb(hexValue);
@@ -567,7 +548,6 @@
     };
   }
 
-  // Initialize
   onMount(() => {
     ctx = canvas.getContext("2d");
 

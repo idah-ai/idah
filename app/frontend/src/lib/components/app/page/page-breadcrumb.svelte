@@ -15,7 +15,6 @@
     BreadcrumbSeparator,
   } from "@/components/ui/breadcrumb";
 
-  // Props
   interface Props {
     items: PageBreadcrumbItem[];
   }

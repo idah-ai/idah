@@ -96,7 +96,6 @@
     return (value: number, _target?: string) => String(Math.floor(value) + 1);
   });
 
-  // Derive selectionOffset from currentFrame
   const selectionOffset = $derived(currentFrame);
 
   // Derive selection ID from group selection for backward-compatible track highlight
@@ -338,7 +337,6 @@
     const rect = el.getBoundingClientRect();
     const mouseXInContent = e.clientX - rect.left + el.scrollLeft;
 
-    // Convert mouse position to timeline range value
     const mouseRangeValue = mouseXInContent / scale;
     const currentRangeWidth = viewport.endRange - viewport.startRange;
 
@@ -350,7 +348,6 @@
     // Calculate the mouse position as a ratio within the current range
     const mouseRatio = (mouseRangeValue - viewport.startRange) / currentRangeWidth;
 
-    // Calculate new start/end range values
     // This keeps the mouse pointing at the same timeline point after zoom
     let newStartRange = mouseRangeValue - mouseRatio * newRangeWidth;
     let newEndRange = newStartRange + newRangeWidth;
@@ -365,7 +362,6 @@
       newStartRange = length - newRangeWidth;
     }
 
-    // Update viewport values
     viewport.startRange = newStartRange;
     viewport.endRange = newEndRange;
 
@@ -612,7 +608,6 @@
   // Row height: group headers and tracks have different heights.
   const rowHeight = (row: { type: string }) => (row.type === "header" ? GROUP_HEADER_HEIGHT : TRACK_HEIGHT);
 
-  // Calculate total content height.
   const tracksHeight = $derived(allRows.reduce((sum, r) => sum + rowHeight(r), 0));
 
   // Derive which rows are vertically visible (with one row of overdraw on each side).

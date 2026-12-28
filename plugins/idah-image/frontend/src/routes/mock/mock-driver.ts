@@ -598,7 +598,6 @@ export class IdahDriverV2 implements IIdahDriverV2<IImageAnnotationShape, IImage
     this.annotationStore.seed(SAMPLE_ANNOTATIONS);
     this.noteStore.seed(SAMPLE_NOTES);
 
-    // Build adapters
     this.command = new CommandDriverAdapter(this.commandMgr);
     this.toolbar = new ToolbarDriverAdapter(this.toolbarMgr);
     this.annotations = new AnnotationsDriverAdapter(this.annotationStore);

@@ -43,15 +43,13 @@ module Dataset
     end
 
     def create(record)
-      # Validate required relationships
       unless record.project
         raise Verse::Error::ValidationFailed,
               "project relationship is required to create a dataset"
       end
 
-      authorize_creation(record.project.id) # permission check
+      authorize_creation(record.project.id)
 
-      # Assign attributes
       attributes = record.attributes
       DeliveryDate.validate!(attributes)
       attributes[:id] = record.id || UUIDv7.generate
@@ -135,7 +133,7 @@ module Dataset
     def duplicate(dataset_id, dataset_name: nil, entry_ids: nil, with_labels: false, with_annotations: false)
       duping_dataset = datasets.find!(dataset_id)
 
-      authorize_creation(duping_dataset.project_id) # permission check
+      authorize_creation(duping_dataset.project_id)
 
       datasets.transaction do
         now = Time.now
@@ -159,7 +157,6 @@ module Dataset
 
         dataset = datasets.find(dataset_id)
 
-        # just return if there's no entry in this duping dataset
         return dataset if duping_dataset.entries_total_count == 0
 
         # fire to dupe every entries if !entry_ids, or dupe only selected entries, before returning

@@ -7,7 +7,6 @@ class SemanticVersion
   attr_reader :major, :minor, :patch
 
   def initialize(str)
-    # Assert that the format is correct:
 
     if str !~ /^\d+\.\d+\.\d+$/
       raise ArgumentError, "Invalid semantic version format: #{str}"

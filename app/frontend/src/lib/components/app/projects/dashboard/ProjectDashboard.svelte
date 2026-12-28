@@ -15,13 +15,11 @@
   import OpenEntriesCardV2 from "@/components/app/projects/dashboard/sections/_OpenEntriesCardV2.svelte";
   import AnnotationsByCategoryCard from "@/components/app/projects/dashboard/sections/_AnnotationsByCategoryCard.svelte";
 
-  // Props
   interface Props {
     projectId: string;
   }
   let { projectId }: Props = $props();
 
-  // Variables
   let entryCard: ReturnType<typeof OpenEntriesCardV2> | undefined;
   // One controller per instance; the page keys this component by project.
   const controller = new ProjectDashboardController(untrack(() => projectId));

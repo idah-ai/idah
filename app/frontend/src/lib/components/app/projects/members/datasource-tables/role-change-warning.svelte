@@ -3,7 +3,6 @@
 
   import AccountEntries from "@/components/app/projects/entries/account-entries.svelte";
 
-  // Props
   interface Props {
     email: string;
     fromRoleLabel: string;

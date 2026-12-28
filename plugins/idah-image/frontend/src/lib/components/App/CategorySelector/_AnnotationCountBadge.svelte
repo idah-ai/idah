@@ -1,14 +1,12 @@
 <script lang="ts">
   import { cn } from "$lib/utils";
 
-  // Props
   interface Props {
     class?: string | null;
     count: number;
   }
   let { class: className, count }: Props = $props();
 
-  // Variables
   let displayCount = $derived.by(() => {
     if (count > 99) return "99+";
     return count;

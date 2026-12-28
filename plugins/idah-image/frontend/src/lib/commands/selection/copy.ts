@@ -90,7 +90,6 @@ export function register(driver: IIdahDriverV2): void {
             }
           }
 
-          // Store in clipboard
           clipboard.store(entries, centroid);
         },
         isCombinable() { return false; },

@@ -17,14 +17,12 @@
   import type { DropdownMenuContentAlignment, IDropdownMenus } from "@/components/app/dropdown-menus/types";
   import type { JsonApiErrorResponse } from "@/data/model/types";
 
-  // Props
   interface Props {
     projectId: string;
     align?: DropdownMenuContentAlignment;
   }
   let { projectId, align = "end" }: Props = $props();
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let canUpdateProject = $state(false);
   let canDeleteProject = $state(false);
@@ -55,14 +53,12 @@
   let projectRecord: ProjectRecord | undefined = $state(undefined);
   let openEditProjectFormModal: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     await Promise.all([checkRights()]);
     const projectRes = await fetchProject();
     projectRecord = projectRes.data;
   });
 
-  // Functions
   async function checkRights() {
     canUpdateProject =
       (await currentAccount?.canOnProject("update", "dataset:projects", projectId, "project_owner")) || false;

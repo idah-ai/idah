@@ -13,7 +13,6 @@ else
   end
 
   before_worker_boot do
-    # Reconnect to the event manager
     Verse.event_manager.restart
   end
 end

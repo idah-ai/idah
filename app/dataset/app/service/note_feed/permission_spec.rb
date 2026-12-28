@@ -282,7 +282,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with project in owned org scope" do
       it "can index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id
         reviewer_first_note_feed_id
         reviewer_second_note_feed_id
@@ -351,7 +350,6 @@ RSpec.describe NoteFeed::Service, database: true do
           subject.delete(reviewer_first_note_feed_id)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { note_feed_repo.find!(reviewer_first_note_feed_id) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -387,7 +385,6 @@ RSpec.describe NoteFeed::Service, database: true do
           subject.delete(@not_owned_org_note_feed)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { note_feed_repo.find!(@not_owned_org_note_feed) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -481,7 +478,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with assigned project" do
       it "can index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # assigned
         reviewer_first_note_feed_id # assigned
         reviewer_second_note_feed_id # assigned
@@ -563,7 +559,6 @@ RSpec.describe NoteFeed::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         project_owner_note_feed_id # assigned
 
         result = subject.index({})
@@ -574,7 +569,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with not assigned project" do
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # assigned
         reviewer_first_note_feed_id # assigned
         reviewer_second_note_feed_id # assigned
@@ -632,7 +626,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with assigned project and assigned entries" do
       it "can index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # assigned
         reviewer_first_note_feed_id # assigned
         reviewer_second_note_feed_id # assigned
@@ -716,7 +709,6 @@ RSpec.describe NoteFeed::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         project_owner_note_feed_id # assigned
 
         result = subject.index({})
@@ -738,7 +730,6 @@ RSpec.describe NoteFeed::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # assigned
         reviewer_first_note_feed_id # assigned
         reviewer_second_note_feed_id # assigned
@@ -854,7 +845,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with assigned project and assigned entries" do
       it "can index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # not assigned
         reviewer_first_note_feed_id # not assigned
         reviewer_second_note_feed_id # not assigned
@@ -937,7 +927,6 @@ RSpec.describe NoteFeed::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         reviewer_third_note_feed_id # assigned
 
         result = subject.index({})
@@ -959,7 +948,6 @@ RSpec.describe NoteFeed::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # not assigned
         reviewer_first_note_feed_id # not assigned
         reviewer_second_note_feed_id # not assigned
@@ -1024,7 +1012,6 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "with not assigned project" do
       it "cannot index" do
-        # Setup: create note feeds to test visibility
         project_owner_note_feed_id # not assigned
         reviewer_first_note_feed_id # not assigned
         reviewer_second_note_feed_id # not assigned

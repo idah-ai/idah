@@ -121,7 +121,6 @@
   export function startSelection(start: Point, _altKey?: boolean): boolean {
     if (!editable || points.length < 2) return false;
 
-    // Check if cursor is within hit radius of the line
     if (!hitTestLine(start, points, w, h, LINE_HIT_RADIUS_PX, viewport.workspace.transform.scale)) {
       return false;
     }

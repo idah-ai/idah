@@ -4,7 +4,6 @@
 
   import { cn } from "$lib/utils";
 
-  // Props
   let {
     ref = $bindable(null),
     class: className,

@@ -19,10 +19,8 @@
   // Sentinel value for the "Unassigned" choice (distinct from a real email).
   const UNASSIGNED = "__unassigned__";
 
-  // Props
   let { columnSetting, contexts, filters, onFilter }: DataTableFilterBaseProps<T> = $props();
 
-  // Contexts
   untrack(() => {
     if (!contexts || !("projectId" in contexts)) {
       throw new Error("`projectId` is required in contexts for FilterByProjectMember");
@@ -44,7 +42,6 @@
   // The currently loaded member choices (from ComboboxField), to tell whether the input is a real member.
   let members: LabelValue<string | number>[] = $state([]);
 
-  // Display flags
   let unassignedActive = $derived(String(filters["assigned"]) === "false");
   // Show "Unassigned" when the input is empty, the text matches its label, or the input is a selected
   // member's email. Hide it only while typing a non-member search like "admin".

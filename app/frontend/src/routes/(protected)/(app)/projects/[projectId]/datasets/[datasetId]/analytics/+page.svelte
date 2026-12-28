@@ -16,11 +16,9 @@
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
   import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
   const dataset: DatasetRecord = getContext("dataset");
 
-  // Variables
   let projectId: string = page.params.projectId as string;
   let activeTab: ProjectAnalyticTab = $state("overview");
 

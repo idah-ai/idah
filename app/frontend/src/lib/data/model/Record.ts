@@ -78,14 +78,12 @@ export type FieldData = {
 };
 
 export class Record {
-  // Helper for accessing the fields of the record.
   // eslint-disable-next-line  @typescript-eslint/no-explicit-any
   [key: string]: any;
 
   private static _type: string;
   public static fields: { [name: string]: FieldOptions };
 
-  // String defining the type of the record.
   public static get type(): string {
     if (!this._type) throw `type of record not defined`;
     return this._type;

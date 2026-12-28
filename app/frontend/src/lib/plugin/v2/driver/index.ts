@@ -147,7 +147,6 @@ export class IdahDriverV2 implements IIdahDriverV2 {
       },
     });
 
-    // Build command & toolbar adapters
     this.command = new CommandDriverAdapter(this.commandMgr);
     this.toolbar = new ToolbarDriverAdapter(this.toolbarMgr);
 
@@ -169,7 +168,6 @@ export class IdahDriverV2 implements IIdahDriverV2 {
     this.idbAnnotationsDriver = idbDriver;
     this.annotations = idbDriver?.sealed() ?? new AnnotationsDriverAdapter(this._id, this.rpc);
 
-    // Build notes driver with observer-based push interface
     const notesAdapter = new NotesDriverAdapter(this._id);
     this.notes = notesAdapter.sealed();
     this.#notesAdapter = notesAdapter;
@@ -548,7 +546,6 @@ export async function createIdahDriverV2(entryId: string): Promise<IdahDriverV2>
     name: dataset.project.name,
   };
 
-  // Get media info
   const mediaRes = (await mediaBackendDataSource.getInfo({
     resource: entry.resource,
   })) as RecordResponse<MediaRecord>;

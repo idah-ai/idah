@@ -11,13 +11,11 @@
   import Badge from "@/components/ui/badge/badge.svelte";
   import { formatSeconds } from "@/utils/duration";
 
-  // Props
   interface Props {
     driver: IIdahDriverV2;
   }
   let { driver }: Props = $props();
 
-  // Variables
   let open = $state(false);
   let tab = $state<"annotations" | "time">("annotations");
   let stats = $state<IStatEntry[]>([]);

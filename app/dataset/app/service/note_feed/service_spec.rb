@@ -4,7 +4,6 @@ require "spec_helper"
 
 RSpec.describe NoteFeed::Service, database: true do
   before do
-    # freeze the time
     allow(Time).to receive(:now).and_return(
       Time.utc(2025, 1, 1, 0, 0, 0)
     )
@@ -197,10 +196,8 @@ RSpec.describe NoteFeed::Service, database: true do
 
     describe "#index" do
       before do
-        # Create first note feed
         note_feed
 
-        # Create second note feed
         params = note_feed_attributes.merge(content_md: "Another note")
         subject.create_from_params(params)
       end

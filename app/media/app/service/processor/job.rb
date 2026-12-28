@@ -19,7 +19,6 @@ module Processor
         options_class_name
       )
 
-      # Generate the context
       context = Processor::Context.new(
         Verse::Auth::Context.new,
         self,

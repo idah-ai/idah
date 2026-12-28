@@ -3,19 +3,16 @@
 
   import { cn } from "@/utils";
 
-  // Props
   interface Props {
     value: string | null;
     class?: string | null;
   }
   let { value, class: className }: Props = $props();
 
-  // Variables
   // const renderer = {
   //   heading(token: Tokens.Heading) {},
   // };
 
-  // Functions
   function parseMarkdown(text: string): string {
     marked.setOptions({
       renderer: new marked.Renderer(),

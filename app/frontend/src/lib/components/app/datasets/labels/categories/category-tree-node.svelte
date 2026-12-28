@@ -9,7 +9,6 @@
 
   import type { IConfigValue } from "@/plugin/v2/types";
 
-  // Interfaces and Types
   interface ICategoryTreeNode extends IConfigValue {
     parent: string | null;
     children: Array<ICategoryTreeNode>;
@@ -30,7 +29,6 @@
     drop: (e: DragEvent, id: string) => void;
   }
 
-  // Props
   interface CategoryTreeNodeProps {
     values: IConfigValue[];
     treeItem: ICategoryTreeNode;

@@ -26,13 +26,11 @@
   } from "./toolbar-variants";
   import { dividerBefore } from "./toolbar-sections";
 
-  // Props
   interface Props {
     driver: IdahDriverV2;
   }
   let { driver }: Props = $props();
 
-  // Variables
   const disabledToolsIfWorkflowSteps = ["done", "error"];
   /** Toolbar dividers: shorter than the buttons, centred, with room on each side. */
   const dividerClass = "mx-1 data-[orientation=vertical]:h-5";

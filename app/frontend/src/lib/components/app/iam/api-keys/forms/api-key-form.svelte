@@ -22,21 +22,17 @@
   import type { FormBaseProps } from "@/components/app/forms/form.types";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props extends FormBaseProps {
     apiKey: ApiKeyRecord;
     newRecord?: boolean;
   }
   let { apiKey, fieldErrors, onValueChange, newRecord }: Props = $props();
 
-  // Variables
   const resource: string = ApiKeyRecord.type;
   const currentAccount = $authStatus.authContext;
 
-  // Variables::Reactive
   let { name, scope_type, scope_value, permissions, expires_at, status } = $derived(apiKey);
 
-  // Functions
   async function loadPermissions(): Promise<Array<LabelValue<string | number>>> {
     const permissionsRes = await apiKeysBackendDataSource.permission_list({
       scope_type,
@@ -56,7 +52,6 @@
 
 <FieldSet class="p-1">
   <FieldGroup>
-    <!-- APIKEY::NAME -->
     <InputField
       name="{resource}/name"
       label="Name"
@@ -67,7 +62,6 @@
       oninput={(e) => (name = e.currentTarget.value)}
     />
 
-    <!-- APIKEY:SCOPE_TYPE -->
     {#if newRecord}
       <SingleSelectField
         name="{resource}/scope_type"
@@ -83,7 +77,6 @@
         }}
       />
 
-      <!-- APIKEY:ORGANIZATIONS -->
       {#if scope_type == "org"}
         <MultipleSelectDatasourceField
           name="{resource}/scope_value/organizations"
@@ -112,7 +105,6 @@
         </MultipleSelectDatasourceField>
       {/if}
 
-      <!-- APIKEY:PROJECTS -->
       {#if scope_type == "project"}
         <MultipleSelectDatasourceField
           name="{resource}/scope_value/projects"
@@ -141,7 +133,6 @@
         </MultipleSelectDatasourceField>
       {/if}
 
-      <!-- APIKEY:PERMISSIONS -->
       {#await loadPermissions() then choices}
         <MultipleSelectField
           name="{resource}/permissions"

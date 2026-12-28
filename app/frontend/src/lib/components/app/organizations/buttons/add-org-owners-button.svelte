@@ -5,10 +5,8 @@
   import Button from "@/components/ui/button/button.svelte";
   import Can from "@/security/can.svelte";
 
-  // Variables
   let openAddNewOrgOwnersModal: boolean = $state(false);
 
-  // Functions
   function openAddNewOrgOwnersDialog() {
     openAddNewOrgOwnersModal = true;
   }

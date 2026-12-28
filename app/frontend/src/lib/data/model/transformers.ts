@@ -20,11 +20,9 @@ export const Transformers = {
   },
   Date: {
     from (value?: string) {
-      // returns the Date object
       return value && new Date(value);
     },
     to (value?: Date) {
-      // Set the time to 00:00:00
       return value && format(value, "yyyy-MM-dd");
     }
   }

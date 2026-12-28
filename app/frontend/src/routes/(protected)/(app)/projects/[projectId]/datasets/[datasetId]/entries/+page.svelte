@@ -27,7 +27,6 @@
   import { refetches } from "@/utils/refetch";
   import { authStatus } from "@/security/AuthContext";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
   const dataset: DatasetRecord = getContext("dataset");
 

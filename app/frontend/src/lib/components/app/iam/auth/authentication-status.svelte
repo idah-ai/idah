@@ -8,7 +8,6 @@
   import { accountAuthService } from "@/data/model/iam/accounts/auth/records";
   import { AuthContext, authStatus } from "@/security/AuthContext";
 
-  // Props
   interface Props {
     loading?: Snippet;
     authorized: Snippet;
@@ -16,15 +15,12 @@
   }
   let { loading, authorized, unauthorized }: Props = $props();
 
-  // Variables
   AuthContext.backend ||= accountAuthService();
 
-  // Lifecycle
   onMount(async () => {
     await checkAuthStatus();
   });
 
-  // Functions
   async function checkAuthStatus(): Promise<void> {
     try {
       await AuthContext.refresh();

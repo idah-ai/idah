@@ -7,7 +7,6 @@
 
   import type { LabelValue } from "@/utils/types";
 
-  // Variables
   type Mode = "light" | "dark" | "system";
   let currentMode: Mode = $state((localStorage.getItem("mode-watcher-mode") || "system") as Mode);
 
@@ -17,7 +16,6 @@
     { label: "System", value: "system", src: "/assets/images/theme-appearance-system.svg" },
   ];
 
-  // Functions
   async function selectMode(mode: Mode) {
     setMode(mode);
     currentMode = mode;

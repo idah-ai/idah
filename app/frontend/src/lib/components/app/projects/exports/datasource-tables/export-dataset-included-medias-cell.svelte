@@ -9,10 +9,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: exportRecord }: DataTableCellBaseProps<ExportRecord> = $props();
 
-  // Variables
   let includedMedia = $derived((exportRecord.job as unknown as SyncJobRecord).arguments.options?.include_medias ?? []);
   let foundIncludeMedia = $derived(includeMedias.find((item) => item.value == includedMedia));
 </script>

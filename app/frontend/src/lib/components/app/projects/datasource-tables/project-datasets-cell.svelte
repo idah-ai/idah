@@ -4,10 +4,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: project, contexts }: DataTableCellBaseProps<ProjectRecord> = $props();
 
-  // Variables
   const datasets: DatasetRecord[] = $derived(contexts?.datasets ?? []);
   const projectDatasets = $derived(datasets.filter((dataset) => dataset.project.id === project.id));
 </script>

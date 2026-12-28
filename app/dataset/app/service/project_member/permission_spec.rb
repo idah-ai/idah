@@ -124,7 +124,6 @@ RSpec.describe ProjectMember::Service, database: true do
           subject.delete(reviewer_member_id)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { project_member_repo.find!(reviewer_member_id) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end

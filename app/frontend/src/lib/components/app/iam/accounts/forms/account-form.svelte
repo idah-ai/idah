@@ -20,18 +20,15 @@
   import type { Role } from "@/data/model/iam/accounts/auth/constants";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props extends FormBaseProps {
     account: AccountRecord;
     newRecord?: boolean;
   }
   let { account, newRecord, fieldErrors, onValueChange }: Props = $props();
 
-  // Variables
   let resource: string = AccountRecord.type;
   let assignableRoles: Array<LabelValue<string | number>> = $state(roles);
 
-  // Variables::Reactive
   let { name, email, role_name, role_scope, enabled } = $derived(account);
 
   let currentAccount = $derived($authStatus.authContext);
@@ -71,7 +68,6 @@
     );
   });
 
-  // Functions
   $effect(() => {
     onValueChange({ name, email, role_name, role_scope, enabled });
   });

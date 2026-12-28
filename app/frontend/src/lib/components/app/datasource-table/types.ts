@@ -101,7 +101,6 @@ export interface DataTableBaseProps<T extends Record> {
    */
   disabledActiveStateFilterSortKeys?: Array<string>;
 
-  // Functions
   onRowsSelected?: (records: T[]) => void;
   onLoadSetContexts?: (response: CollectionResponse<T>) => Promise<Hash>;
 

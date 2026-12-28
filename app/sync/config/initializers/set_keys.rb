@@ -16,7 +16,6 @@ key_content = \
     key_path
   end
 
-# Set the signing key.
 key = OpenSSL::PKey::EC.new(key_content)
 
 unless key.private?

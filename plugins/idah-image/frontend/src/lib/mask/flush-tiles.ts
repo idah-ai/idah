@@ -40,7 +40,6 @@ export async function flushDirtyTiles(
   setShape: (annotationId: string, key: string, value: object | null) => Promise<void>,
   setShapes?: (annotationId: string, entries: Array<{ key: string; value: object | null }>) => Promise<void>,
 ): Promise<void> {
-  // Build the entries array
   const entries: Array<{ key: string; value: object | null }> = [];
   for (const tileKey of dirtyTiles) {
     const [colStr, rowStr] = tileKey.split(":");

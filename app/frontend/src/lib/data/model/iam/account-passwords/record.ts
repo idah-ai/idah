@@ -19,7 +19,6 @@ export const accountPasswordsBackendDataSource = createBackendDataSource(Account
       headers: { "Content-Type": "application/vnd.api+json" },
     });
 
-    // Cache Management
     const cacheIndexKey = resourcePath(accountPasswordsBasePath, null, undefined);
     // Note: Clear dataset cache as well to update progress at DataTable
     const cacheDatasetIndexKey = resourcePath(accountPasswordsBasePath, null, undefined);
@@ -44,7 +43,6 @@ export const accountPasswordsBackendDataSource = createBackendDataSource(Account
       }),
       headers: { "Content-Type": "application/vnd.api+json" },
     });
-    // Cache Management
     const cacheIndexKey = resourcePath(accountPasswordsBasePath, null, undefined);
     // Note: Clear dataset cache as well to update progress at DataTable
     const cacheDatasetIndexKey = resourcePath(accountPasswordsBasePath, null, undefined);

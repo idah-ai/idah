@@ -16,7 +16,6 @@
 
   pageBreadcrumbsStore.set([storageTargetBreadcrumb]);
 
-  // Variables
   let openNewTargetModal: boolean = $state(false);
 </script>
 

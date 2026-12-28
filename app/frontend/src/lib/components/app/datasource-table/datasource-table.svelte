@@ -35,7 +35,6 @@
 
   import type { ListOptions } from "@/data/DataSource";
 
-  // Props
   let {
     id,
     name: dataTableName,
@@ -65,7 +64,6 @@
     setContext("disabledActiveStateFilterSortKeys", disabledActiveStateFilterSortKeys);
   });
 
-  // Variables
   const tableState = untrack(() => getTableState<T>(id));
   let tableData: TableData<T> = $state({
     status: "loading",
@@ -96,7 +94,6 @@
   let itemsPerPage: number = $state(10);
   let fetchGeneration = 0;
 
-  // Lifecycle
   onMount(() => {
     fetchData();
   });
@@ -117,10 +114,8 @@
     }),
   );
 
-  // Functions
   async function fetchData() {
     const generation = ++fetchGeneration;
-    /** Set TableData status to 'loading' */
     tableState.tableData.update((state) => ({ ...state, status: "loading" }));
 
     try {
@@ -142,10 +137,8 @@
         ...new Map([...defaultSort, ...savedSort].map((key) => [key.replace(/^-/, ""), key])).values(),
       ];
 
-      /** Merged pagination from tablePreferences and listOptions */
       const mergedPagination = { ...listOptions?.pagination, ...tablePreferences.pagination };
 
-      /** Remove `undefined` value from mergedFilters */
       listOpts.filters = Object.fromEntries(Object.entries(mergedFilters).filter(([_, value]) => value !== undefined));
       listOpts.pagination = mergedPagination;
       listOpts.sort = mergedSort.length > 0 ? mergedSort : ["-id"];
@@ -156,7 +149,6 @@
       const contexts = await onLoadSetContexts(response);
       if (generation !== fetchGeneration) return;
 
-      /** Update TableData */
       tableState.tableData.update((state) => ({
         ...state,
         status: "loaded",
@@ -183,7 +175,6 @@
       }));
     } catch (error) {
       if (generation !== fetchGeneration) return;
-      /** Set TableData status to 'error'*/
       tableState.tableData.update((state) => ({ ...state, status: "error", error: error }));
       throw error;
     }
@@ -214,7 +205,6 @@
       for (const [key, value] of Object.entries(filters)) {
         /** Manage filters in URL */
         if (key in urlSearchParamsFilters) {
-          /** Remove filters[key] from URL */
           url.searchParams.delete(`filters[${key}]`);
         }
 
@@ -313,7 +303,6 @@
   async function setItemsPerPage(selectedItemsPerPage: number): Promise<void> {
     itemsPerPage = selectedItemsPerPage;
 
-    /** Reset to first page when filters are applied */
     resetToFirstPage();
 
     tableState.tablePreferences.update((prefs) => ({
@@ -367,7 +356,6 @@
     </DataTableToolbarActions>
   </DataTableHeader>
 
-  <!-- DATA TABLE::TABLE -->
   <DataTableContent>
     <Table>
       <!-- DATA TABLE::TABLE::HEADER -->

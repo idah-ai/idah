@@ -51,7 +51,6 @@
     const pixelHeight = Math.abs((y2 - y1) * mediaHeight);
     if (pixelWidth < 1 || pixelHeight < 1) return false;
 
-    // Compute centroid and radii
     const cx = (x1 + x2) / 2;
     const cy = (y1 + y2) / 2;
     const rx = Math.abs(x2 - x1) / 2;

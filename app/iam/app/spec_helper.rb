@@ -48,7 +48,6 @@ end
 
 RSpec.configure do |config|
   config.before :suite do
-    # Remove the files in tmp/storage/test
     FileUtils.rm_rf(
       Dir.glob("tmp/storage/test/*")
     )

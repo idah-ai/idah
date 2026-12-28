@@ -17,7 +17,6 @@
 
   import type { CollectionResponse } from "@/data/model/types";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
 
   pageBreadcrumbsStore.set([
@@ -26,12 +25,10 @@
     { label: "Members" },
   ]);
 
-  // Variables
   let projectId = page.params.projectId as string;
   let canDeleteProjectMember = $state(false);
   let columns = $state(projectMemberColumns);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     canDeleteProjectMember =

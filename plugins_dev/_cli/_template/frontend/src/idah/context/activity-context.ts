@@ -156,19 +156,14 @@ export type IWorkflowStep = "start" | "annotate" | "review" | "done" | "export";
 export type IEntryStatus = "processing" | "ready" | "assigned" | "in_progress" | "pending" | "completed" | "errored";
 
 export interface IActivityContext {
-  // Id of the current entry
   get id(): string;
 
-  // Type of activity
   get type(): string;
 
-  // Returns the current workflow step
   get workflowStep(): IWorkflowStep;
 
-  // Returns the current status of the entry
   get status(): IEntryStatus;
 
-  // Get the dataset configuration
   get config(): IConfig;
 
   // Return the root media url
@@ -177,7 +172,6 @@ export interface IActivityContext {
   // Returns current user working on this activity
   get user(): IUser;
 
-  // Return the role of the user
   get userRole(): string;
 
   // Driver for fetching and updating annotations
@@ -201,11 +195,9 @@ export interface IActivityContext {
 }
 
 export interface IActivityView {
-  // Unique name of the activity
   get name(): string;
   // Label (displayed to the user)
   get label(): string;
-  // Short description of the activity
   get description(): string;
 
   // Just a versioning system (?)

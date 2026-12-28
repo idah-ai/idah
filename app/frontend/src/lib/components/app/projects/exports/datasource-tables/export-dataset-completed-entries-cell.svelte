@@ -6,10 +6,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: exportRecord }: DataTableCellBaseProps<ExportRecord> = $props();
 
-  // Variables
   // Exports created before this option existed have no `completed_entries` key,
   // and did include every entry of the dataset.
   let completedEntriesOnly = $derived(

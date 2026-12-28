@@ -26,7 +26,6 @@
 
   import * as parser from "@build/parser.js";
 
-  // Props
   interface Props {
     visibility: Visibility;
     categories: IConfigValue[];
@@ -42,7 +41,6 @@
   type Mode = "builder" | "expression";
   type Parsed = { visibility: Visibility; error?: undefined } | { visibility?: undefined; error: string };
 
-  // Variables
   let fields = $derived(visibilityFields(categories, properties, propertyId));
 
   let mode: Mode = $state("builder");
@@ -72,7 +70,6 @@
     return `Visible when ${describeRules(shown, fields)}`;
   });
 
-  // Functions
   /** Rules for the builder, or null when the builder can't show this visibility. */
   function builderRules(value: Visibility): RuleGroup | null {
     const group = rulesFromAst(value);

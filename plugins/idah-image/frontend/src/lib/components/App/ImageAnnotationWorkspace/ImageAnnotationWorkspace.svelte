@@ -68,7 +68,6 @@
     }),
   );
 
-  // Variables
   const editableWorkflowSteps = ["annotate", "review"];
 
   let mediaUrl = $derived(media.url);
@@ -217,7 +216,6 @@
     // annotations are now derived from the global data store
     // The store is already preloaded in initDataStores()
 
-    // Find entry-root annotation from the global store
     const entryRootAnnotation = (data.annotations?.items ?? []).find((ann) => ann.shape_type === "entry:root");
     if (entryRootAnnotation) entryRoot.value = entryRootAnnotation;
   });

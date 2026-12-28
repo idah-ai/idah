@@ -27,7 +27,6 @@ export const pluginsBackendDataSource = createBackendDataSource(PluginRecord, ba
 
     const body = await res.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(base_path, null, undefined);
     clearCache(cacheIndexKey);
 
@@ -56,7 +55,6 @@ export const pluginsBackendDataSource = createBackendDataSource(PluginRecord, ba
 
     const body = await res.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(base_path, null, undefined);
     clearCache(cacheIndexKey);
 

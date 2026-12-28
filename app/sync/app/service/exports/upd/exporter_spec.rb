@@ -110,10 +110,8 @@ RSpec.describe Exports::Upd::Exporter do
       @jsonl_writes = []
       @jsonl_data = "".dup
 
-      # Stub ENV
       allow(ENV).to receive(:fetch).with("IDAH_URL").and_return("http://localhost:3000/")
 
-      # Stub API calls
       allow(Api[:idah].dataset.datasets).to receive(:show).with(id: dataset_id).and_return(dataset_response)
       allow(Api[:idah].dataset.entries).to receive(:index_all).and_return([entry_response])
       allow(Api[:idah].dataset.annotations).to receive(:index_all).and_return([annotation_response])

@@ -16,10 +16,8 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   let { record: apiKey }: DataTableCellBaseProps<ApiKeyRecord> = $props();
 
-  // Variables
   let currentAccount = $authStatus.authContext;
   let canUpdateAPIKey = $state(false);
   let canDeleteAPIKey = $state(false);
@@ -56,7 +54,6 @@
   let apiKeyRecord: ApiKeyRecord | undefined = $state(undefined);
   let openEditAPIKeyFormModal: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     const apiRes = await fetchAPIKey();
 
@@ -68,7 +65,6 @@
     alreadyRevoked = apiRes.data.status === "revoked";
   });
 
-  // Functions
   async function fetchAPIKey() {
     return await apiKeysBackendDataSource.get(apiKey.id, {
       fields: {

@@ -4,7 +4,6 @@
   import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
   import { Separator } from "@/components/ui/separator";
 
-  // Props
   interface Props {
     title: string;
     description?: string;

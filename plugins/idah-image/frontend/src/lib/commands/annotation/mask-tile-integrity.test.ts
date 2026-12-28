@@ -143,7 +143,6 @@ describe("mask tile integrity — full undo/redo cycle", () => {
       config: {},
     };
 
-    // Register all commands
     registerAdd(mockDriver);
     registerDelete(mockDriver);
     registerFlush(mockDriver);
@@ -229,7 +228,6 @@ describe("mask tile integrity — full undo/redo cycle", () => {
 
     await deleteAction.do();
 
-    // Delete should have called the driver's delete
     expect(mockDelete).toHaveBeenCalledWith("generated-uuid-123");
     // No tile keys in any create/update
     expectNoTileKeysInAnyCreateOrUpdate();

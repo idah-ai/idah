@@ -21,7 +21,6 @@
 
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Variables
   let projectId = page.params.projectId as string;
   let selectedDatasetsCount = $derived($selectedDatasets.length);
   let canExportDataset = $state(false);
@@ -49,12 +48,10 @@
     },
   });
 
-  // Lifecycle
   onMount(async () => {
     await Promise.all([checkRights()]);
   });
 
-  // Functions
   async function checkRights() {
     const account = $authStatus.authContext;
 

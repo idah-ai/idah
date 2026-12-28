@@ -8,16 +8,13 @@
 
   import type { TextProps, TextSize } from "@/components/ui/text/Text.svelte";
 
-  // Props
   interface Props {
-    // Props::DateText
     datetime: Date | null;
     datetimeFormat: string;
     dateOnly?: boolean;
     showDistance?: boolean;
     showTooltip?: boolean;
     class?: string | null;
-    // Props::Text
     size?: TextSize;
     weight?: TextProps["weight"];
   }
@@ -32,14 +29,12 @@
     weight = "normal",
   }: Props = $props();
 
-  // Variables
   const today: Date = new Date();
   const formattedDate = $derived(formatDate(datetime));
   const formattedDistance = $derived(formatDistance(datetime));
   const formattedValue = $derived(showDistance ? formattedDistance : formattedDate);
   const tooltipValue = $derived(showDistance ? formattedDate : formattedDistance);
 
-  // Functions
   function formatDistance(date: Date | null): string {
     if (!date) return "-";
 

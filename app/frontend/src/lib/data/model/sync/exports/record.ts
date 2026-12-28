@@ -69,7 +69,6 @@ export const ExportsBackendDataSource = createBackendDataSource(ExportRecord, ex
 
     const body = await res.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(exportsBasePath, null, undefined);
     clearCache(cacheIndexKey);
 

@@ -24,7 +24,6 @@
 
   pageBreadcrumbsStore.set([apiKeyBreadcrumb]);
 
-  // Variables
   let canCreateApiKey = $state(false);
   let canDeleteApiKey = $state(false);
   let columns = $state(apiKeyColumns);
@@ -33,12 +32,10 @@
   let openApiKeyGenerateFormModal: boolean = $state(false);
   let keyValue: string = $state("");
 
-  // Lifecycle
   onMount(async () => {
     await checkRights();
   });
 
-  // Functions
   async function checkRights() {
     canCreateApiKey = (await $authStatus.authContext?.can("create", "iam:api_keys")) || false;
     canDeleteApiKey = (await $authStatus.authContext?.can("delete", "iam:api_keys")) || false;

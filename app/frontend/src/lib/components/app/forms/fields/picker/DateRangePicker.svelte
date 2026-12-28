@@ -17,7 +17,6 @@
   } from "@/components/app/forms/fields/picker/constants";
   import Text from "@/components/ui/text/Text.svelte";
 
-  // Props
   interface Props {
     value: DateRangeValue;
     presets?: readonly DateRangePreset[];
@@ -42,7 +41,6 @@
     timezone,
   }: Props = $props();
 
-  // Variables
   const desktop = new MediaQuery("(min-width:768px)");
   let open = $state(false);
   let draft: DateRange | undefined = $state();
@@ -62,7 +60,6 @@
     !!draft?.start && !!draft.end && validRange({ start: draft.start.toString(), end: draft.end.toString() }),
   );
 
-  // Functions
   function validDate(date: string): boolean {
     const parsed = parseISO(date);
     return /^\d{4}-\d{2}-\d{2}$/.test(date) && isValidDate(parsed) && format(parsed, "yyyy-MM-dd") === date;

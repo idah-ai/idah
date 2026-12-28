@@ -2,14 +2,12 @@
   import type { TrackData } from "$lib/components/App/Timeline/types";
   import { TRACK_HEIGHT } from "$lib/components/App/Timeline/constants";
 
-  // Props
   interface Props {
     track: TrackData;
   }
 
   let { track }: Props = $props();
 
-  // Variables
   const { id } = $derived(track);
 </script>
 

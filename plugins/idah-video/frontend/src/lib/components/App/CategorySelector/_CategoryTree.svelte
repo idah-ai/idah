@@ -40,7 +40,6 @@
     data?: IConfigValue;
   };
 
-  // Props
   interface Props {
     view: "sidebar" | "popover";
     db?: DataStore<AnnotationItem> | null;
@@ -67,7 +66,6 @@
     onDeleteAnnotation,
   }: Props = $props();
 
-  // Variables
   let openCategory = $state(true);
   let mode = $derived(viewport.mode);
   let selAnnotation = $derived(
@@ -96,7 +94,6 @@
     return { ...autoExpanded, ...manualToggleStates };
   });
 
-  // Functions
   function formatShapeName(shape: string) {
     return humanize(shape.split(":").reverse()[0].split(new RegExp(/-|_/)).join(" "));
   }
@@ -110,7 +107,6 @@
   let openConfirmCategoryDeleteDialog = $state(false);
   let categoryToDelete = $state<string | null>(null);
 
-  // Functions
   function buildTree(acc: CategoryDefinition[], ids: string[], configuration: IConfigValue): CategoryDefinition[] {
     let currentLevel = acc;
     let fullPath = "";
@@ -118,7 +114,6 @@
     for (let i = 0; i < ids.length; i++) {
       fullPath = i === 0 ? ids[i] : `${fullPath}/${ids[i]}`;
 
-      // find if node exists at this level
       let existingNode: CategoryDefinition | undefined = currentLevel.find((current) => current.id === fullPath);
       if (!existingNode) {
         const newNode: CategoryDefinition = {

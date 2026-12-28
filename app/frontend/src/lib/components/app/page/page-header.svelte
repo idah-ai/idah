@@ -8,7 +8,6 @@
 
   import type { WithElementRef } from "@/utils";
 
-  // Props
   type Props = WithElementRef<HTMLAttributes<HTMLDivElement>> & {
     title?: string;
     description?: string;

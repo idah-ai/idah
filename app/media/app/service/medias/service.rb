@@ -96,7 +96,6 @@ module Medias
           raise Verse::Error::ValidationFailed, "Invalid or corrupted zip archive"
         end
       else
-        # Verify that the resource/key combination is not already used
         if medias.find_by({ resource:, key: })
           raise Verse::Error::ValidationFailed,
                 "Resource #{resource} with key #{key} already exists"

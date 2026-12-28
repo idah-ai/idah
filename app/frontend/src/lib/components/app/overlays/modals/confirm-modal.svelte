@@ -19,10 +19,8 @@
     settleConfirmModal,
   } from "@/components/app/overlays/modals/confirm-modal.service.svelte";
 
-  // Variables
   let pending = $derived(confirmModalStore.pendingActionId !== null);
 
-  // Lifecycle
   /** Never leave a modal orphaned over a page it was not opened from. */
   afterNavigate(() => cancelConfirmModal());
 </script>

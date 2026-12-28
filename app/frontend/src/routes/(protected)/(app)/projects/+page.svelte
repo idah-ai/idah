@@ -21,12 +21,10 @@
 
   pageBreadcrumbsStore.set([projectBreadcrumb]);
 
-  // Variables
   let canUpdateProject = $state(false);
   let canDeleteProject = $state(false);
   let columns = $state(projectColumns);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     /**
@@ -38,7 +36,6 @@
     columns.action.visible = canUpdateProject || canDeleteProject;
   });
 
-  // Functions
   async function onLoadSetContexts<T extends Record = ProjectRecord>(response: CollectionResponse<T>): Promise<Hash> {
     /** Fetch related datasets from projectIds */
     const projectIds = Array.from(new Set(response.data.map((project) => project.id)));

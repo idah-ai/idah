@@ -152,7 +152,6 @@
     // hit test (and the alt-click-delete branch) and fall straight through to pan.
     const multiSelect = selection.selectedAnnotationIds.size > 1;
     if (!multiSelect) {
-      // Check if clicking on a vertex
       const vi = hitTestVertex(start, vertices, w, h, 6, viewport.workspace.transform.scale);
       if (vi >= 0) {
         if (altKey) {
@@ -187,7 +186,6 @@
       return true;
     }
 
-    // Check if clicking on the polygon body
     if (pointInPolygon(start, vertices)) {
       // Start pan — clear selection
       _selectedIndices = new Set();

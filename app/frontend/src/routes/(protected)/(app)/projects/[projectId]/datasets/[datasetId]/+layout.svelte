@@ -25,19 +25,16 @@
 
   import { refetches } from "@/utils/refetch";
 
-  // Props
   interface Props {
     children: Snippet;
   }
   let { children }: Props = $props();
 
-  // Variables
   let projectId: string = $derived(page.params.projectId as string);
   let datasetId: string = $derived(page.params.datasetId as string);
   let tabs = $state(datasetTabs);
   let activeTab: DatasetTab = $derived(page.url.pathname.split("/").pop() as DatasetTab);
 
-  // Records
   let dataset: DatasetRecord = $state(new DatasetRecord());
   let statsSyncing = $state(false);
   let statsSyncWarning = $state(false);
@@ -56,7 +53,6 @@
     setContext("dataset", dataset);
   });
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     const canUpdateDataset = await currentAccount?.canOnProject(
@@ -71,7 +67,6 @@
     }
   });
 
-  // Functions
   async function fetchData() {
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       fields: {

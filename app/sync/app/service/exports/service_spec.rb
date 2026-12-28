@@ -336,7 +336,6 @@ RSpec.describe Exports::Service, database: true do
           dataset_ids.map { |id| double(id:) }
         )
 
-        # Export Repository
         allow(lookup).to receive(:project_ids_for_organizations).with(
           current_auth_context.custom_scopes[:org]
         ).and_return(
@@ -430,7 +429,6 @@ RSpec.describe Exports::Service, database: true do
           dataset_ids.map { |id| double(id:) }
         )
 
-        # Export Repository
         allow(lookup).to receive(:memberships_for).with(
           current_auth_context.metadata[:id]
         ).and_return(
@@ -688,7 +686,6 @@ RSpec.describe Exports::Service, database: true do
           service.upload(export_id, mock_file)
         }.to raise_error(StandardError, "Upload failed")
 
-        # Verify export was not updated
         export = repo.find!(export_id)
         expect(export.file_id).to be_nil
       end

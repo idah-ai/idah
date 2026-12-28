@@ -69,7 +69,6 @@ module Http
 
         schema = JSON.parse(JSON.generate(schema)) # Deep clone
 
-        # Extract and inline definitions
         defs = schema.delete("$defs") || schema.delete("definitions") || {}
 
         # Inline all $ref references
@@ -80,7 +79,6 @@ module Http
       def inline_all_refs(obj, defs)
         case obj
         when Hash
-          # If this object has a $ref, replace it with the referenced content
           if obj["$ref"]&.start_with?("#/$defs/")
             ref_name = obj["$ref"].sub("#/$defs/", "")
             if defs[ref_name]
@@ -89,7 +87,6 @@ module Http
             end
           end
 
-          # Process all key-value pairs
           obj.transform_values { |value| inline_all_refs(value, defs) }
         when Array
           obj.map { |item| inline_all_refs(item, defs) }
@@ -102,10 +99,8 @@ module Http
       def contains_io_property?(schema)
         case schema
         when Hash
-          # Check if this object has instanceof: "IO"
           return true if schema["instanceof"] == "IO"
 
-          # Check all properties recursively
           schema.values.any? { |value| contains_io_property?(value) }
         when Array
           schema.any? { |item| contains_io_property?(item) }
@@ -164,10 +159,8 @@ module Http
           allowed_endpoints.each do |method_name, data|
             hook = data[:type]
 
-            # Convert path parameters to OpenAPI format
             path = hook.path.gsub(/:(\w+)/, '{\1}')
 
-            # HTTP method
             http_method = hook.http_method.to_s.downcase
 
             # Description from metablock
@@ -178,14 +171,12 @@ module Http
             in_path_param_names = hook.path.scan(/:(\w+)/).flatten
             in_path_optional_param_names = hook.path.scan(%r{\(/:([a-zA-Z_]+)\)\?}).flatten
 
-            # Track tags
             tag = humanize_name(resource_name)
             unless tags_seen[tag]
               tags_seen[tag] = true
               openapi["tags"] << { name: tag, description: resource_description }
             end
 
-            # Fetch parameters from input schema
             input_params = prepare_input_parameters(
               http_method,
               in_path_param_names,
@@ -207,7 +198,6 @@ module Http
                 "application/json"
               end
 
-            # Responses
             output_schema = hook.metablock.output_schema
             responses =
               if output_schema
@@ -231,7 +221,6 @@ module Http
                 }
               end
 
-            # Operation object
             operation = {
               "summary" => method_name.to_s,
               "description" => description,
@@ -240,14 +229,12 @@ module Http
               "tags" => [tag]
             }
 
-            # Add security if authentication is required
             if hook.auth != nil_auth_strategy
               operation["security"] = [
                 { "bearerAuth" => [] }
               ]
             end
 
-            # Add requestBody for methods that support it
             if %w[post put patch].include?(http_method)
               processed_schema =
                 if request_body_schema
@@ -273,19 +260,15 @@ module Http
               }
             end
 
-            # Initialize path if it doesn't exist
             openapi["paths"][path] ||= {}
             openapi["paths"][path][http_method] = operation
           end
         end
 
-        # Return nothing if no paths were added
         return if openapi["paths"].empty?
 
-        # Sort tags alphabetically
         openapi["tags"].sort_by! { |tag| tag[:name] }
 
-        # Generate and return the OpenAPI JSON
         JSON.pretty_generate(openapi)
       end
     end

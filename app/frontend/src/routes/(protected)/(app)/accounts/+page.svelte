@@ -18,18 +18,15 @@
 
   pageBreadcrumbsStore.set([accountBreadcrumb]);
 
-  // Variables
   let canCreateAccount = $state(false);
   let canDeleteAccount = $state(false);
   let columns = $state(accountColumns);
   let openNewAccountFormModal: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     await checkRights();
   });
 
-  // Functions
   async function checkRights() {
     canCreateAccount = (await $authStatus.authContext?.can("invite", "iam:accounts")) || false;
     canDeleteAccount = (await $authStatus.authContext?.can("delete", "iam:accounts")) || false;

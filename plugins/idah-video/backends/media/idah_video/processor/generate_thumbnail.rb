@@ -23,7 +23,6 @@ module IdahVideo
 
         yield compose(tmpdir)
       ensure
-        # Clean up the temporary directory
         FileUtils.rm_rf(tmpdir) if tmpdir && File.exist?(tmpdir)
       end
 
@@ -50,8 +49,8 @@ module IdahVideo
 
         canvas.write(output){ |img| img.quality = 80 }
 
-        canvas.destroy! # Clean up memory
-        images.each(&:destroy!) # Clean up memory
+        canvas.destroy!
+        images.each(&:destroy!)
 
         output
       end

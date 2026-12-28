@@ -16,7 +16,6 @@
 
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
 
-  // Props
   let {
     action,
     open = $bindable(),
@@ -38,18 +37,15 @@
     class: className,
   }: FormModalBaseProps = $props();
 
-  // Types
   interface ConfirmButtonProps {
     label: string;
     loadingLabel: string;
   }
 
-  // Variables
   let newRecord: boolean = $derived(action === "create");
   let derivedTitle: string = $derived(newRecord ? `Add New ${title}` : `Edit ${title}`);
   let confirmButtonProps: ConfirmButtonProps = $derived.by(() => getConfirmButtonProps());
 
-  // Functions
   function getConfirmButtonProps(): ConfirmButtonProps {
     switch (action) {
       case "create":
@@ -75,7 +71,6 @@
     }
   }
 
-  // Lifecycle
   onMount(() => {
     function handlePressEnter(event: KeyboardEvent) {
       if (event.key === "Enter" && !event.shiftKey && !loading && !disabled) {

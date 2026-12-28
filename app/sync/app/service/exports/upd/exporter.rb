@@ -88,7 +88,6 @@ module Exports
             raise "updcli-static append failed: #{io.err_lines.join}"
           end
         ensure
-          # Clean up media tempfiles
           media_tempfiles.each(&:close!)
         end
 

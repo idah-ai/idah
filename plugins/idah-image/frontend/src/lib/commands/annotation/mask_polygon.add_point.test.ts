@@ -97,11 +97,9 @@ describe("annotation.mask_polygon.add_point", () => {
       const registered = mockDriver.command.register.mock.calls[0][0];
       const action = registered.callback({ point: [0.5, 0.3] });
 
-      // Do the add
       action.do();
       expect(_mockPoints).toEqual([[0.5, 0.3]]);
 
-      // Undo
       action.undo();
 
       // Should restore the exact snapshot before (empty array)
@@ -115,11 +113,9 @@ describe("annotation.mask_polygon.add_point", () => {
       const registered = mockDriver.command.register.mock.calls[0][0];
       const action = registered.callback({ point: [0.5, 0.3] });
 
-      // Do the add
       action.do();
       expect(_mockPoints).toEqual([[0.1, 0.2], [0.3, 0.4], [0.5, 0.3]]);
 
-      // Undo
       action.undo();
 
       // Should restore the exact snapshot before (not just pop)

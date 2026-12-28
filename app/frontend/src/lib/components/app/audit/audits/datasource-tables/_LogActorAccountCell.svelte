@@ -7,10 +7,8 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { AccountRecord } from "@/data/model/iam/accounts/record";
 
-  // Props
   let { record: logRecord, contexts }: DataTableCellBaseProps<LogRecord> = $props();
 
-  // Contexts
   const accounts: AccountRecord[] = $derived(contexts?.accounts ?? []);
   const account = $derived(accounts.find((account) => account.id === String(logRecord.actor_account_id)));
 </script>

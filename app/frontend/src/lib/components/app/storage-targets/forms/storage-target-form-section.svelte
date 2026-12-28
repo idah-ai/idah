@@ -8,7 +8,6 @@
 
   import type { Snippet } from "svelte";
 
-  // Props
   interface Props {
     step: number;
     title: string;

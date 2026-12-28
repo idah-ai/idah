@@ -7,7 +7,6 @@
 
   import { truncateEmail } from "@/utils/string";
 
-  // Props
   interface Props {
     title?: string;
     value: string;
@@ -15,10 +14,8 @@
   }
   let { title = "value", value, slotValue }: Props = $props();
 
-  // Variables
   let copied: boolean = $state(false);
 
-  // Functions
   function copyEmailToClipboard(): void {
     copied = true;
     navigator.clipboard.writeText(value);

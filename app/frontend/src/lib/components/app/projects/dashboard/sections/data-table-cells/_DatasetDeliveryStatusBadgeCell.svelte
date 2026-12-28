@@ -2,7 +2,6 @@
   import Badge from "@/components/ui/badge/badge.svelte";
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
 
-  // Props
   interface Props {
     row: DatasetRecord;
   }

@@ -14,7 +14,6 @@
   import ResponseBlock from "@/components/app/blocks/response-block.svelte";
   import Spinner from "@/components/ui/spinner/spinner.svelte";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
   const columns = $derived(getColumns(!controller.singleDatasetView));
   const rows = $derived(controller.entryProgressRows);
@@ -24,7 +23,6 @@
   let tableArea: HTMLDivElement;
   let loadingHeight = $state(0);
 
-  // Functions
   export async function showOpenEntries(): Promise<void> {
     if (controller.entryTab !== "open") changeTab("open");
     await tick();

@@ -21,13 +21,11 @@
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     accountRecord?: AccountRecord;
   }
   let { action, open = $bindable(), title, accountRecord }: Props = $props();
 
-  // Variables
   let newRecord: boolean = $derived(action === "create");
   let fieldErrors: Hash = $state({});
   let submitting: boolean = $state(false);
@@ -53,7 +51,6 @@
 
   const changeTracker = new FormChangeTracker(serializeAccountFields, () => accountRecord);
 
-  // Functions
   function closeThisModal(): void {
     open = false;
   }
@@ -94,7 +91,6 @@
 
     // Delete project member cache to force refetch
     clearCache(resourcePath(projectMembersBasePath, null, undefined));
-    // Delete entries cache
     clearCache(resourcePath(entriesBasePath, null, undefined));
 
     $refetches.accounts.list = new Date();

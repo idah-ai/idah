@@ -3,7 +3,6 @@
 
   import { EntryRecord } from "@/data/model/dataset/entries/record";
 
-  // Props
   interface Props {
     entry: EntryRecord;
   }

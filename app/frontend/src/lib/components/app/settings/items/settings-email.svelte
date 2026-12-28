@@ -8,11 +8,9 @@
   import { AccountRecord } from "@/data/model/iam/accounts/record";
   import { authStatus } from "@/security/AuthContext";
 
-  // Variables
   const iamResource = AccountRecord.type;
   let showChangeEmail = $state(false);
 
-  // Functions
   function toggleShowChangeEmail() {
     showChangeEmail = !showChangeEmail;
   }
@@ -36,7 +34,6 @@
 
   {#if showChangeEmail}
     <div class="flex w-full flex-col gap-4 pl-12">
-      <!-- EMAIL -->
       <InputField name="{iamResource}/email" class="w-1/2" label="Email" value={$authStatus.authContext?.email || ""} />
     </div>
   {/if}

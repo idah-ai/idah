@@ -21,7 +21,6 @@
   import { cn } from "@/utils";
   import { authStatus } from "@/security/AuthContext";
 
-  // Props
   interface Props extends ApplicationSidebarMenuItemProps {
     class?: string | null;
     children?: Snippet;

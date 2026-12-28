@@ -14,7 +14,6 @@
   import { projectAnalyticMemberPerformanceColumns } from "@/components/app/projects/analytics/datasource-tables/project-analytic.columns";
   import { ChevronsUpDownIcon } from "@lucide/svelte";
 
-  // Variables
   const today: Date = new Date();
   const dateFormat: string = "yyyy-MM-dd";
 

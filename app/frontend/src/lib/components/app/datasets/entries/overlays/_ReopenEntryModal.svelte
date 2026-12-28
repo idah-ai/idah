@@ -18,7 +18,6 @@
   import type { EntryRecord } from "@/data/model/dataset/entries/record";
   import { cn } from "@/utils";
 
-  // Props
   interface Props extends FormModalBaseProps {
     entryIds: string[];
     entryMap?: Map<string, EntryRecord>;
@@ -26,7 +25,6 @@
   }
   let { action, open = $bindable(), title = "Reopen Entry", entryIds, entryMap, onReopened }: Props = $props();
 
-  // Variables
   let submitting: boolean = $state(false);
   let loadingSteps: boolean = $state(false);
   let availableSteps: string[] = $state([]);
@@ -48,7 +46,6 @@
     }),
   );
 
-  // Functions
   function getEntryName(id: string): string | undefined {
     return entryMap?.get(id)?.name;
   }

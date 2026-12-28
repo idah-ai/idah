@@ -19,7 +19,6 @@ RSpec.describe AccountPassword::Service, database: true do
   end
 
   before do
-    # Freeze the time
     allow(Time).to receive(:now).and_return(
       Time.utc(2025, 1, 1, 12, 0, 0)
     )

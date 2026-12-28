@@ -5,10 +5,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: accountRecord }: DataTableCellBaseProps<AccountRecord> = $props();
 
-  // Variables
   let { name, email, picture_url: pictureUrl } = $derived(accountRecord);
 </script>
 

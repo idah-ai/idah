@@ -5,7 +5,6 @@
 
   import { cn, type WithElementRef } from "@/utils";
 
-  // Props
   let { class: className }: WithElementRef<HTMLAttributes<HTMLImageElement>> = $props();
 </script>
 

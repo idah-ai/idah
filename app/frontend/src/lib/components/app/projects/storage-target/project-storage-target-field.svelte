@@ -6,7 +6,6 @@
 
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props {
     name: string;
     organizationId: number | null | undefined;
@@ -16,7 +15,6 @@
   }
   let { name, organizationId, value, errors, onSelected }: Props = $props();
 
-  // Variables
   const defaultChoice: LabelValue<string> = {
     label: "Default (platform)",
     value: DEFAULT_STORAGE_CHOICE,

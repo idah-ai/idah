@@ -71,7 +71,6 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
 
       const body = await out.json();
 
-      // Cache Management
       const cacheIndexKey = resourcePath(this.basePath, null, undefined);
       clearCache(cacheIndexKey);
 
@@ -94,11 +93,9 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
       const params = <Hash>{};
       let body: Hash;
 
-      // Params Management
       if (options.included) params["included"] = options.included;
       if (options.fields) params["fields"] = options.fields;
 
-      // Cache Management
       const useCache = !options.noCache;
       const queryObj = JSON.stringify(params);
 
@@ -142,7 +139,6 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
       const params = <Hash>{};
       let body: Hash;
 
-      // Params Management
       if (options.filters) params["filter"] = filtersToHash(options.filters);
       if (options.fields) params["fields"] = options.fields;
       if (options.included) params["included"] = options.included;
@@ -155,7 +151,6 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
       }
       if (options.count) params["count"] = options.count;
 
-      // Cache Management
       const useCache = !options.noCache;
       const queryObj = JSON.stringify(params);
 
@@ -217,7 +212,6 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
       data: DataParams<T>,
       options?: DataSourceOptions,
     ): Promise<RecordResponse<T> | JsonApiErrorResponse> {
-      // Cache Management
       const cacheIndexKey = resourcePath(this.basePath, null, undefined);
       const cacheIdKey = resourcePath(this.basePath, id, undefined);
       clearCache(cacheIndexKey);
@@ -263,7 +257,6 @@ export function createBackendDataSource<T extends Record, CustomMethods>(
         }
       }
 
-      // Cache Management
       const cacheIndexKey = resourcePath(this.basePath, null, undefined);
       const cacheIdKey = resourcePath(this.basePath, id, undefined);
       clearCache(cacheIndexKey);

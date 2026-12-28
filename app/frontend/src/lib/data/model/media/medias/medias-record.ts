@@ -103,10 +103,8 @@ export const mediaBackendDataSource = createBackendDataSource(MediaRecord, media
       throw new Error("Response body is null");
     }
 
-    // Convert ReadableStream to Blob
     const blob = await response.blob();
 
-    // Create a blob URL that can be used in an <img> tag
     const blobUrl = URL.createObjectURL(blob);
     return blobUrl;
   },
@@ -135,7 +133,6 @@ export const mediaBackendDataSource = createBackendDataSource(MediaRecord, media
 
     const body = await out.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(mediaBasePath, null, undefined);
     clearCache(cacheIndexKey);
 

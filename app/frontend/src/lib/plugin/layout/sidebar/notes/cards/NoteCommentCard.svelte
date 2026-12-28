@@ -5,19 +5,16 @@
   import { AuthContext } from "@/security/AuthContext";
   import { refetches } from "@/utils/refetch";
 
-  // Props
   interface Props {
     noteCommentRecord: NoteCommentRecord;
     highlighted?: boolean;
   }
   let { noteCommentRecord, highlighted = false }: Props = $props();
 
-  // Variables
   let { id, content_md, created_by_email, created_at, edited_at, note_feed_id } = $derived(noteCommentRecord);
 
   let isOwner = $derived(AuthContext.currentAuthContext?.email === created_by_email);
 
-  // Functions
   async function updateNoteCommentMd(params: { editedContentMd: string | null; editedFeedbackKeys: string[] | null }) {
     const { editedContentMd } = params;
     if (!editedContentMd) return;

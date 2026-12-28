@@ -9,7 +9,6 @@
   import type { WithElementRef } from "@/utils";
   import type { HTMLAttributes } from "svelte/elements";
 
-  // Props
   type Props = WithElementRef<HTMLAttributes<HTMLElement>> & {
     name: string; // Name of the page
     action: Action;
@@ -20,7 +19,6 @@
   };
   let { ref, children, name, action, resource, scopes, roles, redirectTo = "/projects" }: Props = $props();
 
-  // Functions
   async function checkAccess() {
     const currentAccount = $authStatus.authContext;
     let result = false;

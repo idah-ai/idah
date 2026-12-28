@@ -10,14 +10,12 @@
   } from "@/data/model/setting/account_setting/record";
   import { authStatus } from "@/security/AuthContext";
 
-  // Variables
   let notifications = $state({
     [organizationActivitiesKey]: true,
     [projectActivitiesKey]: true,
   });
   let allNotificationsChecked = $derived(Object.values(notifications).every((value) => value === true));
 
-  // Functions
   async function loadNotificationSettings() {
     return await Promise.all(Object.keys(notifications).map((key) => loadSetting(key as keyof typeof notifications)));
   }

@@ -6,13 +6,11 @@
     TooltipTrigger,
   } from "$lib/components/ui/Tooltip";
 
-  // Props
   interface Props {
     name: string;
   }
   let { name }: Props = $props();
 
-  // Variables
 </script>
 
 <TooltipProvider ignoreNonKeyboardFocus>
