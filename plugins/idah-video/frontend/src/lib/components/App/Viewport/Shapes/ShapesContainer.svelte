@@ -40,6 +40,7 @@
   import { magneticSnap } from "$lib/state/magnetic-snap.svelte";
 
   import { annotation } from "$lib/state/annotation.svelte";
+  import { hover } from "$lib/state/hover.svelte";
   import { selection } from "$lib/state/selection.svelte";
   import { data, setPendingNoteScene, type AnnotationItem } from "$lib/state/data.svelte";
   import { media } from "$lib/state/media.svelte";
@@ -61,6 +62,9 @@
   import { centroid as centroidUtil } from "$lib/utils/math/point";
   import { getInterpolatedFrame } from "$lib/utils/interpolation";
   import { resolveAnnotationColor } from "$lib/utils/color";
+  import { sortByCreation } from "$lib/utils/annotation-order";
+  import { hitTestStack } from "$lib/utils/hit-test-stack";
+  import { computePreviewId, cycleNext, resolveInitialIndex } from "$lib/utils/stack-cycle";
 
   // ── Types ──────────────────────────────────────────────────────────────
   export interface OnAddNewNoteParams {
@@ -168,46 +172,31 @@
   // ── Component refs for tool selection ─────────────────────────────────
   let _compRefs: any[] = $state([]);
 
-  // Build a flat list of visible annotations (filtered by current frame and hidden state).
-  // The list is ordered so selected annotations always come last (highest z-order in SVG),
-  // and non-selected annotations are ordered by creation (earliest first).
-  // This ensures overlapping shapes always have the selected ones on top.
-  let visibleAnnotations = $derived.by<IAnnotationRecord[]>(() => {
+  // Annotations visible on the displayed frame, in creation order (earliest first),
+  // whatever is selected. The Alt-cycling stack is built from this, so selecting a
+  // shape never reorders it.
+  let annotationsByCreation = $derived.by<IAnnotationRecord[]>(() => {
     const frame = viewport.video.displayedFrame.value;
-    const items = data.annotations?.items ?? [];
-
-    // Single-pass: filter visible annotations while partitioning selected vs rest
-    const { rest, selected } = items.reduce<{
-      rest: IAnnotationRecord[];
-      selected: IAnnotationRecord[];
-    }>(
-      (acc, ann) => {
-        // Skip hidden annotations
-        if (annotation.isHidden(ann)) return acc;
+    return sortByCreation(
+      (data.annotations?.items ?? []).filter((ann) => {
+        if (annotation.isHidden(ann)) return false;
         // Skip non-drawable records (entry:root / idah-video:frame) — they
         // are never rendered on canvas and are only edited through the Tagging tab.
-        if (NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? "")) return acc;
-        // Skip annotations outside the current frame range
+        if (NON_DRAWABLE_SHAPE_TYPES.has(ann.shape_type ?? "")) return false;
         const { start, end } = (ann.shape_args ?? {}) as { start?: number; end?: number };
-        if (start == null || end == null || frame < start || frame > end) return acc;
-        // Separate selected annotations (go at end for z-order) from the rest
-        if (selection.isAnnotationSelected(ann.id)) {
-          acc.selected.push(ann);
-        } else {
-          acc.rest.push(ann);
-        }
-        return acc;
-      },
-      { rest: [], selected: [] },
+        return start != null && end != null && frame >= start && frame <= end;
+      }),
     );
+  });
 
-    // Sort non-selected by creation order (earliest first) for stable z-ordering.
-    rest.sort((a, b) => {
-      const aTime = a.created_at ? Date.parse(a.created_at) : 0;
-      const bTime = b.created_at ? Date.parse(b.created_at) : 0;
-      return aTime - bTime;
-    });
-
+  // Render order: same list with the selected annotations moved last (highest
+  // z-order in SVG), so selected shapes are always on top of overlapping ones.
+  let visibleAnnotations = $derived.by<IAnnotationRecord[]>(() => {
+    const rest: IAnnotationRecord[] = [];
+    const selected: IAnnotationRecord[] = [];
+    for (const ann of annotationsByCreation) {
+      (selection.isAnnotationSelected(ann.id) ? selected : rest).push(ann);
+    }
     return [...rest, ...selected];
   });
 
@@ -370,6 +359,49 @@
     if (idx === -1) return false;
     return _compRefs[idx]?.getIsEditing?.() ?? false;
   });
+
+  // ── Stack cycling (Alt+Click / Alt+Scroll through overlapping shapes) ──
+  let _altHeld = $state(false);
+  let _cursorInside = $state(false);
+  /** Whether a mouse button pressed on the canvas is still down (drag, pan, vertex box selection…). */
+  let _pressed = $state(false);
+
+  /**
+   * The annotations under the cursor (topmost first) and where the cycle stands.
+   * Worked out on demand rather than kept: shapes move under a still cursor when
+   * the frame changes. The selection holds the position in the cycle.
+   */
+  function stackAtCursor(): { stack: string[]; index: number } {
+    const stack = hitTestStack(
+      sceneNormalizedCursor,
+      annotationsByCreation,
+      viewport.video.displayedFrame.value,
+      media.width,
+      media.height,
+    );
+    return { stack, index: resolveInitialIndex(stack, selAnnotation?.id) };
+  }
+
+  /** The annotation the next Alt+Click will select, outlined while Alt is held. */
+  let _stackPreviewId = $derived.by((): string | null => {
+    if (!_altHeld || !_cursorInside || _pressed || viewport.mode !== EDITOR_MODE) return null;
+    const { stack, index } = stackAtCursor();
+    return computePreviewId(stack, index);
+  });
+
+  /** Select the next annotation deeper in the stack. Returns false when nothing overlaps here. */
+  function cycleStack(): boolean {
+    if (viewport.mode !== EDITOR_MODE) return false;
+    const { stack, index } = stackAtCursor();
+    const next = cycleNext(stack, index, 1);
+    const target = next && annotationsByCreation.find((a) => a.id === next.targetId);
+    if (!target) return false;
+
+    selection.selectAnnotation(target);
+    hover.setHovered(target.id);
+    getDriver().command.call("idah-video:timeline.scroll-to-annotation");
+    return true;
+  }
 
   // ── Resize observer to sync dimensions ────────────────────────────────
   function syncDimensions() {
@@ -556,12 +588,14 @@
   // the shape that was under the cursor kept its new position.
   // Viewport does the same for panning (see panStart there).
   function beginGestureTracking() {
+    _pressed = true;
     document.addEventListener("mousemove", onDocMouseMove);
     document.addEventListener("mouseup", onDocMouseUp);
     document.body.classList.add("idah-video-dragging");
   }
 
   function endGestureTracking() {
+    _pressed = false;
     document.removeEventListener("mousemove", onDocMouseMove);
     document.removeEventListener("mouseup", onDocMouseUp);
     document.body.classList.remove("idah-video-dragging");
@@ -590,6 +624,9 @@
 
   // ── Event handlers ───────────────────────────────────────────────────
   function onMouseMove(e: MouseEvent) {
+    _cursorInside = true;
+    // Resync in case the key event went elsewhere (e.g. focus was in another frame)
+    _altHeld = e.altKey;
     handlePointerMove(e, [e.offsetX, e.offsetY], false);
   }
 
@@ -656,6 +693,9 @@
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    // Alt+Scroll cycles like Alt+Click. Both directions go deeper, so the
+    // outlined annotation is always the one selected next.
+    if (e.altKey && !_pressed && cycleStack()) return;
     zoomableElement!.onWheel(e);
   }
 
@@ -938,6 +978,7 @@
   /**
    * Handle click on an annotation shape.
    * - Shift+Click: toggle the annotation in/out of the selection.
+   * - Alt+Click: select the next annotation deeper among the overlapping ones.
    * - Plain Click: select only that annotation.
    */
   function handleClick(ann: IAnnotationRecord, event?: MouseEvent) {
@@ -990,6 +1031,9 @@
       return;
     }
 
+    // Alt+Click: select the next annotation deeper in the stack
+    if (event?.altKey && cycleStack()) return;
+
     // Shift+Click: toggle annotation in/out of the multi-selection
     if (event?.shiftKey) {
       selection.toggleAnnotation(ann.id);
@@ -1005,7 +1049,25 @@
   }
 </script>
 
-<div bind:this={containerEl} class={cn("shapes-container flex-1", pointer)}>
+<!-- Clear on blur too: Alt+Tab can swallow the keyup. -->
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === "Alt") _altHeld = true;
+  }}
+  onkeyup={(e) => {
+    if (e.key === "Alt") _altHeld = false;
+  }}
+  onblur={() => (_altHeld = false)}
+/>
+
+<!-- Left is tracked here, not on the svg: the frame-pending overlay covers the svg on
+     every seek, which would count as leaving it while the cursor has not moved. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  bind:this={containerEl}
+  class={cn("shapes-container flex-1", pointer)}
+  onmouseleave={() => (_cursorInside = false)}
+>
   <!-- Layer 0: Viewport with video content -->
   <div class="viewport-layer">
     <Viewport bind:this={zoomableElement} onPanStart={() => (isPanning = true)} onPanStop={() => (isPanning = false)}>
@@ -1048,6 +1110,7 @@
         cursor={snappedCursor}
         multiDragDelta={_multiDragDelta}
         mode={viewport.mode}
+        stackHighlighted={_stackPreviewId === ann.id}
         onClick={(e: MouseEvent) => handleClick(ann, e)}
         onEditComplete={(aabb: Point[], angle: number) => handleEditComplete(ann.id, aabb, angle)}
       />
