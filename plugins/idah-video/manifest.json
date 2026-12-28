@@ -1,9 +1,9 @@
 {
   "type": "idah-plugin",
   "name": "idah-video",
-  "version": "0.1.4",
+  "version": "0.1.5",
 
-  "idahVersion": "0.1.6",
+  "idahVersion": "0.1.9",
 
   "title": "IDAH Video Annotation",
   "description": "A module for annotating video.",
