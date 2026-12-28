@@ -25,25 +25,20 @@
   import type { ProjectStorageTargetSummary } from "@/data/model/setting/storage_target/utils";
   import type { ProjectMemberScope } from "@/security/types";
 
-  // Props
   interface Props {
     children: Snippet;
   }
   let { children }: Props = $props();
 
-  // Variables
   let projectId = $derived(page.params.projectId as string);
   let activeTab: ProjectTab = $derived(page.url.pathname.split("/").pop() as ProjectTab);
 
-  // Reactive variables
   let isDatasetPage = $derived(page.url.pathname.split("/").length > 4);
 
-  // Records
   let project: ProjectRecord = $state(new ProjectRecord());
 
   setContext("project", project);
 
-  // Functions
   async function fetchProject(): Promise<{
     project: ProjectRecord;
     storageTarget: ProjectStorageTargetSummary | null;

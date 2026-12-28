@@ -22,7 +22,6 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   let { record: projectMember }: DataTableCellBaseProps<ProjectMemberRecord> = $props();
 
   // Role descriptions shown as secondary text in the dropdown
@@ -55,7 +54,6 @@
   // Scenarios where the assigned-entry dataset list must be shown
   const scenariosNeedingDatasets = new Set<string>(["reviewer→annotator", "project_owner→annotator"]);
 
-  // Variables
   let selectedRole: ProjectMemberRole = $derived(projectMember.role);
   let selectResetKey: number = $state(0);
   let canUpdateMember: boolean = $state(false);
@@ -63,7 +61,6 @@
 
   let selectedRoleLabel = $derived(projectMemberRoles.find((r) => r.value === selectedRole)?.label ?? selectedRole);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     const effectiveRank = currentAccount ? await currentAccount.effectiveProjectRank(projectMember.project_id) : null;
@@ -86,7 +83,6 @@
     return projectMemberRoles.find((r) => r.value === role)?.label ?? role;
   }
 
-  // Functions
   function onRoleChange(value: string): void {
     if (value === selectedRole) return;
     void confirmRoleChange(value as ProjectMemberRole);

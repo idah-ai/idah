@@ -54,13 +54,10 @@ module Account
         # We use the system repository to check for existing accounts
         account = accounts_system.find_by({ email: attr[:email] })
 
-        # If account with the email already exists, return it
         return account if account
 
-        # Set a default random password for the account if none is provided
         password = attr.delete(:password) || SecureRandom.hex(16)
 
-        # Generate invitation token and set invitation expiry date
         invitation_token = SecureRandom.hex(32)
         invitation_expired_at = Time.now + 3 * 24 * 60 * 60 # 3 days from now
 
@@ -81,7 +78,6 @@ module Account
         # As project membership will be created after account creation
         created_account = accounts_system.find!(id)
 
-        # Send the join invitation email
         ::Service::Notification.email(
           to: created_account.email,
           title: "Account Created",
@@ -303,7 +299,6 @@ module Account
         raise Verse::Error::Unauthorized, "Cannot resend invitation for a disabled account"
       end
 
-      # Generate new invitation token and extend invitation expiry date
       invitation_token = SecureRandom.hex(32) # To invalidate previous token
       invitation_expired_at = Time.now + 3 * 24 * 60 * 60 # refresh token 3 days from now
 

@@ -42,7 +42,6 @@ export const accountsBackendDataSource = createBackendDataSource(AccountRecord, 
 
     const body = await res.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(accountBasePath, null, undefined);
     clearCache(cacheIndexKey);
 

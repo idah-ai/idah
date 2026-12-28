@@ -16,14 +16,12 @@
 
   import type { Role } from "@/data/model/iam/accounts/auth/constants";
 
-  // Props
   interface Props {
     accountRecord: AccountRecord;
     class?: string | null;
   }
   let { accountRecord, class: className }: Props = $props();
 
-  // Lifecycle
   onMount(async () => {
     await Promise.all([
       fetchOrganizations(accountRecord.role_scope.org as Array<string> | undefined),
@@ -31,7 +29,6 @@
     ]);
   });
 
-  // Variables
   let belongsToOrganization = $state<OrganizationRecord[]>([]);
   let belongsToProjectMembers = $state<ProjectMemberRecord[]>([]);
 
@@ -48,7 +45,6 @@
     return rolesRequireMoreInfo.includes(role_name);
   });
 
-  // Functions
   async function fetchOrganizations(ids: Array<string> | undefined) {
     if (!ids || !ids.length) {
       belongsToOrganization = [];

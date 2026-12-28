@@ -17,18 +17,15 @@ module IdahVideo
         context.update_original_metadata(video_info.to_h)
 
         process_media(file_path, video_info) do |output|
-          # Upload the master manifest with metadata
           context.upload_media(
             File.open(output.master_m3u8), "master.m3u8", "application/vnd.apple.mpegurl", context.config.to_h
           )
 
           output.streams.each do |stream|
-            # Upload the different streams manifests
             context.upload_media(
               File.open(stream.m3u8), File.basename(stream.m3u8), "application/vnd.apple.mpegurl"
             )
 
-            # Upload the stream fragments
             stream.fragments.each do |fragment|
               context.upload_media(
                 File.open(fragment), File.basename(fragment), "video/mp2t"

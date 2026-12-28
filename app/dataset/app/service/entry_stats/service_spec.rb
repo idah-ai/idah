@@ -262,7 +262,6 @@ RSpec.describe EntryStats::Service, database: true do
       # Set the first entry to completed so the full recompute path runs
       entry_repo.update!(entry_id, { status: "completed" })
 
-      # Give the first entry an annotation too
       annotation_repo.create(
         entry_id: entry_id,
         project_id: project_id,

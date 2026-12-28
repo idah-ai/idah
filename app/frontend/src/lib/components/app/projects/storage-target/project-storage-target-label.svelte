@@ -4,7 +4,6 @@
 
   import { projectStorageLabel, type ProjectStorageTargetSummary } from "@/data/model/setting/storage_target/utils";
 
-  // Props
   interface Props {
     summary: ProjectStorageTargetSummary | null | undefined;
     class?: string;

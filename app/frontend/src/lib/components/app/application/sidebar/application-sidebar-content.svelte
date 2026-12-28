@@ -6,7 +6,6 @@
 
   import type { ApplicationSidebarMenuItemProps } from "@/components/app/application/sidebar/application-sidebar-menu-item.svelte";
 
-  // Variables
   let primaryMenus: ApplicationSidebarMenuItemProps[] = $state([
     {
       label: "Projects",

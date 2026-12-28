@@ -5,7 +5,6 @@
   import ExportFloatingCard from "@/components/app/sync/exports/overlays/export-floating-card.svelte";
   import SidebarInset from "@/components/ui/sidebar/sidebar-inset.svelte";
 
-  // Props
   let { children }: WithElementRef<HTMLAttributes<HTMLElement>> = $props();
 </script>
 

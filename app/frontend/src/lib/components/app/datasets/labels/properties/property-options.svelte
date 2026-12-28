@@ -17,7 +17,6 @@
   import type { IConfigProperty, IConfigValue } from "@/plugin/v2/types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props {
     property: IConfigProperty;
     /** Categories and properties of the label config, for visibility conditions. */
@@ -27,7 +26,6 @@
   }
   let { property, categories, properties, onSetValue }: Props = $props();
 
-  // Variables
   let { id, description, type, format, required, visibility } = $derived(property);
   let defaultChoices = $derived(
     (format.options ?? [])
@@ -63,7 +61,6 @@
 
 <div class="flex flex-col gap-4">
   <div class="flex flex-col gap-2 px-6">
-    <!-- PROPERTY OPTIONS:: DESCRIPTION -->
     <TextareaField
       name="{id}/description"
       label="Description"
@@ -71,7 +68,6 @@
       oninput={(e) => onSetValue({ description: e.currentTarget.value })}
     />
 
-    <!-- PROPERTY::REQUIRED -->
     <CheckboxField
       name="{id}/required"
       label="Required"
@@ -82,7 +78,6 @@
     ></CheckboxField>
   </div>
 
-  <!-- PROPERTY OPTIONS::FORMAT -->
   <Separator />
   <div class="flex flex-col gap-2 px-6">
     {@render SectionHeading("Options")}

@@ -290,7 +290,6 @@ module Dataset
     end
 
     def update_progress!(dataset_id)
-      # Get counter values from the dataset record
       dataset = table.where(id: dataset_id).first
 
       return unless dataset

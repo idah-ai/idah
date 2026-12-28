@@ -12,10 +12,8 @@
 
   import { closeConfirmDialog, confirmDialogState, hideConfirmDialog } from "$lib/components/App/ConfirmDialog/confirm-dialog";
 
-  // Variables
   let { open, title, description, onConfirm, onCancel } = $derived($confirmDialogState);
 
-  // Functions
   function handleClickConfirm() {
     onConfirm();
     // Open → closed, but keep the payload mounted for the exit animation.

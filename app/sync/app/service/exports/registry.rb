@@ -23,10 +23,8 @@ module Exports
           raise ArgumentError, "modality selector must be String or Regexp; #{modality.class} given"
         end
 
-        # Register modality:
         @registry[modality] ||= Set.new
 
-        # Add plugin name to klass
         klass.define_singleton_method(:plugin) do
           plugin_name.to_sym
         end

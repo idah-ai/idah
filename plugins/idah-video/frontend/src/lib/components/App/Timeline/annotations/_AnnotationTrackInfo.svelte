@@ -25,13 +25,11 @@
 
   import type { TrackData } from "$lib/components/App/Timeline/types";
 
-  // Props
   interface Props {
     track: TrackData;
   }
   let { track }: Props = $props();
 
-  // Variables
   const { id, title, subtitle, items } = $derived(track);
   const firstAnnotation = $derived(items[0].rawData);
   const shapeType = $derived(firstAnnotation.shape_type ?? "");
@@ -56,7 +54,6 @@
   const showTooltip = $derived(isGroupHidden || title.length > 17);
   const menus = $derived(getGroupContextMenus({ track }));
 
-  // Functions
   function selectAnnotationGroup() {
     selection.selectGroup(id);
   }

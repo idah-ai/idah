@@ -49,7 +49,6 @@ RSpec.describe Medias::Service, as: :system, database: true do
     it "raises validation error when resource/key already exists" do
       file = File.open(file_path, "rb")
 
-      # Upload first file
       subject.upload(
         Verse::Http::UploadedFileStruct.new(
           {
@@ -877,7 +876,6 @@ RSpec.describe Medias::Service, as: :system, database: true do
         subject.delete("delete_resource", "delete_key")
       end.not_to raise_error
 
-      # Verify it's deleted
       expect do
         subject.show("delete_resource", "delete_key")
       end.to raise_error(Verse::Error::NotFound)

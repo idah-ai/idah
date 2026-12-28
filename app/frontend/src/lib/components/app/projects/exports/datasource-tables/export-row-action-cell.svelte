@@ -11,24 +11,20 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: exportRecord }: DataTableCellBaseProps<ExportRecord> = $props();
 
-  // Variables
   const processingStatuses = ["running", "pending"];
 
   let progressInterval = writable<number | undefined>(undefined); // Note: Need to use writable because it's not reactive
   let status = $derived((exportRecord.job as unknown as SyncJobRecord).status);
   let jobProgress: number = $state(1);
 
-  // Lifecycles
   $effect(() => {
     periodicCheckJobStatus();
 
     return () => stopPeriodicCheckJobStatus();
   });
 
-  // Functions
   /**
    * Fetch jobs data every 10 seconds, to keep the status updated
    * Note: Only fetch if the syncJob is in a processing state
@@ -90,7 +86,6 @@
     }
   }
 
-  // Clean up blob URL and animation when component is destroyed
   function stopPeriodicCheckJobStatus() {
     clearInterval($progressInterval);
   }

@@ -11,7 +11,6 @@
   import { sendResetPasswordLinkSchema } from "@/data/model/iam/accounts/auth-schema";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
 
-  // Variables
   let resource: string = "iam:account";
   let email = $state("");
   let showErrorAlert = $state(false);
@@ -22,7 +21,6 @@
     return !validated.success;
   });
 
-  // Functions
   async function sendPasswordResetLink(): Promise<void> {
     sendingPasswordResetLink = true;
 
@@ -56,7 +54,6 @@
 
   {#snippet content()}
     <Form>
-      <!-- EMAIL -->
       <InputField
         name="{resource}/email"
         label="Email"

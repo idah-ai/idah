@@ -3,10 +3,8 @@
   import { EntryRecord } from "@/data/model/dataset/entries/record";
   import { entryWorkflowSteps } from "@/data/model/dataset/entries/constants";
 
-  // Props
   let { row: entry }: { row: EntryRecord } = $props();
 
-  // Variables
   const label = $derived(
     entry.status === "completed"
       ? "Done"

@@ -8,7 +8,6 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: account }: DataTableCellBaseProps<AccountRecord> = $props();
   let { invitation_expired_at } = $derived(account);
   let invitationExpired = $derived(invitation_expired_at ? isPast(invitation_expired_at) : false);

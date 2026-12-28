@@ -4,7 +4,6 @@
   import KbdTooltipButton from "$lib/components/ui/Tooltips/KbdTooltipButton.svelte";
   import { cn } from "$lib/utils";
 
-  // Props
   interface Props {
     class?: string | null;
     onclick: (e: MouseEvent) => void;

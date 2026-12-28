@@ -6,14 +6,12 @@
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
   import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
 
-  // Props
   interface Props {
     accountId: number | string;
     projectId?: number | string;
     labelText?: string;
   }
 
-  // Variables
   let entries: EntryRecord[] = $state([]);
   let countEntriesByDataset: Record<string, number> = $state({});
   let nameDatasetMap: Record<string, string> = $state({});
@@ -23,7 +21,6 @@
     labelText = "Entries on these datasets are currently assigned to this account:",
   }: Props = $props();
 
-  // Functions
   async function fetchEntries(): Promise<void> {
     const filters = { assigned_to_id: accountId };
 
@@ -61,7 +58,6 @@
     );
   }
 
-  // Lifecycle
   onMount(async () => {
     await fetchEntries();
   });

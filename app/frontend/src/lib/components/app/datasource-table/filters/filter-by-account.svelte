@@ -12,10 +12,8 @@
     DataTableFilterBaseProps,
   } from "@/components/app/datasource-table/types";
 
-  // Props
   let { columnSetting, filters, onFilter }: DataTableFilterBaseProps<T> = $props();
 
-  // Variables
   const resource: string = AccountRecord.type;
   const filterKey: string = $derived(columnSetting.filterOptions?.filterKey || "account_id");
   const filterOperation: DataTableColumnFilterOperation = $derived(
@@ -23,7 +21,6 @@
   );
   const filterKeyWithOperation: string = $derived(`${filterKey}__${filterOperation}`);
 
-  // Functions
   function handleFilter(value: string | number | null): void {
     onFilter({
       filters: {

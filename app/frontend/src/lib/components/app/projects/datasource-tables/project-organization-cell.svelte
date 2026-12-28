@@ -9,10 +9,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: project, contexts }: DataTableCellBaseProps<ProjectRecord> = $props();
 
-  // Variables
   let canUpdateOrganization = $state(false);
 
   const organizations: OrganizationRecord[] = $derived(contexts?.organizations ?? []);
@@ -20,7 +18,6 @@
     organizations.find((organization) => organization.id == String(project.organization_id)),
   );
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     canUpdateOrganization = (await currentAccount?.can("update", "iam:organizations")) || false;

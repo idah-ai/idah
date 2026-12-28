@@ -3,7 +3,6 @@
   import { getEntryWorkflowGroup } from "@/components/app/projects/dashboard/project-dashboard.constants";
   import { EntryRecord } from "@/data/model/dataset/entries/record";
 
-  // Props
   let { row: entry }: { row: EntryRecord } = $props();
   const status = $derived(getEntryWorkflowGroup(entry));
 </script>

@@ -6,19 +6,15 @@
 
   import type { FormBaseProps } from "@/components/app/forms/form.types";
 
-  // Props
   interface Props extends FormBaseProps {
     organization: OrganizationRecord;
   }
   let { organization, fieldErrors, onValueChange }: Props = $props();
 
-  // Variables
   let resource: string = OrganizationRecord.type;
 
-  // Variables::Reactive
   let name: string = $derived(organization.name);
 
-  // Functions
   $effect(() => {
     onValueChange({ name });
   });
@@ -26,7 +22,6 @@
 
 <FieldSet class="p-1">
   <FieldGroup>
-    <!-- ORGANIZATION::NAME -->
     <InputField
       name="{resource}/name"
       label="Name"

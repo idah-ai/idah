@@ -120,7 +120,6 @@ RSpec.describe Annotation::Service, database: true do
           subject.delete(@not_owned_org_annotation)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { annotation_repo.find!(@not_owned_org_annotation) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -189,7 +188,6 @@ RSpec.describe Annotation::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_annotation_id # assigned
 
         result = subject.index({})
@@ -301,7 +299,6 @@ RSpec.describe Annotation::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         first_annotation_id # assigned
 
         result = subject.index({})
@@ -471,7 +468,6 @@ RSpec.describe Annotation::Service, database: true do
       end
 
       it "cannot index" do
-        # Setup: create note feed to test visibility
         second_annotation_id # assigned
 
         result = subject.index({})

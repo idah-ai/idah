@@ -4,15 +4,12 @@ import type { HumanizeOption } from "@/utils/types";
  * Make the first letter of each word as a capital letter
  */
 export function capitalize(str: string, capitalizeFirstWord: boolean = true): string {
-  // 1. Split the string by space or underscore
   const words: string[] = str.split(/[\s_]+/);
 
-  // 2. Capitalize each word
   const capitalizedWords: string[] = words.map((word: string) => word.charAt(0).toUpperCase() + word.slice(1));
   const firstWord: string = capitalizedWords[0];
   const lowerFirstWord: string = firstWord.charAt(0).toLowerCase() + firstWord.slice(1);
 
-  // 3. Return the capitalized words
   if (!capitalizeFirstWord) {
     return lowerFirstWord + " " + capitalizedWords.slice(1).join(" ");
   }
@@ -25,15 +22,12 @@ export function getFileExtension(filename: string) {
 }
 
 export function capitalizeText(str: string, capitalizeFirstWord: boolean = true): string {
-  // 1. Split the string by space or underscore
   const words: string[] = str.split(/[\s_]+/);
 
-  // 2. Capitalize each word
   const capitalizedWords: string[] = words.map((word: string) => word.charAt(0).toUpperCase() + word.slice(1));
   const firstWord: string = capitalizedWords[0];
   const lowerFirstWord: string = firstWord.charAt(0).toLowerCase() + firstWord.slice(1);
 
-  // 3. Return the capitalized words
   if (!capitalizeFirstWord) {
     return lowerFirstWord + " " + capitalizedWords.slice(1).join(" ");
   }
@@ -57,7 +51,7 @@ export function underscorize(str: string): string {
   return str
     .replace(/([a-z])([A-Z])/g, "$1_$2")
     .replace(/\s+/g, "_")
-    .replace(/-/g, "_") // This handles hyphens
+    .replace(/-/g, "_")
     .replace(/__+/g, "_")
     .toLowerCase();
 }
@@ -66,7 +60,7 @@ export function slugify(str: string): string {
   return str
     .toLowerCase()
     .replace(/ /g, "-")
-    .replace(/[^\w-]+/g, ""); // Remove all non-word chars except hyphen
+    .replace(/[^\w-]+/g, "");
 }
 
 /**
@@ -101,7 +95,6 @@ export async function generateHash(message: string): Promise<string> {
   const data = encoder.encode(message);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
 
-  // Convert buffer to hex string
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -111,7 +104,6 @@ export function truncate(str: string, length: number = 20): string {
 }
 
 export function truncateEmail(email: string): string {
-  /** Return truncate name and whole domain */
   const [name, domain] = email.split("@");
   const truncateName = name.length > 20 ? name.slice(0, 20) + "..." : name;
   return `${truncateName}@${domain}`;
@@ -137,6 +129,5 @@ export function getAvatarFallback(str: string): string {
     return getNameParts(nameInEmail).toUpperCase();
   }
 
-  /** Get the first letter of the string and capitalize it */
   return str.charAt(0).toUpperCase();
 }

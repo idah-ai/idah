@@ -11,7 +11,6 @@
   import type { SingleSelectFieldBaseProps } from "@/components/app/forms/form-field.types";
   import type { LabelValue } from "@/components/app/types";
 
-  // Props
   interface Props extends SingleSelectFieldBaseProps {
     value: string | number | null;
   }
@@ -38,11 +37,9 @@
     slotErrors,
   }: Props = $props();
 
-  // Variables
   let open: boolean = $state(false);
   let selectedValue = $derived(choices.find((choice) => choice.value == value));
 
-  // Functions
   async function select(choice: LabelValue<string | number>): Promise<void> {
     value = choice.value;
     open = false;

@@ -19,7 +19,6 @@
   // in-place reads/writes below are unchanged.
   const categoryOrderMap = getLabelConfigController().categoryOrderMap;
 
-  // Props
   interface Props {
     values: IConfigValue[];
     onAddCategory: (nodeId?: string) => void;
@@ -98,7 +97,6 @@
     },
   };
 
-  // Functions
   function constructCategoryTree(values: IConfigValue[]) {
     type TreeNode = ICategoryTreeNode;
 
@@ -126,7 +124,6 @@
       return i;
     }
 
-    // Collect all leaf ids currently present
     const currentLeafIds: Record<string, boolean> = {};
     for (const v of values) {
       currentLeafIds[v.id] = true;
@@ -175,7 +172,6 @@
         }
 
         // Actual category node — update label/color from leaf.
-        // Also sync expanded state from the collapsedIds set.
         if (index === parts.length - 1) {
           existingNode.label = value.label;
           existingNode.color = value.color;
@@ -253,7 +249,6 @@
     onAddCategory(undefined);
   }
 
-  // Variables
   let treeItems = $derived(constructCategoryTree(values));
 </script>
 

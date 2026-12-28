@@ -15,7 +15,6 @@
 
   import type { NumberFieldBaseProps } from "$lib/components/ui/Forms/form-field.types";
 
-  // Props
   interface Props extends NumberFieldBaseProps {
     value: number | null | undefined;
     groupInputClass?: string;

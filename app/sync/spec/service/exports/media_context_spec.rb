@@ -3,7 +3,6 @@
 require "spec_helper"
 require_relative "../../../app/service/exports/media_context"
 
-# Register the endpoint for the spec
 Api[:idah].register(
   :media, :medias, :files
 ) do |params = {}|
@@ -36,7 +35,6 @@ RSpec.describe Exports::MediaContext do
   before do
     Api[:idah].base_url = "http://idah.test"
 
-    # Mock the login request to get a token
     stub_request(:post, "http://idah.test/iam/auth/login").
       with(
         body: { "email" => "sync@services.idah.ai", "password" => "password" }

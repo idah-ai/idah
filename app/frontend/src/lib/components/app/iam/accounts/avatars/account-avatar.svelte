@@ -11,7 +11,6 @@
 
   import { type Role } from "@/data/model/iam/accounts/auth/constants";
 
-  // Props
   interface Props {
     align?: "start" | "center" | "end";
     size?: "sm" | "md";
@@ -39,7 +38,6 @@
     emailIsClickable = false,
   }: Props = $props();
 
-  // Variables
   let sizeClasses: Record<string, string> = $derived({
     sm: showName && showEmail ? "size-8 text-sm rounded-full" : "size-6 text-sm rounded-full",
     md: "size-8 text-base",

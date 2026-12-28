@@ -11,7 +11,6 @@
   import type { IIdahDriverV2 } from "$lib/plugin/v2/types";
   import type { TooltipPositionProps } from "$lib/components/app/tooltips/types";
 
-  // Props
   interface Props extends ButtonProps, TooltipPositionProps {
     label: string;
     driver: IIdahDriverV2;

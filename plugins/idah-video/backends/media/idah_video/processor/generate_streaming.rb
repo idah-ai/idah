@@ -70,10 +70,8 @@ module IdahVideo
           block&.call(progress / video_info.duration)
         end
 
-        # Generate the master m3u8 file
         File.write("#{tmpdir}/master.m3u8", master_m3u8)
 
-        # List the files in the directory and reconnect them with the streams
         streams = accepted_dimensions.map do |size, _|
           Stream.new(
             m3u8: "#{tmpdir}/#{size}.m3u8",
@@ -87,12 +85,10 @@ module IdahVideo
           streams:
         )
 
-        # Set progress to 100%
         block&.call(1.0, output)
 
         output
       ensure
-        # Clean up the temporary directory
         FileUtils.rm_rf(tmpdir) if tmpdir && File.exist?(tmpdir)
       end
     end

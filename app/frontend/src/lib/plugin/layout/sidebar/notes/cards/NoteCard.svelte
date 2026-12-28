@@ -12,7 +12,6 @@
   import { cn } from "@/utils";
   import { truncate, truncateEmail } from "@/utils/string";
 
-  // Props
   interface Props {
     noteFeedId: string;
     noteCommentId?: string;
@@ -57,7 +56,6 @@
     contentActions,
   }: Props = $props();
 
-  // Variables
   // Edit drafts, loaded from the current note each time edit mode starts.
   let editedContentMd = $state<string | null>(null);
   let editedFeedbackKeys = $state<string[]>([]);
@@ -85,7 +83,6 @@
     }
   }
 
-  // Functions
   function switchToViewMode() {
     mode = "view";
   }
@@ -163,7 +160,6 @@
       </div>
     </div>
 
-    <!-- FEEDBACK KEYS -->
     <NoteFeedbackBadges feedbackKeys={feedbackKeys ?? []} />
 
     <!-- CONTENT MD -->
@@ -173,7 +169,6 @@
       {@render contentActions?.()}
     {/if}
 
-    <!-- EDIT FORM -->
     {#if isEditMode}
       <NoteForm
         showFeedbackField={!isNoteComment}

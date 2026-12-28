@@ -35,12 +35,10 @@
   import type { ModalityShapes, ModalityTagging } from "@/data/model/setting/plugin/types";
   import type { Resource } from "@/security/types";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
   const dataset: DatasetRecord = getContext("dataset");
   const datasetStatsSync: DatasetStatsSyncContext = getContext(datasetStatsSyncContext);
 
-  // Variables
   const projectId: string = page.params.projectId as string;
   const datasetId: string = page.params.datasetId as string;
 
@@ -74,7 +72,6 @@
     { label: "Label Editor" },
   ]);
 
-  // Functions
   async function fetchData(): Promise<void> {
     const datasetRes = await datasetsBackendDataSource.get(datasetId, {
       fields: {

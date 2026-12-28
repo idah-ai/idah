@@ -2,7 +2,6 @@
   import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
   import { AlertCircleIcon } from "@lucide/svelte";
 
-  // Props
   interface Props {
     title: string;
     description: string;

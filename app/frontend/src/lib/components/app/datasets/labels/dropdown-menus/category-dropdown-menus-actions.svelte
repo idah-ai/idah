@@ -9,7 +9,6 @@
   import type { ICategoryTreeNode } from "@/components/app/datasets/labels/categories/category-tree-node.svelte";
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   interface Props {
     treeItem: ICategoryTreeNode;
     class?: string | null;
@@ -18,7 +17,6 @@
   }
   let { treeItem, class: className, onAddSubCategory, onDeleteCategory }: Props = $props();
 
-  // Variables
   const menus: IDropdownMenus = {
     actions: {
       items: [

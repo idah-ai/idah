@@ -17,7 +17,6 @@
   import type { IConfig } from "@/plugin/v2/types";
   import type { Resource } from "@/security/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     labelConfig: IConfig;
     modality: string;
@@ -26,7 +25,6 @@
   }
   let { action, open = $bindable(), title, labelConfig, modality, datasetId }: Props = $props();
 
-  // Variables
   const resource: Resource = "dataset:datasets";
   const maxShownSelection: number = 2;
 
@@ -35,7 +33,6 @@
   let selectedDatasets = $state<Array<string>>([]);
   let selectAll = $state(false);
 
-  // Functions
   function closeThisModal(): void {
     open = false;
   }

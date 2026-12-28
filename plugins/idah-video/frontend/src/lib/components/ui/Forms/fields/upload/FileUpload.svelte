@@ -7,7 +7,6 @@
 
   import type { FileUploadBaseProps } from "$lib/components/ui/Forms/fields/upload/file-upload.types";
 
-  // Props
   let {
     class: className,
     acceptedFileTypes = null,
@@ -16,7 +15,6 @@
     slotInfo,
   }: FileUploadBaseProps = $props();
 
-  // Variables
   let fileInput: HTMLInputElement;
   let uploading: boolean = $state(false);
   let isDragging: boolean = $state(false);
@@ -25,7 +23,6 @@
   );
   let selectedFiles: FileList | null = $state(null);
 
-  // Functions
   function openChooseFile() {
     if (fileInput) {
       fileInput.click();

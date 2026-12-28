@@ -138,7 +138,6 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         command: { ...command },
         async do() {
           for (const t of targets) {
-            // Update original annotation to left part
             await data.annotations!.update({
               ...t.record,
               shape_args: {

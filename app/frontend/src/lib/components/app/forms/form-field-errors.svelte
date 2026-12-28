@@ -1,7 +1,6 @@
 <script lang="ts">
   import Text from "$lib/components/ui/text/Text.svelte";
 
-  // Props
   interface Props {
     errors?: string[];
   }

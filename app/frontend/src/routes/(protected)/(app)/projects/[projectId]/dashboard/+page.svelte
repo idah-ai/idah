@@ -8,7 +8,6 @@
   import ProjectDashboard from "@/components/app/projects/dashboard/ProjectDashboard.svelte";
   import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
 
-  // Variables
   const project = getContext<ProjectRecord>("project");
   const projectId = $derived(page.params.projectId as string);
 

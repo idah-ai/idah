@@ -81,7 +81,6 @@ export async function computeCoreStats(driver: IIdahDriverV2): Promise<IStatEntr
     // Skip system shapes (mirrors backend CoreStats)
     if (typeof ann.shape_type === "string" && systemShapes.has(ann.shape_type)) continue;
 
-    // Category — read from ann.category
     const category = ann.category;
     if (typeof category === "string") {
       categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);

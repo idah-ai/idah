@@ -117,7 +117,6 @@ export class CommandManagerV2 {
         }
       }
 
-      // Normal push
       this.undoStack.push({ action, timestamp: Date.now() });
       if (this.undoStack.length > this.maxStack) {
         this.undoStack.shift();

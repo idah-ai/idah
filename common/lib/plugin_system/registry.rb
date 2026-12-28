@@ -26,7 +26,6 @@ module PluginSystem
 
       plugin = Plugin.from_manifest(File.join(path, "manifest.json"))
 
-      # Unload current plugin if loaded.
       unload_plugin(name)
 
       @plugins[name] = plugin

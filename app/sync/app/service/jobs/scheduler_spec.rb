@@ -143,7 +143,6 @@ RSpec.describe Jobs::Scheduler do
     allow(thread_pool).to receive(:stop)
     allow(thread_pool).to receive(:size).and_return(2)
 
-    # Stub the repository
     allow(subject).to receive(:jobs).and_return(job_repository)
   end
 
@@ -183,7 +182,6 @@ RSpec.describe Jobs::Scheduler do
         expect(job_repository).to receive(:lock_available).and_return([update_progress_job])
         allow(job_repository).to receive(:next_scheduled_time).and_return(nil)
         expect(job_repository).to receive(:update_progress).with(2, 0.5)
-        # The job should complete and update progress to 1.0
         expect(job_repository).to receive(:complete).with(2)
 
         allow(thread_pool).to receive(:run) do |&block|
@@ -200,7 +198,6 @@ RSpec.describe Jobs::Scheduler do
         expect(job_repository).to receive(:lock_available).and_return([reschedule_job])
         allow(job_repository).to receive(:next_scheduled_time).and_return(nil)
         expect(job_repository).to receive(:reschedule).with(3, "pending", scheduled_at: be_within(1).of(Time.now + 60))
-        # The job should not complete, so no update_progress to 1.0
         expect(job_repository).not_to receive(:update_progress).with(3, 1.0)
 
         allow(thread_pool).to receive(:run) do |&block|
@@ -217,7 +214,6 @@ RSpec.describe Jobs::Scheduler do
         expect(job_repository).to receive(:lock_available).and_return([error_job])
         allow(job_repository).to receive(:next_scheduled_time).and_return(nil)
         expect(job_repository).to receive(:error).with(4, error: "Something went wrong")
-        # The job should not complete, so no update_progress to 1.0
         expect(job_repository).not_to receive(:update_progress).with(4, 1.0)
 
         allow(thread_pool).to receive(:run) do |&block|

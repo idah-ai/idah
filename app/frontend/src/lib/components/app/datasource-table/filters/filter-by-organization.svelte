@@ -10,10 +10,8 @@
   } from "@/components/app/datasource-table/types";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   let { columnSetting, filters, onFilter }: DataTableFilterBaseProps<T> = $props();
 
-  // Variables
   const resource: string = OrganizationRecord.type;
   const filterKey: string = $derived(columnSetting.filterOptions?.filterKey || "organization_id");
   const filterOperation: DataTableColumnFilterOperation = $derived(
@@ -21,7 +19,6 @@
   );
   const filterKeyWithOperation: string = $derived(`${filterKey}__${filterOperation}`);
 
-  // Functions
   function handleFilter(selectedChoices: LabelValue<string | number>[]): void {
     onFilter({
       filters: {

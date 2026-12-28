@@ -9,18 +9,15 @@
   import { cn } from "@/utils";
   import { refetches } from "@/utils/refetch";
 
-  // Props
   interface Props {
     noteFeed: NoteFeedRecord;
     onNoteResolved?: (resolvedNoteFeed: NoteFeedRecord) => void;
   }
   let { noteFeed, onNoteResolved }: Props = $props();
 
-  // Variables
   let { id, status } = $derived(noteFeed);
   let isResolved = $derived(status === "resolved");
 
-  // Functions
   async function markAsResolved() {
     if (isResolved) return;
 

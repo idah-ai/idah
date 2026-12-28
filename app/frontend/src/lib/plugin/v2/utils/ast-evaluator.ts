@@ -231,7 +231,6 @@ export class AstProcessor {
       return value;
     }
     const [first, ...rest] = value;
-    // Single-element array — unwrap
     if (rest.length === 0) {
       return first;
     }

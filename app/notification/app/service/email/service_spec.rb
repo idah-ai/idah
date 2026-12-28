@@ -29,12 +29,10 @@ RSpec.describe Email::Service, database: true do
   end
 
   before do
-    # Mock the IAM API call
     allow(Api[:idah].iam.accounts).to receive(:index).and_return(
       double(data: [account])
     )
 
-    # Mock the Account Settings API call
     allow(Api[:idah].setting.account_settings).to receive(:index).and_return(
       double(
         data: [
@@ -44,7 +42,6 @@ RSpec.describe Email::Service, database: true do
       )
     )
 
-    # Mock the Mail delivery
     allow(Mail).to receive(:deliver)
   end
 

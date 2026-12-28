@@ -102,7 +102,6 @@ export function register(driver: IIdahDriverV2): void {
           if (!data.annotations) return;
 
           if (showAll) {
-            // Show every annotation
             for (const { id } of snapshot) {
               annotation.toggleHidden(id, false);
             }

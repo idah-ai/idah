@@ -5,13 +5,11 @@
   import type { CustomToastOptions } from "@/components/ui/toast/index.svelte";
   import { cn } from "@/utils";
 
-  // Props
   interface Props {
     toastOptions: CustomToastOptions;
   }
   let { toastOptions }: Props = $props();
 
-  // Variables
   let { id: toastId, type, title, description, dismissable = true } = $derived(toastOptions);
 </script>
 

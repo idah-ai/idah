@@ -12,7 +12,6 @@ module Workflow
       @entries = entries
       @entry = entry
       @submit_opts = opts
-      # Initialize AASM with current state from entry
       aasm.current_state = entry.wf_step.to_sym if entry.wf_step
     end
 

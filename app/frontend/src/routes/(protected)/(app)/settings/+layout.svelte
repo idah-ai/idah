@@ -11,13 +11,11 @@
 
   import type { BaseTabs } from "@/components/ui/tabs/tabs.types";
 
-  // Props
   interface Props {
     children: Snippet;
   }
   let { children }: Props = $props();
 
-  // Variables
   type SettingsTab = "appearance" | "notifications" | "security";
   const settingsTabs: BaseTabs<SettingsTab> = [
     {
@@ -37,7 +35,6 @@
     },
   ];
 
-  // Functions
   function navigateTo(tabValue: SettingsTab) {
     goto(resolve(`/settings/${tabValue}`));
   }

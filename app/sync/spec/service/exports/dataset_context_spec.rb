@@ -4,7 +4,6 @@ require "spec_helper"
 require_relative "../../../app/service/exports/dataset_context"
 require_relative "../../../app/service/exports/entry_context"
 
-# Register the endpoint for the spec
 Api[:idah].register(
   :dataset, :entries, :index_all
 ) do |params = {}|
@@ -27,7 +26,6 @@ RSpec.describe Exports::DatasetContext do
   before do
     Api[:idah].base_url = "http://idah.test"
 
-    # Mock the login request to get a token
     stub_request(:post, "http://idah.test/iam/auth/login").
       with(
         body: { "email" => "sync@services.idah.ai", "password" => "password" }

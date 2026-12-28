@@ -22,7 +22,6 @@
 
   import type { LabelValue } from "@/components/app/types";
 
-  // Props
   interface Props {
     page: number;
     itemsPerPage: number;
@@ -34,7 +33,6 @@
   }
   let { page, onPageChange, count, hasMore, itemsPerPage, visibleRowCount, onItemsPerPageSelect }: Props = $props();
 
-  // Variables
   const itemsPerPages: LabelValue<number>[] = [
     { label: "10", value: 10 },
     { label: "25", value: 25 },
@@ -51,7 +49,6 @@
 </script>
 
 <div id="datasource-table-paginator-container" class="grid w-full grid-cols-1 items-center md:grid-cols-2">
-  <!-- DATA TABLE::ITEMS PER PAGE -->
   <div id="datasource-table-paginator-items-per-page" class="flex items-center justify-start gap-2">
     <DropdownMenu bind:open={openDropdown}>
       <DropdownMenuTrigger>
@@ -96,7 +93,6 @@
     <Pagination class="justify-end" {count} {page} perPage={Number(itemsPerPage)} {onPageChange}>
       {#snippet children({ pages, currentPage })}
         <PaginationContent>
-          <!-- PREVIOUS BUTTON -->
           {#if currentPage > 1}
             <PaginationItem>
               <PaginationPrevButton></PaginationPrevButton>
@@ -121,7 +117,6 @@
             {/if}
           {/each}
 
-          <!-- NEXT BUTTON -->
           {#if currentPage < Math.ceil(lastPage)}
             <PaginationItem>
               <PaginationNextButton></PaginationNextButton>

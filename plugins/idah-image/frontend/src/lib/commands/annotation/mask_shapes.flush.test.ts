@@ -196,10 +196,8 @@ describe("idah-image:annotation.mask-shapes.flush", () => {
 
       // First do the flush
       await action.do();
-      // Reset mock to track undo calls
       mockSetShape.mockClear();
 
-      // Now undo
       await action.undo();
 
       // Undo should restore the prior value (full tile)
@@ -226,7 +224,6 @@ describe("idah-image:annotation.mask-shapes.flush", () => {
       const registered = mockDriver.command.register.mock.calls[0][0];
       const action = registered.callback();
 
-      // Do the flush
       await action.do();
       mockSetShape.mockClear();
 
@@ -392,7 +389,6 @@ describe("idah-image:annotation.mask-shapes.flush", () => {
       const registered = mockDriver.command.register.mock.calls[0][0];
       const action = registered.callback();
 
-      // First undo (after do that cleared points)
       await action.undo();
       expect(_mockPoints).toEqual([[0.1, 0.2], [0.3, 0.4]]);
 
@@ -410,7 +406,6 @@ describe("idah-image:annotation.mask-shapes.flush", () => {
       await action.do();
       expect(_mockPoints).toEqual([]);
 
-      // One more undo for good measure
       await action.undo();
       expect(_mockPoints).toEqual([[0.1, 0.2], [0.3, 0.4]]);
     });

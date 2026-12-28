@@ -1177,10 +1177,8 @@ export interface IPluginDriver {
   get name(): string;
   // Label (displayed to the user)
   get label(): string;
-  // Short description of the activity
   get description(): string;
 
-  // Just a versioning system (?)
   get version(): string;
 
   get type(): string;

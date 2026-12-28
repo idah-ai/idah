@@ -14,10 +14,8 @@
   import { OrganizationRecord } from "@/data/model/iam/organizations/record";
   import { refetches } from "@/utils/refetch";
 
-  // Contexts
   const organization: OrganizationRecord = getContext("organization");
 
-  // Variables
   let organizationId: string = page.params.organizationId as string;
 
   pageBreadcrumbsStore.set([

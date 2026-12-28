@@ -55,7 +55,6 @@
   import type { IConfig } from "@/plugin/v2/types";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     datasetRecord?: DatasetRecord;
   }
@@ -69,7 +68,6 @@
       (await currentAccount?.canOnProject("update", "dataset:datasets", projectId, "project_owner")) || false;
   });
 
-  // Variables
   let projectId: string | undefined = $derived(page.params.projectId);
   let newRecord: boolean = $derived(action === "create");
   let fieldErrors: Hash = $state({});
@@ -161,7 +159,6 @@
   // with changeTracker.hasUnsavedChanges in the FormModal disabled binding.
   let hasCopyLabelConfigSelected: boolean = $derived(!!selectedDatasetId);
 
-  // Functions
   function resetForm(): void {
     // Refresh on close, not right after upload: the datasets table is rebuilt on refresh
     // and may hold the button this modal lives in (and the open summary with it).

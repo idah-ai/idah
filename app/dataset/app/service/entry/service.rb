@@ -105,7 +105,6 @@ module Entry
     def create(record)
       attributes = record.attributes
 
-      # Validate required relationships and fields
       unless record.dataset
         raise Verse::Error::ValidationFailed,
               "dataset relationship is required to create an entry"
@@ -116,7 +115,6 @@ module Entry
               "resource field is required to create an entry"
       end
 
-      # Ensure entry with same resource does not already exist
       if entries.find_by({ resource: attributes[:resource] })
         raise Verse::Error::ValidationFailed,
               "Entry with resource #{attributes[:resource]} already exists"
@@ -135,7 +133,6 @@ module Entry
       # Creating an entry requires effective rank >= project_owner on the project.
       ensure_project_owner!(dataset.project_id)
 
-      # Assign attributes
       attributes[:id] = record.id || UUIDv7.generate
       attributes[:project_id] = dataset.project_id
       attributes[:dataset_id] = dataset.id

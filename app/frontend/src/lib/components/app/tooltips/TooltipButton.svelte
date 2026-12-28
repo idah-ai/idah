@@ -7,7 +7,6 @@
   import type { ButtonProps } from "$lib/components/ui/button/button.svelte";
   import type { TooltipPositionProps } from "$lib/components/app/tooltips/types";
 
-  // Props
   interface Props extends ButtonProps, TooltipPositionProps {
     content: Snippet;
     icon?: Component;

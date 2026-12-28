@@ -69,7 +69,6 @@ class Api
     private
 
     def execute_request(method, path, headers: {}, params: {}, options: {})
-      # Extract path parameters
       path_params = []
       processed_path = path.gsub(/:\w+/) do |match|
         symbol = match[1..].to_sym
@@ -77,16 +76,12 @@ class Api
         params[symbol] || raise("Missing parameter: #{symbol}")
       end
 
-      # Remove path params from params hash
       remaining_params = params.except(*path_params)
 
-      # Build URI
       uri = build_uri(processed_path, method, remaining_params, headers)
 
-      # Create HTTP request
       request = create_request(method, uri, headers, remaining_params)
 
-      # Handle authentication if needed
       if options[:auth]
         parent.auth(options[:auth], request)
       end
@@ -114,14 +109,12 @@ class Api
 
         case value
         when Hash
-          # Recurse for nested hashes
           to_query(value, new_prefix)
         when Array
           # Handle arrays by mapping each item to a query parameter
           # Note: The key for array elements is an empty string to get `prefix[]=...`
           value.flat_map { |item| to_query({ "" => item }, new_prefix) }
         else
-          # Base case for simple values
           [[new_prefix, value]]
         end
       end
@@ -131,7 +124,6 @@ class Api
       base_url = parent.base_url || raise("Base URL not configured")
       uri = URI.join(base_url, path)
 
-      # For GET and DELETE, add params as query string
       if [:get, :delete].include?(method) && !params.empty?
         query_params = URI.encode_www_form(to_query(params))
 
@@ -152,10 +144,8 @@ class Api
 
       request = request_class.new(uri)
 
-      # Set headers
       headers.each { |key, value| request[key] = value }
 
-      # Handle body for non-GET/DELETE methods
       if [:post, :put, :patch].include?(method) && !params.empty?
         set_request_body(request, params, headers)
       end
@@ -167,10 +157,8 @@ class Api
       content_type = headers["Content-Type"] || headers["content-type"]
 
       if content_type&.include?("multipart/form-data")
-        # Handle multipart form data with streaming
         set_multipart_streaming_body(request, params)
       elsif content_type&.include?("application/x-www-form-urlencoded")
-        # Handle form-encoded body
         set_form_body(request, params)
       elsif content_type&.include?("application/json") || params.is_a?(Hash)
         # Handle JSON body (default for Hash params when no content type specified)
@@ -183,7 +171,6 @@ class Api
 
     def set_json_body(request, params, headers)
       request.body = params.to_json
-      # Add content-type if not present and body is a Hash
       return if headers.key?("Content-Type") || headers.key?("content-type")
 
       request["Content-Type"] = "application/json"
@@ -197,11 +184,9 @@ class Api
       boundary = "----FormBoundary#{SecureRandom.hex(16)}"
       request["Content-Type"] = "multipart/form-data; boundary=#{boundary}"
 
-      # Calculate total content length
       content_length = calculate_multipart_length(params, boundary)
       request["Content-Length"] = content_length.to_s
 
-      # Set up streaming body
       request.body_stream = MultipartStream.new(params, boundary)
     end
 

@@ -6,7 +6,6 @@
   import type { Role } from "@/data/model/iam/accounts/auth/constants";
   import type { Action, Resource, Scope } from "@/security/types";
 
-  // Props
   interface Props {
     action: Action;
     resource: Resource;
@@ -23,10 +22,8 @@
   }
   let { action, resource, scopes, roles, projectId, minRole, children, noAccess }: Props = $props();
 
-  // Variables
   let hasAccess: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
 

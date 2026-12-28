@@ -24,7 +24,6 @@
 
   import { cn } from "$lib/utils.js";
 
-  // Props
   let {
     class: className,
     children,

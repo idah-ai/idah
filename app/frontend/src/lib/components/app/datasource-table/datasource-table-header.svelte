@@ -3,7 +3,6 @@
 
   import { cn, type WithElementRef } from "@/utils";
 
-  // Props
   let { class: className, children }: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 

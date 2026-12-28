@@ -12,7 +12,6 @@
 
   import type { ColumnSettings, TableData } from "@/components/app/datasource-table/types";
 
-  // Props
   interface Props<T extends Record> {
     tableData: TableData<T>;
     visibleColumns: [string, ColumnSettings<T>][];

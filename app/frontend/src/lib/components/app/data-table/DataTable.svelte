@@ -17,7 +17,6 @@
     pagination?: IDataTablePagination;
     onPageChange?: (page: number) => void | Promise<void>;
 
-    // Sorting
     sort?: DataTableListOptions;
     onSort?: (sort: DataTableListOptions) => void;
   }
@@ -38,7 +37,6 @@
     const current = sort?.sort ?? [];
     const currentKey = current[0]?.replace(/^-/, "");
     if (currentKey === key) {
-      // Toggle direction
       onSort({ sort: [current[0]?.startsWith("-") ? key : `-${key}`] });
     } else {
       // New column → default DESC

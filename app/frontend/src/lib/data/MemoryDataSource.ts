@@ -8,12 +8,11 @@ import { IncludeSet } from "./model/includes";
 import { sleep } from "@/utils/delayed";
 
 async function gatherCollection<T extends Record>(
-  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   dataSource: MemoryDataSource<T>,
   filters?: Filters,
   pagination?: Pagination,
   sort?: string[],
-  included?: string[]
+  included?: string[],
 ): Promise<[Array<Hash>, IncludeSet]> {
   let collection = dataSource.data;
 
@@ -33,7 +32,7 @@ async function gatherCollection<T extends Record>(
 function paginateCollection(collection: Hash[], pagination: Pagination) {
   collection = collection.slice(
     (pagination.page - 1) * pagination.itemsPerPage,
-    pagination.page * pagination.itemsPerPage
+    pagination.page * pagination.itemsPerPage,
   );
   return collection;
 }
@@ -109,7 +108,7 @@ async function processIncluded<T extends Record>(
   relations: Hash<MemoryRelation<Record>>,
   collection: Hash[],
   includeSet: IncludeSet,
-  dataSource: MemoryDataSource<T>
+  dataSource: MemoryDataSource<T>,
 ) {
   if (included && included.length > 0) {
     for await (const relation of included) {
@@ -129,32 +128,31 @@ async function processIncluded<T extends Record>(
       includeSet.setType(localRelation, relationDataSource.type);
 
       switch (relationDataSource.type) {
-        case "belongsTo":
+        case "belongsTo": {
           result = await relationDataSource.foreignDataSource.list({
             filters: {
-              id__in: collection.map((record) => record[relationDataSource.foreignKey])
+              id__in: collection.map((record) => record[relationDataSource.foreignKey]),
             },
-            included: foreignRelation
+            included: foreignRelation,
           });
 
-          // Create a quick index by id for the results:
           const index: Hash = {};
           result.data.forEach((element) => {
             index[element.id] = element;
           });
 
-          // Then add the relation to the included list:
           collection.forEach((record) => {
             includeSet.add(dataSource.type, relation, record.id, index[record[relationDataSource.foreignKey]]);
           });
 
           break;
+        }
         case "hasMany":
           result = await relationDataSource.foreignDataSource.list({
             filters: {
-              [`${relationDataSource.foreignKey}__in`]: collection.map((record) => record.id)
+              [`${relationDataSource.foreignKey}__in`]: collection.map((record) => record.id),
             },
-            included: foreignRelation
+            included: foreignRelation,
           });
 
           result.data.forEach((element) => {
@@ -162,7 +160,7 @@ async function processIncluded<T extends Record>(
               dataSource.type,
               relation,
               element._jsonapiData.attributes[relationDataSource.foreignKey],
-              element
+              element,
             );
           });
 
@@ -170,9 +168,9 @@ async function processIncluded<T extends Record>(
         case "hasOne":
           result = await relationDataSource.foreignDataSource.list({
             filters: {
-              [`${relationDataSource.foreignKey}__in`]: collection.map((record) => record.id)
+              [`${relationDataSource.foreignKey}__in`]: collection.map((record) => record.id),
             },
-            included: foreignRelation
+            included: foreignRelation,
           });
 
           result.data.forEach((element) => {
@@ -180,7 +178,7 @@ async function processIncluded<T extends Record>(
               dataSource.type,
               relation,
               element._jsonapiData.attributes[relationDataSource.foreignKey],
-              element
+              element,
             );
           });
 
@@ -210,39 +208,39 @@ export interface MemoryRelation<T extends Record> {
 export function belongsTo<T extends Record>(
   foreignDataSource: MemoryDataSource<T>,
   foreignKey: string,
-  primaryKey = "id"
+  primaryKey = "id",
 ): MemoryRelation<T> {
   return {
     type: "belongsTo",
     primaryKey: primaryKey,
     foreignKey,
-    foreignDataSource
+    foreignDataSource,
   };
 }
 
 export function hasMany<T extends Record>(
   foreignDataSource: MemoryDataSource<T>,
   foreignKey: string,
-  primaryKey = "id"
+  primaryKey = "id",
 ): MemoryRelation<T> {
   return {
     type: "hasMany",
     primaryKey: primaryKey,
     foreignKey,
-    foreignDataSource
+    foreignDataSource,
   };
 }
 
 export function hasOne<T extends Record>(
   foreignDataSource: MemoryDataSource<T>,
   foreignKey: string,
-  primaryKey = "id"
+  primaryKey = "id",
 ): MemoryRelation<T> {
   return {
     type: "hasOne",
     primaryKey: primaryKey,
     foreignKey,
-    foreignDataSource
+    foreignDataSource,
   };
 }
 
@@ -256,7 +254,7 @@ export interface MemoryDataSourceOptions<T> {
 
 export function createMemoryDataSource<T extends Record, U>(
   recordClass: RecordClass<T>,
-  options: MemoryDataSourceOptions<U> = {}
+  options: MemoryDataSourceOptions<U> = {},
 ): MemoryDataSource<T> & U {
   let obj = <MemoryDataSource<T> & U>{
     type: recordClass.type,
@@ -297,7 +295,7 @@ export function createMemoryDataSource<T extends Record, U>(
         options.filters,
         options.pagination,
         options.sort,
-        options.included || []
+        options.included || [],
       );
 
       return parseCollectionReturn(makeCollection<T>(out as T[], this.type, options.included || [], included));
@@ -313,7 +311,7 @@ export function createMemoryDataSource<T extends Record, U>(
         { id },
         { itemsPerPage: 1, page: 1 },
         [],
-        options.included
+        options.included,
       );
 
       if (!out[0]) throw "not found!";
@@ -345,7 +343,7 @@ export function createMemoryDataSource<T extends Record, U>(
 
       this.data.splice(index, 1);
       return true;
-    }
+    },
   };
 
   obj = Object.assign(obj, options.customMethods || {});

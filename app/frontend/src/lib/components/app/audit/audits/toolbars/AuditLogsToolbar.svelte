@@ -21,7 +21,6 @@
 
   import { AuditLogsToolbarController } from "./audit-logs-toolbar-controller.svelte";
 
-  // Props
   let {
     tablePreferences,
     onFilter,

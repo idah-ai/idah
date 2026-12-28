@@ -24,7 +24,6 @@
   import type { AnnotationItem, DataStore } from "$lib/state/data.svelte";
   import { NON_DRAWABLE_SHAPE_TYPES, type IImageAnnotationRecord, type IImageAnnotationValue } from "$lib/types";
 
-  // Props
   let {
     view,
     annotationValue,
@@ -45,7 +44,6 @@
     class?: string | null;
   } = $props();
 
-  // Variables
   let mode = $derived(viewport.mode);
 
   let tools = $derived(
@@ -82,7 +80,6 @@
     return result;
   });
 
-  // Functions
   function categorySelection(shape_type: string, category?: string) {
     if (category) {
       selection.deselect();

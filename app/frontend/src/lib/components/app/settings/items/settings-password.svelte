@@ -13,7 +13,6 @@
   import { AccountSettingRecord } from "@/data/model/setting/account_setting/record";
   import { showActionFailedToast } from "@/utils/error/error.toasts";
 
-  // Variables
   const accountSettingsResource = AccountSettingRecord.type;
   let updatingPassword = $state(false);
   let showChangePassword = $state(false);
@@ -30,7 +29,6 @@
     return !validated.success;
   });
 
-  // Functions
   function toggleShowChangePassword() {
     showChangePassword = !showChangePassword;
   }
@@ -81,7 +79,6 @@
 
   {#if showChangePassword}
     <div class="flex w-full flex-col gap-4 pl-12">
-      <!-- OLD PASSWORD -->
       <InputField
         name="{accountSettingsResource}/old_password"
         class="w-1/2"
@@ -91,7 +88,6 @@
         oninput={(e) => (oldPassword = e.currentTarget.value)}
       />
 
-      <!-- NEW PASSWORD -->
       <InputField
         name="{accountSettingsResource}/new_password"
         class="w-1/2"
@@ -101,7 +97,6 @@
         oninput={(e) => (newPassword = e.currentTarget.value)}
       />
 
-      <!-- CONFIRM PASSWORD -->
       <InputField
         name="{accountSettingsResource}/confirm_password"
         class="w-1/2"

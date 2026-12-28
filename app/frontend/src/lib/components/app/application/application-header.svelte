@@ -11,7 +11,6 @@
   import { pageBreadcrumbsStore } from "@/components/app/page/breadcrumbs/stores";
   import { useSidebar } from "@/components/ui/sidebar";
 
-  // Variables
   const sidebar = useSidebar();
 
   let sidebarIsOpen: boolean = $derived(sidebar.open);

@@ -16,7 +16,6 @@
   import { cn } from "@/utils";
   import type { JsonApiErrorResponse } from "@/data/model/types";
 
-  // Variables
   let resource: string = "iam:account";
   let updated: boolean = $state(false);
   let credentials = $state({
@@ -33,7 +32,6 @@
   let showErrorAlert = $state(false);
   let token = $derived(page.url.searchParams.get("token") as string);
 
-  // Functions
   async function updatePassword(): Promise<void> {
     updatingPassword = true;
     showErrorAlert = false;
@@ -83,7 +81,6 @@
   {#snippet content()}
     <Form>
       {#if !updated}
-        <!-- PASSWORD -->
         <InputField
           name="{resource}/password"
           label="Password"
@@ -94,7 +91,6 @@
           oninput={(e) => (credentials.password = e.currentTarget.value)}
         ></InputField>
 
-        <!-- CONFIRM PASSWORD -->
         <InputField
           name="{resource}/confirm_password"
           label="Confirm new password"

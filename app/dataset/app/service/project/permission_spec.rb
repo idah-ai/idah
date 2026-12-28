@@ -121,7 +121,6 @@ RSpec.describe Project::Service, database: true do
           subject.show(first_project_id)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should not be there anymore
         expect { project_repo.find!(first_project_id) }.to raise_error(Verse::Error::RecordNotFound)
       end
     end
@@ -155,7 +154,6 @@ RSpec.describe Project::Service, database: true do
           subject.delete(second_project_id)
         }.to raise_error(Verse::Error::RecordNotFound)
 
-        # the record we tried to delete should still be there
         expect { project_repo.find!(second_project_id) }.not_to raise_error(Verse::Error::RecordNotFound)
       end
     end

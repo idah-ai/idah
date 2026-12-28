@@ -12,7 +12,6 @@ RSpec.describe ApiKey::Service, database: true do
   let(:accounts_repo) { Account::Repository.new(auth_context) }
 
   before do
-    # freeze the time
     allow(Time).to receive(:now).and_return(
       Time.utc(2025, 1, 1, 0, 0, 0)
     )
@@ -216,7 +215,6 @@ RSpec.describe ApiKey::Service, database: true do
       end
 
       it "raises error if key is revoked" do
-        # First revoke the key
         subject.revoke(api_key_id)
 
         record = deserialize(
@@ -238,7 +236,6 @@ RSpec.describe ApiKey::Service, database: true do
       end
 
       it "raises error if update expired api key" do
-        # First set the key to be expired
         expired_api_key_id = api_keys_repo.create(
           account_id: service_account_id,
           name: "Expired Key",
@@ -378,7 +375,6 @@ RSpec.describe ApiKey::Service, database: true do
 
     describe "#expire_api_keys" do
       before do
-        # Create an expired key
         record = deserialize(
           {
             data: {

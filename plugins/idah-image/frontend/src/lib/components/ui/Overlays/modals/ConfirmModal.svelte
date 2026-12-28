@@ -12,7 +12,6 @@
 
   import type { ConfirmModalBaseProps } from "$lib/components/ui/Overlays/modals/confirm-modal.types";
 
-  // Props
   let {
     title,
     description,

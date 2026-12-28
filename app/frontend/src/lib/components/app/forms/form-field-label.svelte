@@ -5,7 +5,6 @@
 
   import { cn } from "$lib/utils";
 
-  // Props
   interface Props {
     required: boolean;
     class?: string | null;

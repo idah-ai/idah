@@ -10,7 +10,6 @@
   import Button from "@/components/ui/button/button.svelte";
   import Skeleton from "@/components/ui/skeleton/skeleton.svelte";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
   const distribution = $derived(controller.workflowDistribution);
 </script>

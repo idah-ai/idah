@@ -23,7 +23,6 @@
   import BulkActions from "../Timeline/annotations/_BulkActions.svelte";
   import type { TrackData, TaggingRowKind } from "$lib/components/App/Timeline/types";
 
-  // Props
   interface Props {
     viewportAnnotations: IVideoAnnotationRecord[];
     frameAnnotations: IVideoAnnotationRecord[];

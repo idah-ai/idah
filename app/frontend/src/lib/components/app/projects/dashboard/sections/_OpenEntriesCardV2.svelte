@@ -17,7 +17,6 @@
   import type { EntryWithTimeData } from "./_OpenEntriesCardV2.table";
   import { ListChevronsDownUpIcon, ListChevronsUpDownIcon } from "@lucide/svelte";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
   const columns = $derived(getColumns(!controller.singleDatasetView));
   // const columns = $derived(getColumns(!controller.focused));
@@ -28,7 +27,6 @@
   let tableArea: HTMLDivElement;
   let loadingHeight = $state(0);
 
-  // Functions
   export async function showOpenEntries(): Promise<void> {
     if (controller.entryTab !== "open") changeTab("open");
     await tick();

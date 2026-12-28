@@ -8,7 +8,6 @@
 
   import type { EmptyMediaVariant } from "@/components/ui/empty/empty-media.svelte";
 
-  // Props
   interface Props {
     icon?: typeof IconType;
 
@@ -22,7 +21,6 @@
   }
   let { icon: Icon, title, description, size = "md", class: className, actions }: Props = $props();
 
-  // Variables
   interface ResponseBlockSize {
     icon: EmptyMediaVariant;
     title: string;

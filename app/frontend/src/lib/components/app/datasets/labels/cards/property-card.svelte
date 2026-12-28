@@ -15,7 +15,6 @@
   import type { VisibilityReferenceError } from "@/components/app/datasets/labels/properties/visibility/visibility-fields";
   import type { Hash } from "@/utils/types";
 
-  // Props
   interface Props {
     property: IConfigProperty;
     /** Categories and properties of the label config, for visibility conditions. */
@@ -28,7 +27,6 @@
   }
   let { property, categories, properties, visibilityErrors = [], onSetProperty, onRemoveProperty }: Props = $props();
 
-  // Variables
   let { id, label, type } = $derived(property);
   let showContent: boolean = $state(false);
   // Once opened, the options stay mounted while collapsed, so unsaved builder conditions survive.
@@ -36,7 +34,6 @@
 
   let selectedFieldType: FieldType | undefined = $derived(fieldTypes.find((t) => t.value === type));
 
-  // Functions
   function toggleContent() {
     showContent = !showContent;
     opened ||= showContent;

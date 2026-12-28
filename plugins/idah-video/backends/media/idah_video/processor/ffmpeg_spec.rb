@@ -25,14 +25,12 @@ RSpec.describe IdahVideo::Processor::Ffmpeg do
           variants: [variant]
         )
 
-        # Check if the m3u8 and ts files were created
         m3u8_file = File.join(tmpdir, "240p.m3u8")
         ts_files = Dir.glob(File.join(tmpdir, "240p_*.ts"))
 
         expect(File.exist?(m3u8_file)).to be(true)
         expect(ts_files).not_to be_empty
 
-        # Verify the resolution of a generated segment
         video_info = IdahVideo::Processor::VideoInfo.from_file(ts_files.first)
         expect(video_info.height).to eq(240)
       end

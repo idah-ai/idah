@@ -15,10 +15,8 @@
   import { authStatus } from "@/security/AuthContext";
   import { refetches } from "@/utils/refetch";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
 
-  // Variables
   let projectId: string = page.params.projectId as string;
   let canUpdateDataset = $state(false);
   let canDeleteDataset = $state(false);
@@ -31,12 +29,10 @@
     { label: "Datasets" },
   ]);
 
-  // Functions
   function onRowsSelected(records: DatasetRecord[]) {
     $selectedDatasets = records;
   }
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
 

@@ -13,20 +13,17 @@
 
   import type { FormBaseProps } from "@/components/app/forms/form.types";
 
-  // Props
   interface Props extends FormBaseProps {
     selectedMemberAccountId: number | null;
     entryRecord?: EntryRecord;
   }
   let { selectedMemberAccountId, entryRecord, onValueChange }: Props = $props();
 
-  // Variables
   const resource: string = EntryRecord.type;
 
   let projectId = page.params.projectId as string;
   let wfStep = $derived(entryRecord?.wf_step || undefined);
 
-  // Variables::Reactive
   let assignedToAccountId = $derived(selectedMemberAccountId);
 </script>
 

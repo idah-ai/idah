@@ -25,6 +25,7 @@ This document outlines the **project patterns and conventions** agents must foll
 | **Notification Service** | [`guide/service-notification.md`](guide/service-notification.md) |
 | **Setting Service** | [`guide/service-setting.md`](guide/service-setting.md) |
 | **Frontend (SvelteKit)** | [`guide/frontend.md`](guide/frontend.md) |
+| **Code Readability & Comments** | [`guide/code-comments.md`](guide/code-comments.md) |
 | **Database Migrations** | [`guide/database-migrations.md`](guide/database-migrations.md) |
 | **Testing** | [`guide/testing.md`](guide/testing.md) |
 | **Configuration & Environment** | [`guide/configuration.md`](guide/configuration.md) |
@@ -43,6 +44,19 @@ This document outlines the **project patterns and conventions** agents must foll
 8. **JSON-RPC for annotations**: Annotation mutations use batch JSON-RPC at `/annotations/_rpc` (batch limit: 50). Standard CRUD is also available.
 9. **Thread safety**: Scheduler, thread pool, and Redis connections need `MonitorMixin` synchronization.
 10. **No hardcoded UUIDs**: Use `UUIDv7.generate` for UUIDs, not `SecureRandom.uuid`.
+
+---
+
+## Code Readability & Comments
+
+Developers and AI agents follow these conventions across the frontend, backend, shared library, and plugins.
+
+- Prefer meaningful names that make the code easy to follow.
+- Omit comments that repeat a declaration, operation, or condition.
+- Explain why a choice matters, especially for business rules, technical constraints, and edge cases.
+- Preserve meaningful documentation and directives used by compilers, linters, and other tools.
+
+See the [comment guide](guide/code-comments.md) for examples and the scope of the cleanup.
 
 ---
 

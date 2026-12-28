@@ -19,7 +19,6 @@
   import type { Record } from "@/data/model/Record";
   import type { CollectionResponse } from "@/data/model/types";
 
-  // Contexts
   const project: ProjectRecord = getContext("project");
 
   pageBreadcrumbsStore.set([
@@ -28,12 +27,10 @@
     { label: "Exports" },
   ]);
 
-  // Variables
   let projectId = page.params.projectId as string;
   let canExport = $state(false);
   let columns = $state(exportsColumns);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     canExport = (await currentAccount?.canOnProject("create", "sync:exports", projectId, "project_owner")) || false;

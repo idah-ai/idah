@@ -34,14 +34,11 @@ module Auth
     end
 
     def login(email, password, ip: "", user_agent: nil)
-      # find the account, raise error if not found
       account = accounts.login(email, password)
 
-      # check the password, raise error if incorrect
       raise Verse::Error::Authorization, "invalid_credentials" if account.nil?
       raise Verse::Error::Authorization, "account_disabled" unless account.enabled
 
-      # build the two tokens for the account
       build_tokens(account, ip:, user_agent:, nonce: 1)
     rescue Verse::Error::RecordNotFound
       raise Verse::Error::Authorization, "invalid_credentials"
@@ -51,7 +48,6 @@ module Auth
     def refresh_token(_auth_token, refresh_token, ip: "", user_agent: nil)
       uid, session_id, nonce = RefreshToken.validate(refresh_token)
 
-      # find the account, raise error if not found
       account = system_accounts.find_by!({ id: uid })
 
       build_tokens(account, session_id: session_id, ip:, user_agent:, nonce: nonce + 1)
@@ -100,7 +96,6 @@ module Auth
 
       exp = now.to_i + token_expiration
 
-      # Encode the auth token with api label
       auth_token = Verse::Http::Auth::Token.encode(
         {
           id: account.id,
@@ -113,10 +108,8 @@ module Auth
         exp:
       )
 
-      # Update the API key last used timestamp
       system_api_keys.update!(api_key.id, { last_used_at: now })
 
-      # Get role rights from API permissions
       role_rights = api_role_rights(api_key.permissions)
 
       AccountAuth::Record.new(
@@ -152,7 +145,6 @@ module Auth
     def build_tokens(account, nonce:, session_id: nil, ip: "", user_agent: nil)
       account_role = account.role_name
 
-      # Fetch labels from the role repository
       role = system_roles.find_by({ name: account_role })
 
       unless role
@@ -161,7 +153,6 @@ module Auth
 
       exp = Time.now.to_i + AUTH_TOKEN_LIFETIME
 
-      # encode the auth_token
       auth_token = Verse::Http::Auth::Token.encode(
         {
           id: account.id,

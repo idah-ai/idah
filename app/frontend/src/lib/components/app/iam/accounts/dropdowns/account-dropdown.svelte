@@ -24,7 +24,6 @@
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
   import type { Role } from "@/data/model/iam/accounts/auth/constants";
 
-  // Variables
   AuthContext.backend ||= accountAuthService();
 
   let loggedInAccount = $derived($authStatus.authContext);

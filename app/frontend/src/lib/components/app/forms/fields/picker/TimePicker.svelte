@@ -7,7 +7,6 @@
   import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
   import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-  // Props
   let {
     value = $bindable(""),
     open = $bindable(false),
@@ -20,7 +19,6 @@
     onCloseAutoFocus?: (event: Event) => void;
   } = $props();
 
-  // Variables
   const columns = [
     { label: "Hours", options: timeOptions(24) },
     { label: "Minutes", options: timeOptions(60) },
@@ -29,7 +27,6 @@
   const parts = $derived(value.split(":"));
   let panel = $state<HTMLElement | null>(null);
 
-  // Functions
   function timeOptions(count: number) {
     return Array.from({ length: count }, (_, index) => String(index).padStart(2, "0"));
   }

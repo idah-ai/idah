@@ -7,7 +7,6 @@
   import SidebarMenuItem from "@/components/ui/sidebar/sidebar-menu-item.svelte";
   import SidebarMenu from "@/components/ui/sidebar/sidebar-menu.svelte";
 
-  // Props
   let { children }: WithElementRef<HTMLAttributes<HTMLElement>> = $props();
 </script>
 

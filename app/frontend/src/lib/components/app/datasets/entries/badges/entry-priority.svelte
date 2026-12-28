@@ -13,24 +13,20 @@
   import { cn } from "@/utils";
   import { refetches } from "@/utils/refetch";
 
-  // Props
   interface Props {
     entry: EntryRecord;
     updatable?: boolean;
   }
   let { entry, updatable }: Props = $props();
 
-  // Lifecycle
   onMount(async () => {
     canUpdateEntry =
       (await $authStatus.authContext?.canOnProject("update", "dataset:entries", projectId, "project_owner")) || false;
   });
 
-  // Variables
   let projectId = page.params.projectId as string;
   let canUpdateEntry = $state(false);
 
-  // Functions
   async function changePriority(priorityValue: number) {
     await entriesBackendDataSource.update(entry.id, {
       attributes: {

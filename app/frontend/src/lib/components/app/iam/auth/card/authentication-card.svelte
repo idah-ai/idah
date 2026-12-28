@@ -4,7 +4,6 @@
 
   import type { Snippet } from "svelte";
 
-  // Props
   interface Props {
     title: string;
     description: string;

@@ -57,7 +57,6 @@
 
   let disableSubmitButton = $derived(!contentMd.trim() && (isCreating ? selectedFeedbackKeys.length === 0 : true));
 
-  // Owner checks
   let isSelectedNoteOwner = $derived(AuthContext.currentAuthContext?.email === selectedNote?.created_by_email);
 
   function isCommentOwner(comment: INoteComment): boolean {
@@ -129,7 +128,6 @@
         if (noteId === null) {
           close();
         } else {
-          // Look up the full note record from the adapter cache
           const found = na.getNote(noteId);
           if (found) {
             selectedNote = found;
@@ -154,7 +152,6 @@
     notesAdapter?.focusNote(null);
   });
 
-  // Load comments when a note is selected
   $effect(() => {
     const note = selectedNote;
     if (note) {
@@ -170,7 +167,6 @@
           }
           if (parts.length >= 4 && parts[0] === "#feed" && parts[1] && parts[2] === "comments" && parts[3]) {
             highlightedCommentId = parts[3];
-            // Scroll immediately
             requestAnimationFrame(() => {
               const el = scrollContainer?.querySelector(`[data-comment-id="${parts[3]}"]`);
               if (el) {
@@ -396,7 +392,6 @@
             />
           {/if}
 
-          <!-- Close button -->
           <Button variant="ghost" size="icon-xs" onclick={close}>
             <XIcon />
           </Button>

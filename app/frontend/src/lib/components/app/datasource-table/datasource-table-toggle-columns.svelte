@@ -14,13 +14,11 @@
 
   import type { ColumnsSettings } from "@/components/app/datasource-table/types";
 
-  // Props
   interface Props {
     columns: ColumnsSettings<T>;
   }
   let { columns = $bindable() }: Props = $props();
 
-  // Variables
   let hidableColumns = $derived(
     Object.fromEntries(Object.entries(columns).filter(([_columnKey, columnSetting]) => columnSetting.hidable)),
   );

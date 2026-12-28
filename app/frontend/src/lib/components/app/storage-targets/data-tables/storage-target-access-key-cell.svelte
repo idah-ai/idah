@@ -8,10 +8,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: target }: DataTableCellBaseProps<StorageTargetRecord> = $props();
 
-  // Variables
   // The access key ID is the key's name, not a secret, but stays hidden until asked for. Nothing of the secret
   // key ever reaches the browser.
   let revealed: boolean = $state(false);

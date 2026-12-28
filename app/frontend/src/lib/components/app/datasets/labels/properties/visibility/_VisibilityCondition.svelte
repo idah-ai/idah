@@ -22,7 +22,6 @@
   } from "@/components/app/datasets/labels/properties/visibility/visibility-fields";
   import { isListOperator, type RuleCondition, type RuleValue } from "@/utils/visibility_rules";
 
-  // Props
   interface Props {
     condition: RuleCondition;
     fields: VisibilityField[];
@@ -34,7 +33,6 @@
   // Compact controls: the properties column is narrow.
   const control = "data-[size=sm]:h-7 w-full min-w-0 gap-1 px-2 text-xs";
 
-  // Variables
   let field = $derived(fieldFor(fields, condition));
   let operator = $derived(builderOperator(condition, field));
   let problem = $derived(conditionProblem(condition, field));
@@ -49,7 +47,6 @@
   let parentValue = $derived(String(condition.value).slice(0, -2));
   let parentChoices = $derived(withMissing(field.parents, parentValue));
 
-  // Functions
   function withMissing(options: FieldOption[], value: RuleValue): FieldOption[] {
     const values = (Array.isArray(value) ? value : [value]).map(String);
     const missing = values
@@ -114,7 +111,6 @@
 <div class="flex min-w-0 flex-col gap-0.5">
   <!-- The operator only takes the width of its label; field and value share the rest. -->
   <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-start gap-1">
-    <!-- CONDITION::FIELD -->
     <Select type="single" value={field.path} onValueChange={setField}>
       <SelectTrigger size="sm" class={control} aria-label="Field" aria-invalid={!!referenceProblems.field}>
         <span class="truncate">{field.label}</span>
@@ -126,7 +122,6 @@
       </SelectContent>
     </Select>
 
-    <!-- CONDITION::OPERATOR -->
     <Select type="single" value={operator} onValueChange={setOperator}>
       <SelectTrigger size="sm" class="gap-1 px-2 text-xs data-[size=sm]:h-7" aria-label="Operator">
         <span class="truncate">{operatorChoices.find((o) => o.value === operator)?.label ?? operator}</span>
@@ -138,7 +133,6 @@
       </SelectContent>
     </Select>
 
-    <!-- CONDITION::VALUE -->
     {#if isListOperator(operator)}
       <Select type="multiple" value={(condition.value as string[]) ?? []} onValueChange={(values) => setValue(values)}>
         <SelectTrigger

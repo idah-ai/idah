@@ -27,7 +27,6 @@ module Exports
 
     # Create an export object + setup the job with it.
     def create(project_id, dataset_ids, exporter, options = {}, entry_ids: nil)
-      # Ensure that the exporter class is valid
       sanitize_export_class!(exporter)
 
       # Validate the exporter's own options and fill in their defaults
@@ -51,7 +50,7 @@ module Exports
 
       exports.transaction do
         arguments = {
-          exporter:, # Exporter class
+          exporter:,
           dataset_ids:,
           options:
         }

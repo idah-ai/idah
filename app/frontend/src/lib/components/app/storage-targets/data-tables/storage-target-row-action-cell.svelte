@@ -15,10 +15,8 @@
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   let { record: target }: DataTableCellBaseProps<StorageTargetRecord> = $props();
 
-  // Variables
   let editedTarget: StorageTargetRecord | undefined = $state(undefined);
   let openEditModal: boolean = $state(false);
 
@@ -50,7 +48,6 @@
     },
   });
 
-  // Functions
   async function openEdit(): Promise<void> {
     const res = await storageTargetsBackendDataSource.get(target.id, { noCache: true });
     editedTarget = res.data;

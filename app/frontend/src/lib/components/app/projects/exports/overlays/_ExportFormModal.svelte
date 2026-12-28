@@ -34,13 +34,11 @@
   import type { ExportFormat, ExportOptionValues } from "@/data/model/sync/exports/type";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props extends FormModalBaseProps {
     datasetRecords: Array<DatasetRecord>;
   }
   let { action, open = $bindable(), title, datasetRecords }: Props = $props();
 
-  // Variables
   const resource = ExportRecord.type;
 
   let projectId = page.params.projectId as string;
@@ -54,7 +52,6 @@
   let optionValues = $state<ExportOptionValues>({});
   let optionFields = $derived(exportFormats.find((format) => format.exporter === selectedExporter)?.options ?? []);
 
-  // Functions
   function resetForm(): void {
     selectedExporter = "";
     selectedIncludeMedias = "original";
@@ -131,7 +128,6 @@
   {/snippet}
 
   <div class="flex flex-col gap-4 pl-1">
-    <!-- SELECT FIELD TO SELECT FORMAT -->
     {#await loadExportFormatChoices()}
       <Skeleton class="h-9 w-full" />
     {:then choices}

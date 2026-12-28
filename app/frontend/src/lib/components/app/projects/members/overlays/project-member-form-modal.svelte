@@ -16,10 +16,8 @@
   import type { AssignProjectMemberType } from "@/data/model/dataset/projects/members/type";
   import type { JsonApiErrorResponse } from "@/data/model/types";
 
-  // Props
   let { action, open = $bindable() }: FormModalBaseProps = $props();
 
-  // Variables
   let projectId: string | undefined = $derived(page.params.projectId);
   let submitting: boolean = $state(false);
   let members: Array<AssignProjectMemberType> = $state([{ email: "", role: null, errors: [] }]);
@@ -28,7 +26,6 @@
     return !validated.success;
   });
 
-  // Functions
   function closeThisModal(): void {
     open = false;
     submitting = false;

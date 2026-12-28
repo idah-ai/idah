@@ -13,20 +13,17 @@
   import { cn } from "@/utils";
   import { humanize } from "@/utils/string";
 
-  // Props
   interface Props {
     owners: Array<string>;
   }
   let { owners = $bindable() }: Props = $props();
 
-  // Variables
   const organizationId = page.params.organizationId as string;
   const resource: string = AccountRecord.type;
   const maxShownSelection: number = 2;
 
   let selectedAccounts: { account: AccountRecord }[] = $state([]);
 
-  // Functions
   function removeSelectedOwner(accountId: string) {
     owners = owners.filter((id) => id !== accountId);
     selectedAccounts = selectedAccounts.filter((item) => item.account.id !== accountId);

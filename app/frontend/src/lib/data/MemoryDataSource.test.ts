@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Record, RecordFactory, field, relationship, type } from "./model/Record";
-import { belongsTo, createMemoryDataSource, hasMany, hasOne, type MemoryDataSource } from "./MemoryDataSource";
+import { belongsTo, createMemoryDataSource, hasMany, hasOne } from "./MemoryDataSource";
 
 // Create a complex example to test all inclusions rules.
 
@@ -55,24 +55,24 @@ const makeDataSources = () => {
       { id: "102", name: "Jane" },
       { id: "103", name: "Jack" },
       { id: "104", name: "Jill" },
-      { id: "105", name: "Jim" }
+      { id: "105", name: "Jim" },
     ],
     customMethods: {
       someExample: async () => {
         return "example";
-      }
-    }
+      },
+    },
   });
 
   const userInfos = createMemoryDataSource(UserInfoRecord, {
     delay: 0,
     initialData: [
       { id: "201", description: "Description 1", user_id: "101" },
-      { id: "202", description: "Description 2", user_id: "102" }
+      { id: "202", description: "Description 2", user_id: "102" },
     ],
     relations: {
-      user: belongsTo(users, "user_id")
-    }
+      user: belongsTo(users, "user_id"),
+    },
   });
 
   users.relations["userInfos"] = hasOne(userInfos, "user_id");
@@ -81,20 +81,20 @@ const makeDataSources = () => {
     delay: 0,
     initialData: [
       { id: "301", name: "Category 1" },
-      { id: "302", name: "Category 2" }
-    ]
+      { id: "302", name: "Category 2" },
+    ],
   });
 
   const posts = createMemoryDataSource(PostRecord, {
     delay: 0,
     initialData: [
       { id: "401", title: "Post 1", body: "Body 1", author_id: "101", category_id: "301" },
-      { id: "402", title: "Post 2", body: "Body 2", author_id: "102", category_id: "301" }
+      { id: "402", title: "Post 2", body: "Body 2", author_id: "102", category_id: "301" },
     ],
     relations: {
       author: belongsTo(users, "author_id"),
-      category: belongsTo(categories, "category_id")
-    }
+      category: belongsTo(categories, "category_id"),
+    },
   });
 
   categories.relations["posts"] = hasMany(posts, "category_id");
@@ -103,12 +103,12 @@ const makeDataSources = () => {
     delay: 0,
     initialData: [
       { id: "501", body: "Comment 1", post_id: "401", author_id: "101" },
-      { id: "502", body: "Comment 2", post_id: "401", author_id: "102" }
+      { id: "502", body: "Comment 2", post_id: "401", author_id: "102" },
     ],
     relations: {
       post: belongsTo(posts, "post_id"),
-      author: belongsTo(users, "author_id")
-    }
+      author: belongsTo(users, "author_id"),
+    },
   });
 
   posts.relations["comments"] = hasMany(comments, "post_id");
@@ -142,8 +142,8 @@ describe("MemoryDataSource", () => {
       const ds = makeDataSources().users;
       const result = await ds.list({
         filters: {
-          id: "102"
-        }
+          id: "102",
+        },
       });
 
       expect(result.data.length).toBe(1);
@@ -154,8 +154,8 @@ describe("MemoryDataSource", () => {
       const result = await ds.list({
         pagination: {
           page: 2,
-          itemsPerPage: 2
-        }
+          itemsPerPage: 2,
+        },
       });
 
       expect(result.data.length).toBe(2);
@@ -166,7 +166,7 @@ describe("MemoryDataSource", () => {
     it("with sort", async () => {
       const ds = makeDataSources().users;
       const result = await ds.list({
-        sort: ["-id"]
+        sort: ["-id"],
       });
 
       expect(result.data.length).toBe(5);
@@ -182,7 +182,7 @@ describe("MemoryDataSource", () => {
         it("belongsTo", async () => {
           const ds = makeDataSources().posts;
           const result = await ds.get("401", {
-            included: ["author"]
+            included: ["author"],
           });
 
           expect(result.data.author.id).toBe("101");
@@ -192,7 +192,7 @@ describe("MemoryDataSource", () => {
         it("hasMany", async () => {
           const ds = makeDataSources().users;
           const result = await ds.get("101", {
-            included: ["posts"]
+            included: ["posts"],
           });
 
           expect(result.data.posts.length).toBe(1);
@@ -203,7 +203,7 @@ describe("MemoryDataSource", () => {
         it("hasOne", async () => {
           const ds = makeDataSources().users;
           const result = await ds.get("101", {
-            included: ["userInfos"]
+            included: ["userInfos"],
           });
 
           expect(result.data.userInfos.id).toBe("201");
@@ -215,7 +215,7 @@ describe("MemoryDataSource", () => {
         it("belongsTo", async () => {
           const ds = makeDataSources().posts;
           const result = await ds.list({
-            included: ["author"]
+            included: ["author"],
           });
 
           expect(result.data[0].author.id).toBe("101");
@@ -227,7 +227,7 @@ describe("MemoryDataSource", () => {
         it("hasMany", async () => {
           const ds = makeDataSources().users;
           const result = await ds.list({
-            included: ["posts"]
+            included: ["posts"],
           });
 
           expect(result.data[0].posts.length).toBe(1);
@@ -238,7 +238,7 @@ describe("MemoryDataSource", () => {
         it("hasOne", async () => {
           const ds = makeDataSources().users;
           const result = await ds.list({
-            included: ["userInfos"]
+            included: ["userInfos"],
           });
 
           expect(result.data[0].userInfos.id).toBe("201");
@@ -253,17 +253,16 @@ describe("MemoryDataSource", () => {
     const ds = makeDataSources().users;
     const result = await ds.update("101", { attributes: { name: "new name" } });
 
-    // Expect the result to be a UserRecord
     expect(result.data).toBeInstanceOf(UserRecord);
-    expect(result.data.name).toBe("new name")
+    expect(result.data.name).toBe("new name");
   });
 
   it("#create", async () => {
     const ds = makeDataSources().users;
     const id = await ds.create({
       attributes: {
-        name: "new name"
-      }
+        name: "new name",
+      },
     });
 
     expect(id).toBe("106");

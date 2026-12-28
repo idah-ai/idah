@@ -13,10 +13,8 @@
 
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
 
-  // Props
   let { action, open = $bindable(), title }: FormModalBaseProps = $props();
 
-  // Variables
   let organizationId = page.params.organizationId as string;
   let newRecord: boolean = $derived(action === "create");
   let submitting: boolean = $state(false);
@@ -26,7 +24,6 @@
     return owners.length === 0;
   });
 
-  // Functions
   function closeThisModal(): void {
     open = false;
   }

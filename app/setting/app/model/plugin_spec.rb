@@ -101,7 +101,6 @@ RSpec.describe Plugin::Record, type: :model do
     it "returns nil if manifest.json does not exist" do
       allow(File).to receive(:exist?).and_return(false)
 
-      # Clear memoized @manifest
       record.instance_variable_set(:@manifest, nil)
 
       expect(record.manifest).to be_nil

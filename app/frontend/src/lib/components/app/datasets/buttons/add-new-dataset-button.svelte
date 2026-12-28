@@ -6,11 +6,9 @@
   import Button from "@/components/ui/button/button.svelte";
   import Can from "@/security/can.svelte";
 
-  // Variables
   let projectId = page.params.projectId as string;
   let openNewDatasetModal: boolean = $state(false);
 
-  // Functions
   function openNewDatasetDialog(): void {
     openNewDatasetModal = true;
   }

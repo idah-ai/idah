@@ -213,7 +213,6 @@ RSpec.describe ProjectMember::Service, database: true do
       before do
         @expected_time = Time.utc(2026, 1, 1, 0, 0, 0)
 
-        # freeze the time
         allow(Time).to receive(:now).and_return(@expected_time)
 
         # Create another project

@@ -13,7 +13,6 @@ RSpec.describe IdahVideo::Processor::GenerateThumbnail do
       described_class.call(file_path, video_info) do |output|
         expect(output).to be_a(String)
 
-        # Open the file and
         # Ensure the output is 240 x 10 width:
         image = Magick::Image.read(output).first
         expect(image.columns).to eq(2400)

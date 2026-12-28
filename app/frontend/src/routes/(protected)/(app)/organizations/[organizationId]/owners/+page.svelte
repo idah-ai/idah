@@ -14,10 +14,8 @@
   import { authStatus } from "@/security/AuthContext";
   import { refetches } from "@/utils/refetch";
 
-  // Contexts
   const organization: OrganizationRecord = getContext("organization");
 
-  // Variables
   let organizationId: string = page.params.organizationId as string;
   let canUpdateAccount = $state(false);
   let canDeleteAccount = $state(false);

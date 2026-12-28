@@ -14,14 +14,11 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: accountRecord }: DataTableCellBaseProps<AccountRecord> = $props();
 
-  // Variables
   let organizationId = page.params.organizationId as string;
   let { id: accountId, email } = $derived(accountRecord);
 
-  // Functions
   async function confirmRemoveOrgOwner(): Promise<void> {
     await showConfirmModal({
       title: "Remove Organization Owner",

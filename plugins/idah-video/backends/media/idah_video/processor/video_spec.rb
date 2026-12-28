@@ -16,7 +16,6 @@ RSpec.describe IdahVideo::Processor::Video do
   it "process video" do
     subject.run
 
-    # It should upload the master manifest (with config metadata)
     expect(processor_context.uploaded).to include(
       a_hash_including(
         io: an_instance_of(File),
@@ -26,7 +25,6 @@ RSpec.describe IdahVideo::Processor::Video do
       )
     )
 
-    # It should upload the different streams manifests
     expect(processor_context.uploaded).to include(
       a_hash_including(
         io: an_instance_of(File),
@@ -45,7 +43,6 @@ RSpec.describe IdahVideo::Processor::Video do
       )
     )
 
-    # It should update the progress
     expect(processor_context.progress).to eq(1.0)
   end
 end

@@ -28,7 +28,6 @@
   import type { CollectionResponse } from "@/data/model/types";
   import type { Hash } from "@/utils/types";
 
-  // Variables
   const logDatasourceTableId = "audit-logs";
   let tableReady = $state(false);
 

@@ -15,7 +15,6 @@
 
   import type { TextAreaFieldBaseProps } from "@/components/app/forms/form-field.types";
 
-  // Props
   interface Props extends TextAreaFieldBaseProps {
     value: string | null;
   }

@@ -27,14 +27,12 @@
   import { resolveTargets } from "$lib/commands/annotation/_extend_utils";
   import { canMerge } from "$lib/commands/annotation/_merge_utils";
 
-  // Props
   interface Props {
     video: Video | undefined;
     volume: { level: number; muted: boolean };
   }
   let { video = $bindable(), volume }: Props = $props();
 
-  // Variables
   let frameStep = $state<number>(10);
   // Display value is 1-based (user-facing), internal currentFrame is 0-based.
   let frameInputValue = $state<number | null>(viewport.video.currentFrame.value + 1);
@@ -58,7 +56,6 @@
     frameInputValue = viewport.video.currentFrame.value + 1;
   });
 
-  // Functions
   const handleInput = (e: Event) => {
     const rawValue = (e.target as HTMLInputElement).value;
     frameInputValue = rawValue === "" ? null : Number(rawValue);

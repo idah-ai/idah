@@ -5,7 +5,6 @@
   import Text from "@/components/ui/text/Text.svelte";
   import type { ProjectMemberRecord } from "@/data/model/dataset/projects/members/record";
 
-  // Props
   interface Props {
     member: ProjectMemberRecord | null;
     slotUnassigned?: Snippet;

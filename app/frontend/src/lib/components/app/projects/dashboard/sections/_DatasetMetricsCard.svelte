@@ -16,7 +16,6 @@
   }
   let { onOpenEntries }: Props = $props();
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
 </script>
 

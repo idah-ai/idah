@@ -13,7 +13,6 @@
   const width = $derived(`${(item.endRange - item.startRange + 1) * scale}px`);
   const style = $derived(`left: ${left}; width: ${width};`);
 
-  // Get the component to render
   const Component = $derived(item.component);
 </script>
 

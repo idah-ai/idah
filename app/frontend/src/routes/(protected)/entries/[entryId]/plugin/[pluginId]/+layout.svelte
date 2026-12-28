@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
 
-  // Props
   let { children } = $props();
 
   let pluginId: string = page.params.pluginId as string;

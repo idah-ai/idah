@@ -19,7 +19,6 @@
   import type { FormBaseProps } from "@/components/app/forms/form.types";
   import type { Resource } from "@/security/types";
 
-  // Props
   interface Props extends FormBaseProps {
     dataset: DatasetRecord;
     newRecord: boolean;
@@ -29,7 +28,6 @@
   }
   let { dataset, newRecord, uploadMode = false, canEditDeliveryDate, fieldErrors, onValueChange }: Props = $props();
 
-  // Variables
   const resource: Resource = "dataset:datasets";
   let projectId = $derived(page.params.projectId as string);
   let { name, modality, delivery_date } = $derived(dataset);
@@ -38,7 +36,6 @@
   let split = $state<string[]>([]);
   let looseName = $state(DEFAULT_LOOSE_NAME);
 
-  // Functions
   $effect(() => {
     onValueChange({
       name,
@@ -59,7 +56,6 @@
 
 <FieldSet class="p-1">
   <FieldGroup>
-    <!-- DATASET::NAME -->
     {#if !uploadMode}
       <InputField
         name="{resource}/name"
@@ -72,7 +68,6 @@
       />
     {/if}
 
-    <!-- DATASET::MODALITY -->
     {#await loadModalities() then modalities}
       <SingleSelectField
         name="{resource}/modality"

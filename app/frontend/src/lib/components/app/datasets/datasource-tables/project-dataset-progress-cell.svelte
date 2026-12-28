@@ -6,10 +6,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: dataset }: DataTableCellBaseProps<DatasetRecord> = $props();
 
-  // Variables
   let { progress } = $derived(dataset);
   let progressPercentage = $derived(Math.floor(progress * 100));
 </script>

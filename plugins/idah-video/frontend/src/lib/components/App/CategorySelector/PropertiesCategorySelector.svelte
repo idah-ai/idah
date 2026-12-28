@@ -17,7 +17,6 @@
 
   import { ENTRY_ROOT, VIDEO_FRAME, type IVideoAnnotationRecord, type IVideoAnnotationValue } from "$lib/types";
 
-  // Props
   let {
     sidebarWidthRem = 20,
     annotationId,
@@ -53,7 +52,6 @@
     onDeleteFrame?: (ann: IVideoAnnotationRecord) => void;
   } = $props();
 
-  // Variables
   let mode = $derived(viewport.mode);
   let selAnnotation = $derived(
     selection.isAnnotation() ? (selection.value as IAnnotationSelection).annotation : undefined,
@@ -156,7 +154,6 @@
 
 
 
-  // Functions
   function categorySelection(shape_type: string, categoryId?: string) {
     if (categoryId) onEditValue(categoryId, shape_type);
   }

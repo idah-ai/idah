@@ -6,11 +6,9 @@
   import Button from "@/components/ui/button/button.svelte";
   import Can from "@/security/can.svelte";
 
-  // Variables
   let organizationId: string = page.params.organizationId as string;
   let openAddNewProjectModal: boolean = $state(false);
 
-  // Functions
   function openAddNewProjectDialog() {
     openAddNewProjectModal = true;
   }

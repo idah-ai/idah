@@ -6,7 +6,6 @@
     hideContextMenu,
   } from "$lib/components/App/ContextMenu/store";
 
-  // Variables
   let { visible, component: ContextMenuComponent, props } = $derived($contextMenuState);
 
   // Calculate if menu should be positioned to the left/bottom to stay in viewport
@@ -15,7 +14,6 @@
   let clampedX = $state(0);
   let clampedY = $state(0);
 
-  // Functions
   function handleOnContextMenu(e: MouseEvent) {
     e.preventDefault();
     hideContextMenu();

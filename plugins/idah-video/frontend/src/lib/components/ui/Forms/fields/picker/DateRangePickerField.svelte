@@ -20,7 +20,6 @@
 
   import type { DateFieldBaseProps } from "$lib/components/ui/Forms/fields/picker/date-field.types";
 
-  // Props
   interface Props extends DateFieldBaseProps {
     from: Date | null;
     to: Date | null;
@@ -46,7 +45,6 @@
     slotErrors,
   }: Props = $props();
 
-  // Variables
   let calendarValue = $state<DateRange | undefined>();
 
   // Effects
@@ -78,7 +76,6 @@
     }
   });
 
-  // Functions
   function handleValueChange(value: DateRange) {
     onValueChanged?.(value);
   }

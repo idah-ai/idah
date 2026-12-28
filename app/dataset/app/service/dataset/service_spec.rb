@@ -312,7 +312,6 @@ RSpec.describe Dataset::Service, database: true do
         role: "project_owner"
       )
 
-      # Mock the notification service
       allow(::Service::Notification).to receive(:email)
     end
 

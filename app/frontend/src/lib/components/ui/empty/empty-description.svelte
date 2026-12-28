@@ -3,7 +3,6 @@
 
   import { cn } from "$lib/utils.js";
 
-  // Props
   let { class: className, children, ...restProps }: HTMLAttributes<HTMLDivElement> = $props();
 </script>
 

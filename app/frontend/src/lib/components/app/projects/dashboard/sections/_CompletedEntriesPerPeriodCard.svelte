@@ -15,7 +15,6 @@
   import Text from "@/components/ui/text/Text.svelte";
   import { pluralizeUnit } from "@/utils/unit";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
   const history = $derived(controller.completionHistory);
   const range = $derived(controller.completionRange);

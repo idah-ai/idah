@@ -17,7 +17,6 @@
 
   import { ENTRY_ROOT, type IImageAnnotationRecord, type IImageAnnotationValue } from "$lib/types";
 
-  // Props
   let {
     sidebarWidthRem = 20,
     annotationId,
@@ -43,7 +42,6 @@
     onDeleteEntryRoot?: () => void;
   } = $props();
 
-  // Variables
   let mode = $derived(viewport.mode);
   let selAnnotation = $derived(selection.value);
 
@@ -122,7 +120,6 @@
     sidebarTabs.rightTab = "annotations";
   });
 
-  // Functions
   function categorySelection(shape_type: string, categoryId?: string) {
     if (categoryId) onEditValue(categoryId, shape_type);
   }

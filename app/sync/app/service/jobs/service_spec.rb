@@ -261,7 +261,6 @@ RSpec.describe Jobs::Service, database: true do
 
       service.update(record)
 
-      # Fetch fresh from database
       fresh_job = service.show(job.id)
       expect(fresh_job.status).to eq("failed")
       expect(fresh_job.progress).to eq(0.75)

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Setup jobs scheduler and executor for media processing.
 SCHEDULER = Jobs::Scheduler.new
 # Setup executor for ffmpeg jobs.
 EXECUTOR = Executor.new(4)

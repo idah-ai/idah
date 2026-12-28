@@ -6,10 +6,8 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: exportRecord }: DataTableCellBaseProps<ExportRecord> = $props();
 
-  // Variables
   let kind = $derived(classifyExport(exportRecord));
 </script>
 

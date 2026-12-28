@@ -10,7 +10,6 @@
 
   import type { IDropdownMenus } from "@/components/app/dropdown-menus/types";
 
-  // Props
   interface Props {
     noteFeedId: string;
     noteCommentId?: string;
@@ -73,7 +72,6 @@
     },
   });
 
-  // Functions
   async function confirmDeleteNote(): Promise<void> {
     await showConfirmModal({
       title: noteCommentId ? "Delete Note Comment" : "Delete Note Feed",

@@ -2,7 +2,6 @@
   import MultipleSelectDatasourceField from "@/components/app/forms/fields/select/multiple/multiple-select-datasource-field.svelte";
   import { datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
 
-  // Props
   let {
     projectId,
     ids,

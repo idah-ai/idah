@@ -8,7 +8,6 @@
   import type { ButtonProps } from "$lib/components/ui/Button/button-variants";
   import type { TooltipPositionProps } from "$lib/components/ui/Tooltips/types";
 
-  // Props
   interface Props extends ButtonProps, TooltipPositionProps {
     content: Snippet;
     icon?: typeof IconType;

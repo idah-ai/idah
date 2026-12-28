@@ -6,7 +6,6 @@
   import ApplicationSidebar from "@/components/app/application/sidebar/application-sidebar.svelte";
   import SidebarProvider from "@/components/ui/sidebar/sidebar-provider.svelte";
 
-  // Props
   let { children }: WithElementRef<HTMLAttributes<HTMLElement>> = $props();
 </script>
 

@@ -453,7 +453,6 @@ RSpec.describe TimeTracking do
     end
 
     it "sets time_tracking to nil when no finalized rows exist" do
-      # Clean up all rows
       work_repo.table.where(entry_id:).delete
 
       described_class.recompute_entry_cache(entry_repo, entry_id)

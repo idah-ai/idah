@@ -19,11 +19,9 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   let { record: logRecord, contexts }: DataTableCellBaseProps<LogRecord> = $props();
   const tooltipId = $props.id();
 
-  // Variables
   type Context = {
     accounts: AccountRecord[];
     organizations: OrganizationRecord[];

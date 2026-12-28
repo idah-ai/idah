@@ -16,7 +16,6 @@
 
   import type { InputFieldBaseProps } from "@/components/app/forms/form-field.types";
 
-  // Props
   interface Props extends InputFieldBaseProps {
     type?: HTMLInputTypeAttribute;
     // e.g. "new-password" for a secret that isn't the user's own sign-in password.

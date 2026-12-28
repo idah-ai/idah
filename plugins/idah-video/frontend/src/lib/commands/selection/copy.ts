@@ -162,7 +162,6 @@ export function register(driver: IIdahDriverV2): void {
             }
           }
 
-          // Store in clipboard with copyFrame
           clipboard.store(entries, centroid, copyFrame);
 
           showToast.success({

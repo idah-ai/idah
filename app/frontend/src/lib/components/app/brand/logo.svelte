@@ -8,10 +8,8 @@
 
   import type { WithElementRef } from "@/utils";
 
-  // Props
   let { class: className }: WithElementRef<HTMLAttributes<HTMLImageElement>> = $props();
 
-  // Variables
   let isLightMode = $state(mode.current === "light");
 </script>
 

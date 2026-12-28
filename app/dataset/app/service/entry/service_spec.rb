@@ -580,10 +580,8 @@ RSpec.describe Entry::Service, database: true do
 
   describe "#index" do
     before do
-      # Create first entry
       entry
 
-      # Create second entry
       record = deserialize(
         {
           data: {
@@ -1094,7 +1092,6 @@ RSpec.describe Entry::Service, database: true do
           }
         )
 
-        # Reopen one entry
         subject.reopen(completed_entry, target_step: "review")
 
         expect(dataset_repo.find!(dataset_id).status).to eq("in_progress")
@@ -1335,7 +1332,6 @@ RSpec.describe Entry::Service, database: true do
     it "only affects entries in the specified project" do
       subject.unassign_account_entries(account_id, project_id)
 
-      # Count entries that were changed
       all_entries = repo.index({})
       project1_entries = all_entries.select { |e| e.project_id == project_id }
       project2_entries = all_entries.select { |e| e.project_id == @another_project_id }

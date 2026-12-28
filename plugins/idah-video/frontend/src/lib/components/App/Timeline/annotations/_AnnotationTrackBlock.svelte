@@ -16,13 +16,11 @@
 
   import type { TimelineItem } from "$lib/components/App/Timeline/types";
 
-  // Props
   interface Props {
     item: TimelineItem;
   }
   let { item }: Props = $props();
 
-  // Variables
   let { trackId, startRange, endRange, rawData: annotation } = $derived(item);
 
   const rangeSize = $derived(Number(endRange - startRange) + 1);
@@ -56,10 +54,8 @@
     startRange <= viewport.video.currentFrame.value && endRange >= viewport.video.currentFrame.value,
   );
 
-  // Check if this specific annotation is selected.
   let isSelected = $derived(selection.isAnnotationSelected(annotation.id));
 
-  // Functions
   function handleOnContextMenu(e: MouseEvent) {
     e.preventDefault();
 

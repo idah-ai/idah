@@ -24,7 +24,6 @@ RSpec.describe Log::Service, database: true do
 
   describe "#create" do
     it "creates an audit log for organization record" do
-      # attributes preparation
       resource_service = "iam"
       resource_type = "organizations"
       resource_id = "1"
@@ -51,7 +50,6 @@ RSpec.describe Log::Service, database: true do
     end
 
     it "creates an audit log for project record" do
-      # attributes preparation
       resource_service = "dataset"
       resource_type = "projects"
       resource_id = UUIDv7.generate
@@ -80,7 +78,6 @@ RSpec.describe Log::Service, database: true do
     end
 
     it "creates an audit log for dataset record" do
-      # attributes preparation
       resource_service = "dataset"
       resource_type = "datasets"
       resource_id = UUIDv7.generate
@@ -111,7 +108,6 @@ RSpec.describe Log::Service, database: true do
     end
 
     it "creates an audit log for entry record" do
-      # attributes preparation
       resource_service = "dataset"
       resource_type = "entries"
       resource_id = UUIDv7.generate
@@ -360,7 +356,6 @@ RSpec.describe Log::Service, database: true do
       )
       log = subject.create_or_increment_annotation_update(later_attrs)
 
-      # Previous row still has count 1
       expect(log.metadata[:update_count]).to eq(1)
       expect(subject.index({ resource_type__in: ["annotations"] }).size).to eq(2)
     end
@@ -391,14 +386,12 @@ RSpec.describe Log::Service, database: true do
       log2 = subject.create_or_increment_annotation_update(base_attrs)
       expect(log2.metadata[:update_count]).to eq(2)
 
-      # Simulate a delete event
       delete_attrs = base_attrs.merge(
         action: "deleted",
         event_timestamp: base_attrs[:event_timestamp] + 120
       )
       subject.create(delete_attrs)
 
-      # Simulate a restore event
       restore_attrs = base_attrs.merge(
         action: "restored",
         event_timestamp: base_attrs[:event_timestamp] + 150
@@ -467,7 +460,6 @@ RSpec.describe Log::Service, database: true do
       )
       subject.create(old_delete)
 
-      # Then restore
       old_restore = base_attrs.merge(
         action: "restored",
         event_timestamp: base_attrs[:event_timestamp] - 300

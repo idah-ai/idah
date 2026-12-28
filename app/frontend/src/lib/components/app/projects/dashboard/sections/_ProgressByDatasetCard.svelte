@@ -12,12 +12,10 @@
   } from "@/components/app/projects/dashboard/project-dashboard-controller.svelte";
   import { columns } from "@/components/app/projects/dashboard/sections/_ProgressByDatasetCard.table";
 
-  // Variables
   const controller = getProjectDashboardController(PROJECT_DASHBOARD_CONTROLLER_KEY);
   const rows = $derived(controller.datasetProgressRows);
   const pagination = $derived(controller.datasetProgressTablePagination);
 
-  // Functions
   function changePage(page: number): Promise<void> {
     return controller.changeDatasetProgressPage({
       page,

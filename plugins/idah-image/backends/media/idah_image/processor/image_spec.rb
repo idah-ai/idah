@@ -39,7 +39,6 @@ RSpec.describe IdahImage::Processor::Image do
     allow(mock_thumb).to receive(:write)
     allow(mock_thumb).to receive(:destroy!)
 
-    # Mock File.open for upload_media
     allow(File).to receive(:open).and_call_original
     allow(File).to receive(:open).with(include("processed"), "rb").and_yield(StringIO.new("processed data"))
     allow(File).to receive(:open).with(include("thumbnail"), "rb").and_yield(StringIO.new("thumbnail data"))
@@ -51,7 +50,6 @@ RSpec.describe IdahImage::Processor::Image do
       expect(processor_context).to receive(:upload_media).with(any_args, "thumbnail.webp", "image/webp")
       expect(processor_context).to receive(:update_original_metadata).with({ width: 800, height: 600, format: "jpeg" })
 
-      # Cleanup verification
       expect(mock_image).to receive(:destroy!).once
       expect(mock_thumb).to receive(:destroy!).once
       expect(File).to receive(:delete).with(file_path).once

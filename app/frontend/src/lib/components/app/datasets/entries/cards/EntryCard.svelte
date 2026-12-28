@@ -32,7 +32,6 @@
 
   import type { DatasetRecord } from "@/data/model/dataset/dataset-record";
 
-  // Props
   interface Props {
     entry: EntryRecord;
     orphanCategoryCount: number;
@@ -54,7 +53,6 @@
 
   const dataset: DatasetRecord = getContext("dataset");
 
-  // Variables
   const currentAccount = $authStatus.authContext;
 
   let projectId = page.params.projectId as string;
@@ -92,7 +90,6 @@
     return assigned_to_id == Number(currentAccount.id);
   });
 
-  // Lifecycle
   onMount(async () => {
     canUpdateEntry =
       (await currentAccount?.canOnProject("update", "dataset:entries", projectId, "project_owner")) || false;
@@ -116,7 +113,6 @@
   const TOTAL_POSITIONS = 10; // 10 images inside the larger image
   const ANIMATION_INTERVAL_MS = 350;
 
-  // Functions
   async function selectEntry(): Promise<void> {
     if (!currentAccount?.id) return;
 
@@ -258,10 +254,9 @@
       animationInterval = null;
     }
 
-    currentImagePosition = 0; // Reset to first image
+    currentImagePosition = 0;
   }
 
-  // Clean up blob URL and animation when component is destroyed
   function stopPeriodicCheckJobStatus(): void {
     if (progressIntervalId !== null) {
       clearInterval(progressIntervalId);
@@ -269,7 +264,6 @@
     }
   }
 
-  // Clean up timers, animation state, and blob URL when component is destroyed
   function cleanup(): void {
     stopAnimation();
     stopPeriodicCheckJobStatus();
@@ -301,7 +295,6 @@
   <CardContent class="flex">
     <!-- SECTION::LEFT -->
     <section class="flex flex-1 flex-row gap-4">
-      <!-- CHECKBOX -->
       {#if canUpdateEntry || canDeleteEntry}
         <div class="my-auto">
           <Checkbox checked={selectedEntryIds.includes(entryId)} onCheckedChange={() => onRowSelect(entryId)} />

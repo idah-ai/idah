@@ -11,7 +11,6 @@
   import type { MultipleSelectFieldBaseProps } from "@/components/app/forms/form-field.types";
   import type { LabelValue } from "@/components/app/types";
 
-  // Props
   interface Props extends MultipleSelectFieldBaseProps {
     values: Array<string | number | null>;
   }
@@ -42,12 +41,10 @@
     slotErrors,
   }: Props = $props();
 
-  // Variables
   let open: boolean = $state(false);
   let selectedChoices = $derived(choices.filter((choice) => values.includes(choice.value)));
   let allChoicesSelected = $state(false);
 
-  // Functions
   function closePopover() {
     open = !closeOnSelect;
   }

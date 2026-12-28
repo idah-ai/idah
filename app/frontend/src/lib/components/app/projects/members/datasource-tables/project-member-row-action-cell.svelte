@@ -22,18 +22,15 @@
 
   import type { DataTableCellBaseProps } from "@/components/app/datasource-table/types";
 
-  // Props
   interface Props extends DataTableCellBaseProps<ProjectMemberRecord> {
     record: ProjectMemberRecord;
   }
   let { record: projectMember, contexts = {} }: Props = $props();
 
-  // Variables
   let projectId = page.params.projectId as string;
   let canManageMember: boolean = $state(false);
   let canResendInvitation: boolean = $state(false);
 
-  // Lifecycle
   onMount(async () => {
     const currentAccount = $authStatus.authContext;
     const effectiveRank = currentAccount ? await currentAccount.effectiveProjectRank(projectMember.project_id) : null;
@@ -46,7 +43,6 @@
     canResendInvitation = canManageMember && !joinedAt;
   });
 
-  // Functions
   async function confirmRemoveProjectMember(): Promise<void> {
     await showConfirmModal({
       title: "Remove Member",
@@ -59,7 +55,6 @@
         try {
           await projectMembersBackendDataSource.delete(projectMember.id, { showErrorToast: false });
 
-          // Delete entries cache
           clearCache(resourcePath(entriesBasePath, null, undefined));
 
           $refetches.projectMembers.list = new Date();

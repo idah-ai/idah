@@ -107,7 +107,6 @@ export const datasetsBackendDataSource = createBackendDataSource<DatasetRecord, 
       return body.meta;
     },
     async duplicate(id: string, payload?: Hash, options?: DataSourceOptions): Promise<RecordResponse<DatasetRecord>> {
-      // Cache Management
       const cacheIndexKey = resourcePath(datasetBasePath, null, undefined);
       clearCache(cacheIndexKey);
 

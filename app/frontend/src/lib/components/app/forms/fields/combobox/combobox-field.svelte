@@ -13,7 +13,6 @@
   import type { SingleSelectDataSourceFieldBaseProps } from "@/components/app/forms/form-field.types";
   import type { LabelValue } from "@/utils/types";
 
-  // Props
   interface Props extends SingleSelectDataSourceFieldBaseProps<T> {
     value: string | number | null;
     additionalChoices?: LabelValue<string | number>[];
@@ -51,7 +50,6 @@
     slotErrors,
   }: Props = $props();
 
-  // Variables
   let filtering = $state(false);
   let filteredChoices = $state<LabelValue<string | number>[]>([]);
   // Seed from `value` so the clear (X) reflects the seeded/displayed text on mount, not only typing.
@@ -62,7 +60,6 @@
   // Convert external value to string for bits-ui controlled value
   let comboboxValue = $derived(value != null ? String(value) : undefined);
 
-  // Functions
   async function filterChoices(searchVal: string) {
     filtering = true;
 
@@ -159,7 +156,6 @@
     filterChoices("");
   }
 
-  // Lifecycle
   onMount(() => {
     filterChoices("");
   });

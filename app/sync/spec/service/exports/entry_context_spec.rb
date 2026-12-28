@@ -5,7 +5,6 @@ require_relative "../../../app/service/exports/entry_context"
 require_relative "../../../app/service/exports/annotation_context"
 require_relative "../../../app/service/exports/media_context"
 
-# Register the endpoints for the spec
 Api[:idah].register(
   :dataset, :annotations, :index_all
 ) do |params = {}|
@@ -50,7 +49,6 @@ RSpec.describe Exports::EntryContext do
   before do
     Api[:idah].base_url = "http://idah.test"
 
-    # Mock the login request to get a token
     stub_request(:post, "http://idah.test/iam/auth/login").
       with(
         body: { "email" => "sync@services.idah.ai", "password" => "password" }

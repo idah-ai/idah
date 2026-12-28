@@ -24,7 +24,6 @@
 
   import type { DateFieldBaseProps } from "$lib/components/ui/Forms/fields/picker/date-field.types";
 
-  // Props
   interface Props extends DateFieldBaseProps {
     value: Date | null | undefined;
   }
@@ -46,12 +45,10 @@
     slotErrors,
   }: Props = $props();
 
-  // Variables
   const df = new DateFormatter("en-US", { dateStyle });
 
   let calendarValue = $state<DateValue | undefined>();
 
-  // Functions
   function handleValueChange(date: DateValue | undefined) {
     const formattedDate = date
       ? format(df.format(date.toDate(getLocalTimeZone())), "yyyy-MM-dd")

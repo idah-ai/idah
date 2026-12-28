@@ -10,10 +10,8 @@ module Processor
         included: %w[dataset]
       )
 
-      # Check the modality of the dataset:
       modality = entry.dataset.modality
 
-      # Check if there is already a job:
       if entry.job_id
         job = jobs.find(entry.job_id)
 

@@ -73,7 +73,6 @@ export const noteFeedsBackendDataSource = createBackendDataSource(NoteFeedRecord
 
     const body = await res.json();
 
-    // Cache Management
     const cacheIndexKey = resourcePath(noteFeedBasePath, null, undefined);
     clearCache(cacheIndexKey);
 
