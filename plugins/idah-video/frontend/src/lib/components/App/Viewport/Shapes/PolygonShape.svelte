@@ -13,6 +13,7 @@
   import { showToast } from "$lib/components/ui/Toast/index.svelte";
   import PolygonHandler from "./Polygon/_PolygonHandler.svelte";
   import PolygonScaleHandler from "./Polygon/_PolygonScaleHandler.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
 
   let {
     annotation,
@@ -21,6 +22,7 @@
     cursor,
     multiDragDelta = null,
     mode = "editor",
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: {
@@ -30,6 +32,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], angle: number) => void;
   } = $props();
@@ -279,6 +282,12 @@
 />
 
 {#if pathD}
+  {#if stackHighlighted}
+    <StackHighlight>
+      <path d={pathD} fill="none" stroke-width={3} vector-effect="non-scaling-stroke" />
+    </StackHighlight>
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <path

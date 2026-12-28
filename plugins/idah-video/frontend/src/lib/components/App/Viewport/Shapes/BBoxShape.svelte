@@ -19,6 +19,7 @@
   } from "./BoundingBox/utils";
   import BBoxHandler from "./BoundingBox/_BBoxHandler.svelte";
   import DimensionLabel from "./DimensionLabel.svelte";
+  import StackHighlight from "./StackHighlight.svelte";
 
   // ── Props ──────────────────────────────────────────────────────────────
   type Props = {
@@ -28,6 +29,7 @@
     cursor?: Point;
     multiDragDelta?: Point | null;
     mode?: string;
+    stackHighlighted?: boolean;
     onClick?: (e: MouseEvent) => void;
     onEditComplete?: (points: Point[], angle: number) => void;
   };
@@ -39,6 +41,7 @@
     cursor,
     multiDragDelta = null,
     mode = "editor",
+    stackHighlighted = false,
     onClick,
     onEditComplete,
   }: Props = $props();
@@ -398,6 +401,19 @@
 </script>
 
 {#if pathD}
+  {#if stackHighlighted}
+    <StackHighlight>
+      <path
+        d={pathD}
+        fill="none"
+        stroke-width={3}
+        vector-effect="non-scaling-stroke"
+        style:transform-origin="{displayCentroid[0] * w}px {displayCentroid[1] * h}px"
+        style:transform="rotate({currentAngle()}rad)"
+      />
+    </StackHighlight>
+  {/if}
+
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- ui.annotationOpacity scales fill only — stroke stays at full opacity regardless of the slider -->
   <path
