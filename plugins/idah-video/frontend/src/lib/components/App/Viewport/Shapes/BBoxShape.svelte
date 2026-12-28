@@ -401,7 +401,6 @@
 </script>
 
 {#if pathD}
-  <!-- Dashed outline on the annotation the next Alt+Click will select -->
   {#if stackHighlighted}
     <StackHighlight>
       <path

@@ -3,8 +3,8 @@
   // StackHighlight.svelte — Shared dashed outline for stacked annotation preview
   //
   // Wraps the shape-specific SVG element in a <g> with the common highlight
-  // styling (white dashed stroke, non-scaling). Each shape component passes its
-  // specific element (path, circle, ellipse, line) as child content.
+  // styling (white dashed stroke). Each shape component passes its <path> as child
+  // content.
   // ---------------------------------------------------------------------------
   let { children }: { children?: import("svelte").Snippet } = $props();
 </script>

@@ -282,7 +282,6 @@
 />
 
 {#if pathD}
-  <!-- Dashed outline on the annotation the next Alt+Click will select -->
   {#if stackHighlighted}
     <StackHighlight>
       <path d={pathD} fill="none" stroke-width={3} vector-effect="non-scaling-stroke" />
