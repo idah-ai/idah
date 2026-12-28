@@ -4,27 +4,39 @@ module EntryStats
   module Recompute
     StatKeyConflictError = Class.new(StandardError)
 
-    # Recomputes and persists stats for the given entry.
+    # Recomputes and persists every stat for the given entry.
+    #
+    # The entry is locked FOR NO KEY UPDATE before it is read, so a concurrent
+    # annotation save (which holds the entry through the cascade trigger) can't
+    # have its label_config_issue.* keys overwritten by this recompute: the
+    # recompute waits for the save, then reads the saved state.
     #
     # 1. Collects core stats via CoreStats.call.
     # 2. Collects plugin stats if a generator is registered for the entry's modality.
     #    Plugin errors are caught and logged; core stats are always persisted.
     # 3. Persists all stats atomically (delete-then-insert in one transaction).
     #
-    # @param entry [Entry::Record] entry with dataset, project, and annotations preloaded
-    def self.call(entry)
-      stats = EntryStats::CoreStats.call(entry)
+    # @param entry_id [String] the entry to recompute
+    def self.call(entry_id)
+      repo = Entry::Repository.new(Verse::Auth::Context[:system])
 
-      begin
-        collect_plugin_stats(entry, stats)
-      rescue StandardError => e
-        Verse.logger.error(
-          "[EntryStats] Plugin generator for modality '#{entry.dataset.modality}' " \
-          "failed: #{e.message}\n#{e.backtrace.first(5).join("\n")}"
-        )
+      repo.transaction do
+        repo.lock_for_stats!(entry_id)
+        entry = repo.find!(entry_id, included: [:dataset, :annotations])
+
+        stats = EntryStats::CoreStats.call(entry)
+
+        begin
+          collect_plugin_stats(entry, stats)
+        rescue StandardError => e
+          Verse.logger.error(
+            "[EntryStats] Plugin generator for modality '#{entry.dataset.modality}' " \
+            "failed: #{e.message}\n#{e.backtrace.first(5).join("\n")}"
+          )
+        end
+
+        persist(entry_id, stats)
       end
-
-      persist(entry.id, stats)
     end
 
     # Builds the emit lambda, calls the registered generator, and merges plugin stats
@@ -70,20 +82,6 @@ module EntryStats
         repo.delete_by_entry_id(entry_id)
         repo.bulk_upsert(entry_id, stats)
       end
-    end
-
-    # Computes and persists ONLY the orphan_category.count stat for the given entry.
-    # Used for pending/in-progress entries when a category is removed from the
-    # labeling configuration — we want to track orphan categories without writing
-    # annotation/category/shape stats (which could go stale before submit).
-    #
-    # Single-key upsert only — no delete needed, no race.
-    #
-    # @param entry [Entry::Record] entry with dataset, project, and annotations preloaded
-    def self.orphan_only(entry)
-      stats = EntryStats::CoreStats.call(entry)
-      repo = EntryStat::Repository.new(nil)
-      repo.bulk_upsert(entry.id, { "orphan_category.count" => stats["orphan_category.count"] })
     end
   end
 end

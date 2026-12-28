@@ -142,6 +142,22 @@ RSpec.describe Log::Service, database: true do
       expect(log.dataset_id).to eq dataset_id
       expect(log.entry_id).to eq resource_id
     end
+
+    it "stores the metadata column" do
+      attributes.merge!(
+        resource_service: "dataset",
+        resource_type: "label_config_versions",
+        resource_id: UUIDv7.generate,
+        organization_id: 1,
+        project_id: UUIDv7.generate,
+        dataset_id: UUIDv7.generate,
+        metadata: { version: 2, via: "save", previous_version: 1 }
+      )
+
+      log = subject.create(attributes)
+
+      expect(log.metadata).to eq(version: 2, via: "save", previous_version: 1)
+    end
   end
 
   describe "#show" do

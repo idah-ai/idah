@@ -256,6 +256,58 @@ module Entry
       end
     end
 
+    # True when a live annotation of the entry is invalid: checked against the
+    # dataset's current version with errors. Parses "true"/"false" the way
+    # `orphan_categories` does.
+    custom_filter :has_invalid_annotation do |collection, value|
+      present = value.to_s.downcase == "true"
+
+      invalid_exists = <<-SQL
+        EXISTS (
+          SELECT 1 FROM annotations a
+          JOIN datasets d ON d.id = a.dataset_id
+          WHERE a.entry_id = entries.id
+            AND a.deleted_at IS NULL
+            AND a.label_config_checked_version_id = d.label_config_version_id
+            AND a.label_config_has_errors = true
+        )
+      SQL
+
+      if present
+        collection.where(Sequel.lit(invalid_exists))
+      else
+        collection.where(Sequel.lit("NOT (#{invalid_exists})"))
+      end
+    end
+
+    # Lock the given entries FOR NO KEY UPDATE in id order. The sweep locks a
+    # batch's entries before writing, so it never holds the dataset row while
+    # waiting for an entry a save holds (which would deadlock with the save).
+    def lock_for_sweep(entry_ids)
+      with_db_mode :rw do
+        table.where(id: entry_ids).order(:id).for_no_key_update.select(:id).all
+      end
+    end
+
+    # Lock one entry FOR NO KEY UPDATE before the full stats recompute reads it,
+    # so a concurrent annotation save can't have its issue keys overwritten.
+    def lock_for_stats!(entry_id)
+      with_db_mode :rw do
+        table.where(id: entry_id).for_no_key_update.select(:id).first
+      end
+    end
+
+    # Lock the rows a cascading delete will remove, in id order, so a delete
+    # takes locks bottom-up (annotation -> entry -> dataset -> project) like a
+    # save and a sweep batch, and can't deadlock with either. `conditions`
+    # selects the rows (by entry, dataset or project); `scope` is the delete
+    # scope.
+    def lock_for_delete(conditions, scope: scoped(:delete))
+      with_db_mode :rw do
+        scope.where(conditions).order(self.class.primary_key).for_update.select(self.class.primary_key).all
+      end
+    end
+
     def scoped(action)
       auth_context.can!(action, self.class.resource) do |scope|
         scope.all? { table }

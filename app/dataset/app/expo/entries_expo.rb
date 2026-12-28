@@ -106,6 +106,7 @@ class EntriesExpo < BaseExpo
                       :delivery_date__gte,
                       :delivery_date__lte,
                       :orphan_categories,
+                      :has_invalid_annotation,
                       :category_count
     end
     create do

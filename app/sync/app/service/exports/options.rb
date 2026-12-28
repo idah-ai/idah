@@ -2,7 +2,7 @@
 
 module Exports
   # The options an exporter declares beside the general ones every export has
-  # (`include_medias`, `completed_entries`).
+  # (`include_medias`, `completed_entries`, `invalid_annotations`).
   #
   # An exporter declares them as the Verse::Schema returned by its `options`
   # method. Each field is shown in the export dialog, so it carries display
@@ -21,7 +21,7 @@ module Exports
   module Options
     extend self
 
-    GENERAL = %i[include_medias completed_entries].freeze
+    GENERAL = %i[include_medias completed_entries invalid_annotations].freeze
 
     # Field types the export dialog can show, by the name it knows them by.
     TYPES = {

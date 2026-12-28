@@ -32,6 +32,8 @@ export interface IDatasetInfo {
   id: string;
   name: string;
   modality: string;
+  /** The label-config version the dataset points at, as loaded by the tool. */
+  label_config_version_id?: string | null;
 }
 
 // ─── Project info ─────────────────────────────────────────────────────────
@@ -371,6 +373,19 @@ export interface IAnnotationValue {
  * - `ShapeArgs`  – the `shape_args` JSONB column (polygon, bbox, …)
  * - `Properties` – the `properties` JSONB column (property values, …)
  */
+/** Severity of a stored label-configuration check issue. */
+export type ILabelConfigIssueSeverity = "error" | "warning";
+
+/**
+ * One issue the server stored for an annotation (see `AnnotationValidator`).
+ * `code` is one of the fixed issue codes, `path` locates it (e.g. `properties.foo`).
+ */
+export interface ILabelConfigIssue {
+  code: string;
+  severity: ILabelConfigIssueSeverity;
+  path?: string;
+}
+
 export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properties = Record<string, unknown>> {
   id: string;
 
@@ -411,6 +426,17 @@ export interface IAnnotationRecord<ShapeArgs = Record<string, unknown>, Properti
 
   /** Server-set version, bumped on every write. Absent on locally-built records until the next sync. */
   version?: number;
+
+  // ── Label configuration check (written by the server, read-only here) ──
+
+  /** The version this annotation last passed (its own stamp). */
+  label_config_version_id?: string | null;
+  /** The version the stored issues were computed against. */
+  label_config_checked_version_id?: string | null;
+  /** The issues the server stored for this annotation (errors and warnings). */
+  label_config_issues?: ILabelConfigIssue[] | null;
+  /** Whether the stored issues contain an error. */
+  label_config_has_errors?: boolean | null;
 
   /** Allow extensibility. */
   [key: string]: unknown;
@@ -509,6 +535,20 @@ export interface IAnnotationChange {
   changed_at: number;
   /** Diff payload: [op, path, old, new] entries. Only set when `fields` includes "changes". */
   changes?: ["+" | "-" | "~", string, unknown, unknown][];
+  /**
+   * The label-config versions this row's `changes` reference, keyed by version
+   * id, resolved to their number, owner and (for a template version) the
+   * template's name. A version that no longer exists is absent. Present when
+   * `fields` includes "label_config_versions".
+   */
+  label_config_versions?: Record<string, ILabelConfigVersionLabel> | null;
+}
+
+/** One resolved label-config version referenced by a history row. */
+export interface ILabelConfigVersionLabel {
+  version: number;
+  owner: "template" | "dataset";
+  template_name: string | null;
 }
 
 /**
@@ -547,7 +587,8 @@ export type IAnnotationChangeField =
   | "op"
   | "version"
   | "changed_at"
-  | "changes";
+  | "changes"
+  | "label_config_versions";
 
 export interface IChangesResult {
   items: IAnnotationChange[];
@@ -1085,6 +1126,9 @@ export interface IStatEntry {
   unitHeader?: string;
   /** Optional explicit row label; falls back to a humanized key remainder. */
   label?: string;
+  /** Optional ordering within the section; rows with an `order` sort by it
+   *  (then by key), rows without one sort after them by key. */
+  order?: number;
   /** Optional badges rendered next to the row label. */
   tags?: IStatTag[];
 }

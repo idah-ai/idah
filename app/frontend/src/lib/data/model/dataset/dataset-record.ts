@@ -7,6 +7,7 @@ import { getDeliveryStatusBadge, isOverdue, type DeliveryStatusBadgeProps } from
 import { showErrorToast } from "@/utils/error/error.toasts";
 
 import { EntryRecord } from "@/data/model/dataset/entries/record";
+import { LabelConfigVersionRecord } from "@/data/model/dataset/label-config-version/record";
 import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
 
 import type { DataSourceOptions } from "@/data/DataSource";
@@ -37,8 +38,36 @@ export class DatasetRecord extends Record {
   @field() public created_at!: string;
   @field() public delivery_date!: string | null;
 
+  /** The version the dataset points at, and a counter bumped on every move. */
+  @field() public readonly label_config_version_id!: string;
+  @field() public readonly label_config_generation!: number;
+
+  /** Computed from the version the dataset points at. */
+  @field() public readonly label_config_version_number!: number | null;
+  @field() public readonly label_config_version_owner!: "template" | "dataset" | null;
+  @field() public readonly label_config_schema_errors!: Array<string>;
+  @field() public readonly label_config_newer_version_available!: boolean;
+
+  /** Live valid / invalid / unchecked annotation counts (GET /datasets/:id only). */
+  @field() public readonly label_config_valid_count!: number | null;
+  @field() public readonly label_config_invalid_count!: number | null;
+  @field() public readonly label_config_unchecked_count!: number | null;
+
+  /** Input-only: the version a save is based on (optimistic save). Reads null. */
+  @field() public base_version_id!: string | null;
+  /** Input-only: point the dataset at this template's latest version. Reads null. */
+  @field() public label_config_template_id!: string | null;
+  /** Input-only: Save as template copies this dataset's current config. Reads null. */
+  @field() public source_dataset_id!: string | null;
+
   @relationship() public project!: ProjectRecord;
   @relationship() public entries!: EntryRecord[];
+  @relationship() public label_config_version!: LabelConfigVersionRecord;
+
+  /** Whether the dataset's current config fails the schema (so it can't spread). */
+  public get labelConfigInvalid(): boolean {
+    return (this.label_config_schema_errors?.length ?? 0) > 0;
+  }
 
   public get formattedDeliveryDate(): string | null {
     return this.delivery_date ? format(parseISO(this.delivery_date), "MMM dd, yyyy") : null;

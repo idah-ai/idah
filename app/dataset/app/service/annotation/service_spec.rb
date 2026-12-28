@@ -796,6 +796,39 @@ RSpec.describe Annotation::Service, database: true do
       end
     end
 
+    describe "write responses carry the dataset's current version" do
+      let!(:annotation_id) { repo.create(attributes) }
+
+      it "sets dataset_label_config_version_id on create" do
+        record = deserialize(
+          {
+            data: {
+              type: "dataset:annotations",
+              attributes:,
+              relationships: { entry: { data: { type: "dataset:entries", id: entry_id } } }
+            }
+          }
+        )
+
+        annotation = subject.create(record)
+        expect(annotation.dataset_label_config_version_id)
+          .to eq(dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+
+      it "sets dataset_label_config_version_id on update" do
+        updated = subject.update(
+          deserialize(data: { type: "annotations", id: annotation_id, attributes: { category: "dog" } })
+        )
+        expect(updated.dataset_label_config_version_id)
+          .to eq(dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+
+      it "returns dataset_label_config_version_id from write_shapes" do
+        result = subject.write_shapes(annotation_id, [{ key: "tile-0x0", value: { rle: "A" } }])
+        expect(result).to eq(dataset_label_config_version_id: dataset_repo.find!(dataset_id).label_config_version_id)
+      end
+    end
+
     describe "#show with annotation_shape aggregation" do
       let!(:annotation_id) { repo.create(attributes) }
 
@@ -1210,6 +1243,29 @@ RSpec.describe Annotation::Service, database: true do
           ["~", "category", "cat", "dog"],
           ["~", "properties.label", "cat", "dog"]
         )
+      end
+
+      it "replaces the properties hash on update, so a key left out is removed and recorded as a removal" do
+        # The write carries the whole hash, not a patch: a key the client leaves
+        # out must be gone from the stored row, and the history must show it as a
+        # removal (the editor relies on this to drop stale values).
+        id = subject.annotations.create(attributes.merge(properties: { "label" => "cat", "color" => "red" }))
+
+        subject.update(
+          deserialize(
+            data: {
+              type: "annotations",
+              id: id,
+              attributes: { properties: { "label" => "cat" } }
+            }
+          )
+        )
+
+        stored = subject.annotations.client { |db| db[:annotations].where(id: id).get(:properties) }
+        expect(JSON.parse(stored.to_json)).to eq({ "label" => "cat" })
+
+        rows = history_rows(id)
+        expect(rows.last.changes).to contain_exactly(["-", "properties.color", "red", nil])
       end
 
       it "Repository#update! records a version + history row through the overridden update" do

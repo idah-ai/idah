@@ -191,6 +191,10 @@ module Entry
         end
 
         dataset_id = entry.dataset_id
+        # Lock the rows the cascade will delete, bottom-up (annotation -> entry),
+        # so a delete can't deadlock with a save or a sweep batch.
+        annotations.lock_for_delete({ entry_id: id })
+        entries.lock_for_delete({ id: id })
         entries.delete!(id)
         system_datasets_repo.update_progress!(dataset_id)
       end
@@ -416,10 +420,14 @@ module Entry
                       entry_id: entry_id,
                       created_at: now,
                       updated_at: now,
-                    }
+                    },
+                    update_stats: false
                   )
                 }
               end
+              # Refresh the new entry's issue stats once, after its last copy,
+              # instead of once per copied annotation.
+              annotations.refresh_issue_stats(entry_id)
             end
           end
         rescue StandardError => e

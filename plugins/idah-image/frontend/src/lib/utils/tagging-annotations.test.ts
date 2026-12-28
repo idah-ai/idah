@@ -3,9 +3,8 @@
 // ---------------------------------------------------------------------------
 import { describe, it, expect } from "vitest";
 
-import { findEntryRootAnnotation, resolveEntryRoot, isTaggingValueComplete } from "./tagging-annotations";
+import { findEntryRootAnnotation, resolveEntryRoot } from "./tagging-annotations";
 import type { IImageAnnotationRecord } from "$lib/types";
-import type { IConfigProperty } from "$idah/v2/types";
 
 function rootRecord(category?: string, id = "root-001"): IImageAnnotationRecord {
   return {
@@ -53,31 +52,5 @@ describe("resolveEntryRoot", () => {
   it("does nothing when none exists and no category is provided", () => {
     const res = resolveEntryRoot([], {});
     expect(res.action).toBe("none");
-  });
-});
-
-describe("isTaggingValueComplete", () => {
-  const required: IConfigProperty[] = [
-    { id: "label", required: true, type: "text", format: {} } as IConfigProperty,
-  ];
-  const optional: IConfigProperty[] = [
-    { id: "label", required: false, type: "text", format: {} } as IConfigProperty,
-  ];
-
-  it("is true when no required properties exist", () => {
-    expect(isTaggingValueComplete({ category: "a" }, [])).toBe(true);
-  });
-
-  it("is true when all required properties are filled", () => {
-    expect(isTaggingValueComplete({ category: "a", properties: { label: "x" } }, required)).toBe(true);
-  });
-
-  it("is false when a required property is missing", () => {
-    expect(isTaggingValueComplete({ category: "a", properties: {} }, required)).toBe(false);
-    expect(isTaggingValueComplete({ category: "a" }, required)).toBe(false);
-  });
-
-  it("ignores optional properties", () => {
-    expect(isTaggingValueComplete({ category: "a" }, optional)).toBe(true);
   });
 });

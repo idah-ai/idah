@@ -4,6 +4,7 @@
   import * as Item from "$lib/components/ui/Item/index"
   import * as HoverCard from "$lib/components/ui/HoverCard/index"
 
+  import AnnotationIssues from "$lib/components/App/Error/_AnnotationIssues.svelte";
   import AnnotationLabelNotFound from "$lib/components/App/Error/AnnotationLabelNotFound.svelte";
   import CategoryAction from "$lib/components/App/CategorySelector/Category/_CategoryAction.svelte";
   import ShapeIcon from "$lib/components/App/SelectionPanel/_ShapeIcon.svelte";
@@ -26,6 +27,13 @@
 	const config = $derived(getDriver().config);
 	const category = $derived(categoryForShape(config, shapeType, annotation.category));
 	const isOrphan = $derived(category === undefined);
+	// The card is the "Annotation errors" card, so it only shows the errors.
+	const hasErrorIssues = $derived(
+		(annotation.label_config_issues ?? []).some((issue) => issue.severity === "error"),
+	);
+	// Any stored error flags the row, not just an unknown category; an orphan not
+	// yet swept still highlights (the client-side check).
+	const hasErrors = $derived(annotation.label_config_has_errors === true || isOrphan);
 	const categoryColor = $derived(category?.color ?? null);
 	// `{label}-{idLastPart}`, the same naming as the History cards, so
 	// same-category annotations can be told apart and matched to their history.
@@ -37,13 +45,13 @@
 
 {#snippet AnnotationListItem()}
 	<Item.Root size="sm" class={cn("border border-border cursor-pointer min-h-16",
-		isOrphan ?
+		hasErrors ?
 			"bg-destructive/5 border-destructive/50 hover:bg-destructive/10 hover:border-destructive text-destructive" :
 			"hover:bg-primary/10 hover:border-primary")
 		}
 		onclick={() => selection.selectAnnotation(annotation)}>
 		<Item.Media variant="icon">
-			{#if isOrphan}
+			{#if hasErrors}
 				<CircleAlertIcon class="size-5 fill-destructive text-primary-foreground" />
 			{:else}
 				<ShapeIcon {shapeType} color={categoryColor} />
@@ -90,12 +98,16 @@
 		</HoverCard.Trigger>
 
 		<HoverCard.Content align="center" side="left">
-			<AnnotationLabelNotFound displayName={parentLabel} />
+			{#if hasErrorIssues}
+				<AnnotationIssues annotations={[annotation]} errorsOnly />
+			{:else}
+				<AnnotationLabelNotFound displayName={parentLabel} />
+			{/if}
 		</HoverCard.Content>
 	</HoverCard.Root>
 {/snippet}
 
-{#if isOrphan}
+{#if hasErrors}
 	{@render HoverableAnnotationListItem()}
 	{:else}
 	{@render AnnotationListItem()}

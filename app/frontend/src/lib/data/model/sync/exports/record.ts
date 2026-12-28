@@ -47,10 +47,21 @@ export const ExportsBackendDataSource = createBackendDataSource(ExportRecord, ex
     exporter: string;
     includeMedias: string;
     completedEntries: boolean;
+    /** How invalid annotations are exported: include, exclude or exclude_entries. */
+    invalidAnnotations?: string;
     /** The format's own options (see `ExportFormat.options`). */
     options?: ExportOptionValues;
   }) => {
-    const { projectId, datasetIds, exporter, includeMedias, completedEntries, entryIds, options = {} } = params;
+    const {
+      projectId,
+      datasetIds,
+      exporter,
+      includeMedias,
+      completedEntries,
+      invalidAnnotations,
+      entryIds,
+      options = {},
+    } = params;
     const res = await fetch(`${exportsBasePath}/export`, {
       method: "POST",
       body: JSON.stringify({
@@ -62,6 +73,7 @@ export const ExportsBackendDataSource = createBackendDataSource(ExportRecord, ex
           ...options,
           include_medias: includeMedias,
           completed_entries: completedEntries,
+          ...(invalidAnnotations ? { invalid_annotations: invalidAnnotations } : {}),
         },
       }),
       headers: { "Content-Type": "application/vnd.api+json" },

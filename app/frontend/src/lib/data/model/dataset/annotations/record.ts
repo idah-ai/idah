@@ -2,6 +2,7 @@ import { field, Record, RecordFactory, relationship, type } from "@/data/model/R
 import { createBackendDataSource, resourcePath } from "@/data/BackendDataSource";
 import { parseSingleElementError, parseSingleElementReturn } from "@/data/model/json_api";
 import type { EntryRecord } from "@/data/model/dataset/entries/record";
+import type { ILabelConfigIssue } from "@/plugin/v2/types";
 
 @type("dataset:annotations")
 export class AnnotationRecord extends Record {
@@ -21,6 +22,12 @@ export class AnnotationRecord extends Record {
   @field() public metadata!: { [key: string]: unknown };
 
   @field() public version!: number;
+
+  // Label configuration check — written by the server, read-only here.
+  @field() public label_config_version_id!: string | null;
+  @field() public label_config_checked_version_id!: string | null;
+  @field() public label_config_issues!: ILabelConfigIssue[] | null;
+  @field() public label_config_has_errors!: boolean | null;
 
   @relationship() public entry!: EntryRecord;
 }

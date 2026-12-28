@@ -32,7 +32,7 @@ module Exports
         size = @dataset_ids.size
 
         @dataset_ids.each_with_index do |id, idx|
-          yielder << DatasetContext.new(id, @entry_ids)
+          yielder << DatasetContext.new(id, @entry_ids, @options)
 
           @job.update_progress((idx + 1.0) / size)
         end

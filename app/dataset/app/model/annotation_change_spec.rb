@@ -106,4 +106,68 @@ RSpec.describe AnnotationChange::Repository, database: true do
       expect { subject.scoped(:update).first }.to raise_error(Verse::Error::Unauthorized)
     end
   end
+
+  describe "label_config_versions" do
+    let(:system_changes) { described_class.new(system_context) }
+
+    def insert_change(annotation_id, changes)
+      id = UUIDv7.generate
+      subject.client do |db|
+        db[:annotation_changes].insert(
+          id:,
+          annotation_id:,
+          entry_id:,
+          project_id:,
+          op: "updated",
+          version: 2,
+          changes: Sequel.pg_jsonb(changes),
+          changed_at: Time.now.utc
+        )
+      end
+      id
+    end
+
+    it "resolves a label_config_version_id change to the versions' numbers, owners and template names" do
+      template_id = LabelConfigTemplate::Repository.new(system_context).create(
+        organization_id: 1,
+        name: "Vehicles",
+        modality: "image_labeling",
+        labeling_configuration: {},
+        created_by_id: 1,
+        updated_by_id: 1
+      ).to_i
+      template_version_id = LabelConfigVersion::Service.new(system_context).create_template_version(
+        template_id, { "tool" => { "values" => [], "properties" => [] } }
+      )
+      dataset_version_id = dataset_repo.find!(dataset_id).label_config_version_id
+
+      change_id = insert_change(
+        create_annotation,
+        [["~", "label_config_version_id", dataset_version_id, template_version_id]]
+      )
+
+      labels = system_changes.find!(change_id).label_config_versions
+      expect(labels[template_version_id]).to eq(
+        "version" => 1, "owner" => "template", "template_name" => "Vehicles"
+      )
+      expect(labels[dataset_version_id]).to eq(
+        "version" => 1, "owner" => "dataset", "template_name" => nil
+      )
+    end
+
+    it "leaves out a version that no longer exists" do
+      change_id = insert_change(create_annotation, [["~", "label_config_version_id", nil, UUIDv7.generate]])
+
+      expect(system_changes.find!(change_id).label_config_versions).to eq({})
+    end
+
+    it "resolves every record of a page" do
+      dataset_version_id = dataset_repo.find!(dataset_id).label_config_version_id
+      first = insert_change(create_annotation, [["~", "label_config_version_id", nil, dataset_version_id]])
+      second = insert_change(create_annotation, [["~", "label_config_version_id", nil, dataset_version_id]])
+
+      records = system_changes.index({ id__in: [first, second] })
+      expect(records.map { |record| record.label_config_versions.keys }).to all(eq([dataset_version_id]))
+    end
+  end
 end

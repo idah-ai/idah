@@ -1,5 +1,10 @@
 export interface DatasetStatsSyncContext {
-  start: () => void;
+  /**
+   * Start polling the dataset's `syncing_stats` until the sweep ends. `onSweepEnd`
+   * (optional) runs once, when it does — e.g. to reload the dataset-level counts
+   * without touching the editor.
+   */
+  start: (onSweepEnd?: () => void) => void;
 }
 
 export const datasetStatsSyncContext = Symbol("dataset-stats-sync");

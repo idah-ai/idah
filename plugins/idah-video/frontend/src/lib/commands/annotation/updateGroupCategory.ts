@@ -13,6 +13,8 @@ import type { IIdahDriverV2 } from "$idah/v2/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
+import { getDriver } from "$lib/state/driver.svelte";
+import { cleanProperties } from "$lib/utils/clean-properties";
 
 export const command = {
   name: "idah-video:annotation.update-group-category",
@@ -48,27 +50,42 @@ export function register(driver: IIdahDriverV2): void {
       if (groupAnnotations.length === 0) return noopAction(command);
 
       // Snapshot old values
-      const snapshots: Array<{ annotation: AnnotationItem; oldCategory?: string }> = groupAnnotations.map((ann) => ({
+      const snapshots: Array<{
+        annotation: AnnotationItem;
+        oldCategory?: string;
+        oldProperties?: Record<string, unknown>;
+      }> = groupAnnotations.map((ann) => ({
         annotation: ann,
         oldCategory: ann.category as string | undefined,
+        oldProperties: ann.properties,
       }));
 
       return {
         command: { ...command },
         async do() {
           for (const { annotation } of snapshots) {
+            // Drop the values the new category hides or no longer defines, the
+            // same cleaning the single-annotation category change does.
+            const { properties } = cleanProperties(
+              getDriver(),
+              annotation.shape_type,
+              props.categoryIdToBeUpdate,
+              annotation.properties ?? {},
+            );
             await data.annotations!.update({
               ...annotation,
               category: props.categoryIdToBeUpdate,
+              properties,
             });
           }
         },
         async undo() {
           if (!data.annotations) return;
-          for (const { annotation, oldCategory } of snapshots) {
+          for (const { annotation, oldCategory, oldProperties } of snapshots) {
             await data.annotations!.update({
               ...annotation,
               ...(oldCategory ? { category: oldCategory } : {}),
+              ...(oldProperties ? { properties: oldProperties } : {}),
             });
           }
         },

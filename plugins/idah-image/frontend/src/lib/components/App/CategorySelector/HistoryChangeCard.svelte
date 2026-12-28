@@ -7,6 +7,8 @@
   import { ChevronDownIcon } from "@lucide/svelte";
   import { diffLines, MAX_LINES, type ChangeEntry, type DiffLine } from "$lib/utils/diff-lines";
 
+  import type { ILabelConfigVersionLabel } from "$idah/v2/types";
+
   interface Props {
     change: {
       id: string;
@@ -16,6 +18,8 @@
       op: "baseline" | "created" | "updated" | "deleted" | "restored";
       version: number;
       changed_at: number;
+      /** Resolved label-config versions, to label `label_config_version_id` changes. */
+      label_config_versions?: { [id: string]: ILabelConfigVersionLabel } | null;
     };
     /** Category label and colour for the annotation (from driver.config / tombstone). */
     categoryLabel: string;
@@ -59,7 +63,12 @@
   let showFullValues = $state(false);
   // Built only when opened; recomputed only if the row, showAll or showFullValues changes.
   let lines: DiffLine[] = $derived(
-    open ? diffLines(diff ?? [], showAll ? Infinity : MAX_LINES, { fullValues: showFullValues }) : [],
+    open
+      ? diffLines(diff ?? [], showAll ? Infinity : MAX_LINES, {
+          fullValues: showFullValues,
+          versions: change.label_config_versions ?? null,
+        })
+      : [],
   );
 
   const shortId = $derived(change.annotation_id.slice(0, 8));

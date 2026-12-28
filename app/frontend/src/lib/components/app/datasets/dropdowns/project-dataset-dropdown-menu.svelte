@@ -110,7 +110,13 @@
     return await datasetsBackendDataSource.get(datasetId, {
       fields: {
         [ProjectRecord.type]: ["id"],
-        [DatasetRecord.type]: ["name", "modality", "entries_total_count", "delivery_date"],
+        [DatasetRecord.type]: [
+          "name",
+          "modality",
+          "entries_total_count",
+          "delivery_date",
+          "label_config_schema_errors",
+        ],
       },
       included: ["project"],
       noCache: true,
@@ -167,6 +173,7 @@
     modality={datasetRecord.modality}
     {datasetEntryRecords}
     duplicatingEntriesTotalCount={datasetRecord.entries_total_count}
+    configInvalid={datasetRecord.labelConfigInvalid}
     bind:open={openDuplicateDatasetFormModal}
   />
 {/if}

@@ -3,7 +3,6 @@
 // ---------------------------------------------------------------------------
 
 import type { IConfig } from "$idah/v2/types";
-import type { IImageAnnotationRecord } from "$lib/types";
 
 /** Format a category path like "vehicles/car" into a human-readable label like "Vehicles / Car". */
 export function categoryValueToLabel(value?: string, replaceLabel?: string): string {
@@ -23,9 +22,4 @@ export function categoryForShape(
   id: string | undefined,
 ) {
   return config[shapeType]?.values.find((value) => value.id === id);
-}
-
-/** Return total of orphan annotations */
-export function countOrphanAnnotations(annotations: IImageAnnotationRecord[], config: IConfig): number {
-  return annotations.filter((ann) => !ann.deleted_at && !categoryForShape(config, ann.shape_type, ann.category)).length;
 }

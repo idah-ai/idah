@@ -70,6 +70,8 @@ jobs:
           filters: |
             plugins:
               - added|modified: 'plugins/**'
+              # The plugin unit tests read the shared label-config cases.
+              - 'common/data/label_config_*.json'
 
   plugin-ci:
     name: Plugin ${{ matrix.plugin }}

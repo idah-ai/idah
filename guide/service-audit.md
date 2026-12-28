@@ -114,6 +114,10 @@ The Audit Service subscribes to **all resource events** published by IAM, Datase
 | `dataset:entries:assigned` | `assigned` | `actor_account_id`, `organization_id`, `project_id`, `dataset_id`, `entry_id` |
 | `dataset:entries:unassigned` | `unassigned` | `actor_account_id`, `organization_id`, `project_id`, `dataset_id`, `entry_id` |
 | `dataset:entries:submitted` | `submitted` | `actor_account_id`, `organization_id`, `project_id`, `dataset_id`, `entry_id` |
+| `dataset:label_config_versions:created` | `created` | `actor_account_id`, `organization_id`, `project_id`, `dataset_id` (a dataset version) or `organization_id` (a template version) |
+| `dataset:label_config_versions:applied` | `applied` | `actor_account_id`, `organization_id`, `project_id`, `dataset_id` |
+
+The label config version events store the version number, the template's id and name (a template-owned version), the previous version and how the pointer moved (`via`) in the log's `metadata` column. One row per event; they are never aggregated.
 
 ### Media Service Events
 

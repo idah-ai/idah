@@ -21,6 +21,7 @@
   import { sidebarTabs } from "$lib/state/sidebar-tabs.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import { cn } from "$lib/utils";
+  import { categoryForShape } from "$lib/utils/annotation";
   import { resolveAnnotationColor } from "$lib/utils/color";
 
   import type { TrackData } from "$lib/components/App/Timeline/types";
@@ -35,8 +36,8 @@
   const { id, title, subtitle, items } = $derived(track);
   const firstAnnotation = $derived(items[0].rawData);
   const shapeType = $derived(firstAnnotation.shape_type ?? "");
-  const config = $derived(getDriver().config[shapeType]);
-  const category = $derived(config.values.find((v) => v.id === firstAnnotation.category));
+  const config = $derived(getDriver().config);
+  const category = $derived(categoryForShape(config, shapeType, firstAnnotation.category));
   const foundCategory = $derived(category !== undefined);
   const color = $derived.by(() => {
     const ann = firstAnnotation;

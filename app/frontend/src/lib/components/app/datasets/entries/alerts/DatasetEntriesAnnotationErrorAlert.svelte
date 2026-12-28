@@ -5,7 +5,7 @@
   import CheckboxField from "@/components/app/forms/fields/input/checkbox-field.svelte";
 
   import { pluralizeUnit } from "@/utils/unit";
-  import { entriesBackendDataSource, EntryRecord } from "@/data/model/dataset/entries/record";
+  import { datasetsBackendDataSource } from "@/data/model/dataset/dataset-record";
   import type { Resource } from "@/security/types";
 
   interface Props {
@@ -17,42 +17,54 @@
 
   const resource: Resource = "dataset:entries";
 
-  async function getTotalErrorEntries(): Promise<number> {
-    const res = await entriesBackendDataSource.list({
-      fields: {
-        [EntryRecord.type]: ["id"],
-      },
-      filters: {
-        dataset_id: datasetId,
-        orphan_categories: true,
-      },
-      count: true,
-      pagination: { page: 1, itemsPerPage: 1 },
-      noCache: true,
-    });
+  interface Counts {
+    invalid: number;
+    unchecked: number;
+    syncing: boolean;
+  }
 
-    return res.meta?.count ?? 0;
+  /**
+   * Read the dataset's live annotation counts from `GET /datasets/:id` (one
+   * indexed count over the annotation columns), so a config move shows at once.
+   * `unchecked` is only meaningful while a sweep runs (`syncing_stats`).
+   */
+  async function getCounts(): Promise<Counts> {
+    const res = await datasetsBackendDataSource.get(datasetId, { noCache: true });
+    const dataset = res.data;
+    return {
+      invalid: dataset.label_config_invalid_count ?? 0,
+      unchecked: dataset.label_config_unchecked_count ?? 0,
+      syncing: dataset.syncing_stats === true,
+    };
   }
 </script>
 
-{#await getTotalErrorEntries() then totalErrorEntries}
-  {#if totalErrorEntries > 0 || checked}
+{#await getCounts() then counts}
+  {#if counts.invalid > 0 || (counts.syncing && counts.unchecked > 0) || checked}
     <Alert.Root class="bg-destructive/10 border-destructive/50 text-destructive">
       <TriangleAlertIcon />
 
-      <Alert.Description class=" text-destructive inline-flex text-sm">
-        {#if totalErrorEntries > 0}
-          <strong>{totalErrorEntries} {pluralizeUnit(totalErrorEntries, "entry has", "entries have")}</strong>
-          <span>annotation errors.</span>
+      <Alert.Description class=" text-destructive inline-flex flex-col text-sm">
+        {#if counts.invalid > 0}
+          <span>
+            <strong>{counts.invalid} {pluralizeUnit(counts.invalid, "annotation has", "annotations have")}</strong>
+            <span>errors.</span>
+          </span>
         {:else}
-          <span>No entries currently have annotation errors.</span>
+          <span>No annotations currently have errors.</span>
+        {/if}
+        {#if counts.syncing && counts.unchecked > 0}
+          <span>
+            {counts.unchecked}
+            {pluralizeUnit(counts.unchecked, "annotation is", "annotations are")} still being checked.
+          </span>
         {/if}
       </Alert.Description>
 
       <Alert.Action class="mt-1 flex items-center gap-2">
         <CheckboxField
           checkboxClass="border-destructive data-[state=checked]:border-destructive data-[state=checked]:bg-destructive focus-visible:ring-destructive/50"
-          name="{resource}/orphan_categories"
+          name="{resource}/has_invalid_annotation"
           label="Show only entries with errors"
           {checked}
           {onCheckedChange}
@@ -67,7 +79,7 @@
       <Alert.Description>Could not load the annotation error count.</Alert.Description>
       <Alert.Action>
         <CheckboxField
-          name="{resource}/orphan_categories"
+          name="{resource}/has_invalid_annotation"
           label="Show only entries with errors"
           {checked}
           {onCheckedChange}

@@ -209,6 +209,139 @@ describe("IdbBackedAnnotationsDriverAdapter tombstones", () => {
   });
 });
 
+describe("IdbBackedAnnotationsDriverAdapter check-result merge", () => {
+  beforeEach(async () => {
+    await deleteDatabase(`idahPlugin::${PLUGIN_ID}`);
+  });
+
+  afterEach(async () => {
+    await deleteDatabase(`idahPlugin::${PLUGIN_ID}`);
+  });
+
+  async function seeded(record: IAnnotationRecord, backend: ICrudDriver<IAnnotationRecord>) {
+    const driver = IdbBackedAnnotationsDriverAdapter<IAnnotationRecord["shape_args"], IAnnotationRecord["properties"]>({
+      entryId: ENTRY_ID,
+      pluginId: PLUGIN_ID,
+      backend,
+      enqueue: () => {},
+    });
+    if (!driver) throw new Error("driver is null");
+    vi.mocked(backend.list).mockResolvedValueOnce({ data: [record] });
+    await driver.fetch();
+    return driver;
+  }
+
+  const fetchOne = async (driver: ReturnType<typeof IdbBackedAnnotationsDriverAdapter>) => {
+    const all = await driver!.fetch({ deleted: "all" });
+    return all.find((a) => a.id === "ann-1")!;
+  };
+
+  it("writes a create/update response's check fields into the cached record only", async () => {
+    const backend = makeBackend({
+      update: vi.fn().mockResolvedValue({
+        id: "ann-1",
+        label_config_version_id: "v2",
+        label_config_checked_version_id: "v2",
+        label_config_issues: [{ code: "unknown_category", severity: "error" }],
+        label_config_has_errors: true,
+        // A user field the server echoes back: must never be written from here.
+        category: "SERVER-CATEGORY",
+      }),
+    });
+    const driver = await seeded(makeRecord({ id: "ann-1", category: "vehicles/car" }), backend);
+
+    await driver.update("ann-1", { category: "vehicles/truck" });
+    await vi.waitFor(async () => expect((await fetchOne(driver)).label_config_has_errors).toBe(true));
+
+    const fresh = await fetchOne(driver);
+    expect(fresh.label_config_version_id).toBe("v2");
+    expect(fresh.label_config_checked_version_id).toBe("v2");
+    expect(fresh.label_config_issues).toEqual([{ code: "unknown_category", severity: "error" }]);
+    // The user's own field keeps the local write, not the echoed server value.
+    expect(fresh.category).toBe("vehicles/truck");
+  });
+
+  it("merges a create response's check fields", async () => {
+    const backend = makeBackend({
+      create: vi
+        .fn()
+        .mockResolvedValue({ id: "ann-1", label_config_checked_version_id: "v3", label_config_has_errors: false }),
+    });
+    const driver = await seeded(makeRecord({ id: "seed" }), backend);
+
+    await driver.create(makeRecord({ id: "ann-1" }));
+    await vi.waitFor(async () => expect((await fetchOne(driver)).label_config_checked_version_id).toBe("v3"));
+    expect((await fetchOne(driver)).label_config_has_errors).toBe(false);
+  });
+
+  it("ignores a stale response when a later update to the same annotation is queued", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    const backend = makeBackend({
+      update: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+        .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve))),
+    });
+    const driver = await seeded(makeRecord({ id: "ann-1" }), backend);
+
+    await driver.update("ann-1", { category: "a" });
+    await driver.update("ann-1", { category: "b" });
+
+    // The first (stale) response arrives after the second write was queued.
+    resolveFirst({ id: "ann-1", label_config_checked_version_id: "v1", label_config_has_errors: true });
+    resolveSecond({ id: "ann-1", label_config_checked_version_id: "v2", label_config_has_errors: false });
+
+    await vi.waitFor(async () => expect((await fetchOne(driver)).label_config_checked_version_id).toBe("v2"));
+    expect((await fetchOne(driver)).label_config_has_errors).toBe(false);
+  });
+
+  it("settles a write only after its check result is in the cache", async () => {
+    const backend = makeBackend({
+      update: vi.fn().mockResolvedValue({
+        id: "ann-1",
+        label_config_checked_version_id: "v2",
+        label_config_has_errors: false,
+      }),
+    });
+    const ops: Promise<unknown>[] = [];
+    const driver = IdbBackedAnnotationsDriverAdapter<IAnnotationRecord["shape_args"], IAnnotationRecord["properties"]>({
+      entryId: ENTRY_ID,
+      pluginId: PLUGIN_ID,
+      backend,
+      enqueue: (op) => ops.push(op),
+    });
+    if (!driver) throw new Error("driver is null");
+    vi.mocked(backend.list).mockResolvedValueOnce({
+      data: [makeRecord({ id: "ann-1", label_config_checked_version_id: "v1", label_config_has_errors: true })],
+    });
+    await driver.fetch();
+
+    await driver.update("ann-1", { category: "vehicles/truck" });
+    // The plugin reads the four `label_config_*` fields back when the queue
+    // drains (onSyncChange queued === 0). The enqueued op must not settle before
+    // applyWriteResponse wrote them, or the read-back sees the stale result and
+    // a fixed annotation stays flagged.
+    await Promise.all(ops);
+
+    const fresh = await fetchOne(driver);
+    expect(fresh.label_config_checked_version_id).toBe("v2");
+    expect(fresh.label_config_has_errors).toBe(false);
+  });
+
+  it("leaves the record as is for a write_shapes response", async () => {
+    const backend = makeBackend({
+      setShapes: vi.fn().mockResolvedValue({ dataset_label_config_version_id: "v2" }),
+    });
+    const driver = await seeded(makeRecord({ id: "ann-1", label_config_checked_version_id: "v1" }), backend);
+
+    await driver.setShapes("ann-1", [{ key: "rle", value: { rle: "A" } }]);
+    await vi.waitFor(async () => expect((await fetchOne(driver)).shape_args).toHaveProperty("rle"));
+
+    expect((await fetchOne(driver)).label_config_checked_version_id).toBe("v1");
+  });
+});
+
 describe("IdbBackedAnnotationsDriverAdapter sync sharing", () => {
   beforeEach(async () => {
     await deleteDatabase(`idahPlugin::${PLUGIN_ID}`);

@@ -8,6 +8,7 @@
 
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
   import TaggingPanel from "$lib/components/App/SelectionPanel/_TaggingPanel.svelte";
+  import RemovedToolNotice from "$lib/components/App/RemovedTool/RemovedToolNotice.svelte";
 
   import { annotation } from "$lib/state/annotation.svelte";
   import { getDriver } from "$lib/state/driver.svelte";
@@ -156,6 +157,7 @@
   <SidebarContent>
     <SidebarGroup class="p-3">
       <SidebarGroupContent>
+        <RemovedToolNotice />
         {#if showTabs}
           <Tabs bind:value={activeRightTab}>
             <TabsList class="w-full" onkeydown={handleTabsListKeydown}>

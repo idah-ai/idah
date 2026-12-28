@@ -130,13 +130,5 @@ module EntryStat
 
       table.db[:entry_stats].multi_insert(rows) unless rows.empty?
     end
-
-    # Returns true if the entry has an orphan_category.count stat with a value
-    # greater than zero. Used by the annotation-update handler to decide whether
-    # a recompute is needed.
-    def orphan_category(entry_id)
-      record = table.where(entry_id: entry_id, key: "orphan_category.count").first
-      record ? record[:value] != "0" : false
-    end
   end
 end

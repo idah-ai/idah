@@ -74,10 +74,10 @@ end
 ```
 
 - **`modality`**: A string like `"idah-image"`, `"idah-video"`, etc. Determines which plugin handles rendering and which stat generators are used.
-- **`labeling_configuration`** (JSONB): Defines categories, properties, and tool-type configs. Schema described by `LabelingConfigSchema`:
-  - `properties`: Array of property definitions (id, type, format, label, required, selector).
-  - `categories`: Array of category definitions (id, label, type, color).
-  - Tool-type keys (e.g. `"idah-video:bounding-box"`) hold per-tool config with `values` (category IDs).
+- **`labeling_configuration`** (JSONB): Defines categories and properties per tool. Validated by `LabelingConfigSchema` (`app/model/labeling_config_schema.rb`), keyed by tool (`"<modality>:<shape>"`, plus the entry-level `"entry:root"`):
+  - `values`: Array of category definitions (`id`, `label`, `color`, `text_color`, optional `parent`/`children`).
+  - `properties`: Array of property definitions (`id`, `type`, optional `format`, `required`, `visibility`).
+  - optional `order`: Display order of the tool within the label editor.
 - **`workflow_configuration`** (JSONB): Controls workflow behavior. Contains:
   - `type`: The workflow class name (currently only `simple_review_annotation` is used).
   - `sample_rate`: Float between 0.0 and 1.0 — probability that an entry entering the annotate → review transition is sampled for review (default: 1.0 = always sample).
@@ -887,6 +887,34 @@ The Dataset Service has 7 migrations:
 - **UUIDs**: All primary keys use `uuid_generate_v7()` (time-ordered UUIDv7) for better index performance and natural ordering.
 - **GIN indexes**: `created_by_email` columns on projects, annotations, note_feeds, and note_comments use `gin_trgm_ops` for trigram-based fuzzy search.
 - **`Migration::Timestamps`**: Custom helper that installs `created_at`/`updated_at` columns and an `updated_at` trigger function. Each table gets its own trigger to auto-update `updated_at` on row modification.
+
+---
+
+## Jobs
+
+The Dataset Service runs the shared job system (see [`guide/job-system.md`](job-system.md)) for the label-config check sweep and its follow-ups. It has:
+
+- A `jobs` table (migration `20261217000000_create_jobs.rb`, same shape as Sync's).
+- `Jobs::Record` / `Jobs::Repository < Jobs::RepositoryBase` with **system scope only** (`scope.all? { table }`) and no API.
+- `Resource::Dataset::Jobs` (`dataset:jobs`).
+- A listener-only `JobsExpo` (`app/expo/jobs_expo.rb`) that signals the scheduler on `created` and `rescheduled`, so a new job runs without waiting for the 60 s poll.
+- `config/initializers/scheduler.rb` with `SCHEDULER` / `EXECUTOR` and `JobsBoot.start!`.
+
+`JobsBoot.start!` (`app/util/jobs_boot.rb`) starts the scheduler and executor only in `:server` mode and for a single worker:
+
+```ruby
+module JobsBoot
+  def self.start!
+    return unless Verse.mode == :server
+    return if ENV.fetch("PUMA_WORKERS", 1).to_i > 1
+
+    SCHEDULER.start
+    EXECUTOR.start
+  end
+end
+```
+
+`Verse.on_boot` also runs in `:task` and `:test`, and the one-off label-config check is a rake task that must not run the sweeps it queues. In multi-worker mode puma's `before_worker_boot` starts them per worker instead (and keeps the existing `Verse.event_manager.restart`).
 
 ---
 

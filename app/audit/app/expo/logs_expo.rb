@@ -194,6 +194,23 @@ class LogsExpo < BaseExpo
     service.create_or_increment_annotation_update(attrs)
   end
 
+  # Label config version events — `created` (a version an actor writes) and
+  # `applied` (a dataset an actor points at a version). One row per event, never
+  # aggregated. A template-owned version has no project/dataset; the version
+  # number, the template's id and name, the previous version and how the pointer
+  # moved (`via`) travel in the log's `metadata` column.
+  %w[created applied].each do |event|
+    expose on_resource_event(Resource::Dataset::LabelConfigVersions, event)
+    def on_label_config_version_event
+      log!(
+        organization_id: message.content[:metadata][:organization_id],
+        project_id: message.content[:metadata][:project_id],
+        dataset_id: message.content[:metadata][:dataset_id],
+        metadata: label_config_version_metadata
+      )
+    end
+  end
+
   # rubocop:enable Style/CombinableLoops
 
   private
@@ -203,7 +220,7 @@ class LogsExpo < BaseExpo
   # NULL, so skip the insert (with a warning) instead of raising. Handlers that
   # must ignore background-worker events (entries, medias) guard on the actor
   # before calling this.
-  def log!(**extra)
+  def log!(metadata: {}, **extra)
     unless message.content[:metadata][:actor_account_id]
       Verse.logger&.warn(
         "[audit] skipping log for #{message.event} (resource #{message.content[:resource_id]}): " \
@@ -212,25 +229,41 @@ class LogsExpo < BaseExpo
       return
     end
 
-    service.create(log_attributes(message:, **extra))
+    service.create(log_attributes(message:, metadata:, **extra))
   end
 
-  def log_attributes(message:, **additional_attributes)
+  def log_attributes(message:, metadata: {}, **additional_attributes)
     service, type, action = message.event.split(":")
     resource_id = message.content[:resource_id]
-    metadata = message.content[:metadata]
+    event_metadata = message.content[:metadata]
 
     attributes = {
       action: action,
       resource_service: service,
       resource_type: type,
       resource_id:,
-      event_timestamp: metadata[:at],
-      actor_account_id: metadata[:actor_account_id],
-      actor_account_email: metadata&.[](:actor_account_email),
-      actor_account_role_name: metadata&.[](:actor_account_role_name),
+      event_timestamp: event_metadata[:at],
+      actor_account_id: event_metadata[:actor_account_id],
+      actor_account_email: event_metadata&.[](:actor_account_email),
+      actor_account_role_name: event_metadata&.[](:actor_account_role_name),
+      metadata: metadata,
     }
 
     attributes.merge(additional_attributes)
+  end
+
+  # The label config version metadata stored on the log: the version number, the
+  # template's id and name (a template-owned version), the previous version and
+  # how the pointer moved. Absent keys are dropped.
+  def label_config_version_metadata
+    metadata = message.content[:metadata]
+    {
+      version: metadata[:version],
+      template_id: metadata[:template_id],
+      template_name: metadata[:template_name],
+      previous_version_id: metadata[:previous_version_id],
+      previous_version: metadata[:previous_version],
+      via: metadata[:via]
+    }.compact
   end
 end

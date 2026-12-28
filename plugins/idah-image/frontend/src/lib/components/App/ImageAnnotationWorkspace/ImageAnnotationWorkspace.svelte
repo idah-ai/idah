@@ -6,9 +6,8 @@
   import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/Popover";
   import { ResizablePane, ResizablePaneGroup } from "$lib/components/ui/Resizable";
 
-  import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
   import { createPropertyDraft, updatePropertyDraft } from "$lib/utils/property-defaults";
-  import { resolveEntryRoot, isTaggingValueComplete } from "$lib/utils/tagging-annotations";
+  import { resolveEntryRoot } from "$lib/utils/tagging-annotations";
   import { annotation } from "$lib/state/annotation.svelte";
   import { categoryPicker } from "$lib/state/category-picker";
   import { data } from "$lib/state/data.svelte";
@@ -35,6 +34,9 @@
   import ContextMenu from "$lib/components/App/ContextMenu/ContextMenu.svelte";
   import DebugConsole from "$lib/components/App/DebugConsole.svelte";
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
+  import { requiredFullfilled } from "$lib/components/App/SelectionPanel";
+  import { cleanProperties, cleanNoticeText } from "$lib/utils/clean-properties";
+  import { showToast } from "$lib/components/ui/Toast/index.svelte";
   import Image from "$lib/components/App/Viewport/Image.svelte";
   import ShapesContainer, { type OnAddNewNoteParams } from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
 
@@ -261,6 +263,18 @@
     | [type: string, _points: Point[], extraProps: Record<string, unknown> | undefined]
     | undefined = $state();
 
+  /** Clean the properties for a write, and warn when values were dropped. */
+  function cleanForWrite(
+    shapeType: string,
+    category: string,
+    properties: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const { properties: cleaned, removed } = cleanProperties(getDriver(), shapeType, category, properties);
+    const notice = cleanNoticeText(removed, getDriver().config[shapeType]?.properties ?? []);
+    if (notice) showToast.warning({ title: notice });
+    return cleaned;
+  }
+
   function onEditValue(
     category: string | undefined,
     valueMode: string,
@@ -276,7 +290,14 @@
     const draft = isDraft ? updatePropertyDraft(getDriver(), valueMode, category, pendingInput, properties, propertyId) : undefined;
     if (draft) pendingInput = draft.input;
 
-    const effectiveProperties = draft?.properties ?? properties ?? annotationValue.properties;
+    // Drop the values the configuration no longer has before validating, so a
+    // stale value can't block the save. A draft is cleaned silently — nothing of
+    // it is stored yet, and pendingInput keeps what the annotator typed, so
+    // switching back to the earlier category restores it. A real write warns.
+    const baseProperties = (draft?.properties ?? properties ?? annotationValue.properties ?? {}) as Record<string, unknown>;
+    const effectiveProperties = isDraft
+      ? cleanProperties(getDriver(), valueMode, category ?? "", baseProperties).properties
+      : cleanForWrite(valueMode, category ?? "", baseProperties);
     const requirementFullfilled = requiredFullfilled(
       effectiveProperties,
       getDriver().getFilteredConfig(valueMode, { category, properties: effectiveProperties })?.properties,
@@ -378,8 +399,12 @@
     if (!editable || isNoteMode) return;
 
     let points = $state.snapshot(_points) as Point[];
-    let properties = $state.snapshot(pendingValue) as AnnotationAttributes;
-    let category = pendingCategory;
+    const category = pendingCategory;
+    const properties = cleanForWrite(
+      type,
+      category ?? "",
+      ($state.snapshot(pendingValue) ?? {}) as Record<string, unknown>,
+    );
 
     const shape: IImageAnnotationShape = { points, ..._extraProps };
 
@@ -414,7 +439,11 @@
     }
 
     let annotation_category_from = $state.snapshot(pendingCategory);
-    let annotation_properties_from = $state.snapshot(pendingValue) as AnnotationAttributes;
+    const annotation_properties_from = cleanForWrite(
+      type,
+      annotation_category_from ?? "",
+      ($state.snapshot(pendingValue) ?? {}) as Record<string, unknown>,
+    );
 
     const shape: IImageAnnotationShape = { points, ...extraProps };
 
@@ -458,16 +487,19 @@
   function onEntryRootChange(value: IImageAnnotationValue): boolean {
     if (!editable) return false;
     if (!value.category) return false;
+    // Drop the values the configuration no longer has before validating.
+    const cleaned = cleanForWrite(ENTRY_ROOT, value.category, (value.properties ?? {}) as Record<string, unknown>);
+    const cleanedValue = { ...value, properties: cleaned };
     // Only create/update when the category + required properties are valid.
     const properties =
-      getDriver().getFilteredConfig(ENTRY_ROOT, value as unknown as Record<string, unknown>)?.properties ?? [];
-    if (!isTaggingValueComplete(value, properties)) return false;
+      getDriver().getFilteredConfig(ENTRY_ROOT, cleanedValue as unknown as Record<string, unknown>)?.properties ?? [];
+    if (!requiredFullfilled(cleaned, properties)) return false;
     const items = (data.annotations?.items ?? []) as unknown as IImageAnnotationRecord[];
-    const resolution = resolveEntryRoot(items, value);
+    const resolution = resolveEntryRoot(items, cleanedValue);
     if (resolution.action === "update") {
-      updateAnnotationValue(resolution.existing, value.category, value.properties);
+      updateAnnotationValue(resolution.existing, value.category, cleaned);
     } else if (resolution.action === "create") {
-      addAnnotation({} as IImageAnnotationShape, ENTRY_ROOT, value.category, value.properties);
+      addAnnotation({} as IImageAnnotationShape, ENTRY_ROOT, value.category, cleaned);
     }
     return true;
   }
@@ -530,8 +562,11 @@
   }
 
   async function reSelectCategory(reselectedCategoryId: string) {
-    // onEditValue handles the update for both selAnnotation and selGroup cases
-    onEditValue(reselectedCategoryId, mode);
+    // onEditValue handles the update for both selAnnotation and selGroup cases.
+    // Pass the selected annotation's shape type: viewport.mode is the active
+    // tool, not the annotation's shape type, so cleaning against it would find
+    // no config and leave the values the new category hides in place.
+    onEditValue(reselectedCategoryId, selAnnotation?.shape_type ?? mode);
   }
 </script>
 

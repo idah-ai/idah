@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { BriefcaseMedicalIcon } from "@lucide/svelte";
+
   import Badge from "$lib/components/ui/Badge/Badge.svelte";
   import { Separator } from "$lib/components/ui/Separator";
   import Text from "$lib/components/ui/Text/Text.svelte";
@@ -28,6 +30,10 @@
     onValueChange: (property: IConfigProperty, value: string | number | string[] | boolean | undefined) => void;
     disabled: boolean;
     usedMaskCategories?: Set<string>;
+    /** The number of values the configuration no longer has (drives the Clean action). */
+    staleCount?: number;
+    /** Drop the values the configuration no longer has. */
+    onClean?: () => void;
   };
 
   let {
@@ -42,6 +48,8 @@
     onValueChange,
     disabled,
     usedMaskCategories = new Set<string>(),
+    staleCount = 0,
+    onClean,
   }: Props = $props();
 
   let annotation = $derived(selection.value as IImageAnnotationRecord | null);
@@ -63,6 +71,15 @@
 
   {#if annotation}
     <div class="absolute top-0 right-0 flex items-center gap-0">
+      {#if staleCount > 0}
+        <CategoryAction
+          label="Remove values no longer in the configuration"
+          icon={BriefcaseMedicalIcon}
+          onclick={() => onClean?.()}
+          class={cn({ "cursor-not-allowed opacity-30": disabled })}
+          {disabled}
+        />
+      {/if}
       {#each getAnnotationActions( { items: [annotation], annotationId: annotation.id }, ) as { label, icon: Icon, disabled: actionDisabled, onClick }, index (index)}
         <CategoryAction
           {label}

@@ -10,6 +10,7 @@
   import { isEditable } from "$lib/state/editor.svelte";
   import { selection } from "$lib/state/selection.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
+  import { cleanProperties } from "$lib/utils/clean-properties";
   import { compareGroups } from "$lib/utils/annotation";
   import { NON_DRAWABLE_SHAPE_TYPES } from "$lib/types";
 
@@ -176,6 +177,32 @@
   function reselectCategory(reselectedCategoryId?: string) {
     if (reselectedCategoryId != undefined) onReSelectCategory?.(reselectedCategoryId);
   }
+
+  // The values the configuration no longer has (hidden, unknown, wrong type or a
+  // gone option) for the selected annotation. Drives the Clean action in the
+  // edit panel, which is only shown when there is something to drop. A group has
+  // no single property set, so it is not offered here (its category command
+  // cleans instead).
+  let staleCount = $derived.by(() => {
+    if (sel?.type !== "annotation" || isTaggingAnnotation) return 0;
+    try {
+      return cleanProperties(
+        getDriver(),
+        shapeType ?? "",
+        annotationValue.category ?? "",
+        (annotationValue.properties ?? {}) as Record<string, unknown>,
+      ).removed.length;
+    } catch {
+      return 0;
+    }
+  });
+
+  /** Drop the values the configuration no longer has, without changing the
+   *  category or a property. */
+  function cleanStaleValues() {
+    // Re-run the write with the current values: onEditValue cleans them first.
+    onEditValue({ ...annotationValue });
+  }
 </script>
 
 {#if (!sel || isTaggingAnnotation) && selection.selectedGroupIds.size === 0}
@@ -228,5 +255,7 @@
     onReSelectCategory={reselectCategory}
     {onValueChange}
     disabled={effectiveDisabled}
+    {staleCount}
+    onClean={cleanStaleValues}
   />
 {/if}

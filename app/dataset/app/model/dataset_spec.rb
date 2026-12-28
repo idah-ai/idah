@@ -62,18 +62,6 @@ RSpec.describe Dataset, database: true do
       end
     end
 
-    describe "#labeling_configuration_updated" do
-      it "sets syncing_stats on the dataset during recomputation" do
-        service_mock = instance_double(EntryStats::Service)
-        allow(service_mock).to receive(:recompute_all_for_dataset)
-        allow(EntryStats::Service).to receive(:new).and_return(service_mock)
-
-        sys_subject.labeling_configuration_updated(dataset_id, changed_category_ids: %w[cat dog])
-
-        sys_subject.find!(dataset_id)
-      end
-    end
-
     describe "#syncing_stats" do
       def record(syncing_stats:, syncing_stats_at:)
         Dataset::Record.new({ syncing_stats:, syncing_stats_at: })
@@ -259,6 +247,138 @@ RSpec.describe Dataset, database: true do
 
         subject.update_progress!(dataset_id)
         expect(subject.find!(dataset_id).status).to eq("in_progress")
+      end
+    end
+
+    # The config is not a column of `datasets`: every read computes it from the
+    # version the dataset points at, through the repository's base query.
+    describe "computed labeling_configuration" do
+      let(:config) { { "tool" => { values: [{ id: "cat" }] } } }
+      let(:attributes) do
+        {
+          modality: "video",
+          labels: ["cat", "dog"],
+          labeling_configuration: config,
+          workflow_configuration: {},
+          project_id: project_id
+        }
+      end
+
+      it "find carries the config from the dataset's current version" do
+        id = sys_subject.create(attributes)
+
+        expect(sys_subject.find!(id).labeling_configuration).to eq(tool: { values: [{ id: "cat" }] })
+      end
+
+      it "index carries the config" do
+        id = sys_subject.create(attributes)
+
+        expect(sys_subject.index({ id: id }).first.labeling_configuration).to eq(tool: { values: [{ id: "cat" }] })
+      end
+
+      it "is carried when a dataset is loaded through included: [:dataset]" do
+        id = sys_subject.create(attributes)
+        entry_id = entry_repo.create({ project_id:, dataset_id: id, status: "pending", wf_step: "start" })
+
+        entry = entry_repo.find!(entry_id, included: [:dataset])
+
+        expect(entry.dataset.labeling_configuration).to eq(tool: { values: [{ id: "cat" }] })
+      end
+
+      it "create returns the generated id" do
+        id = sys_subject.create(attributes)
+
+        expect(id).to be_a(String)
+        expect(sys_subject.find!(id).id).to eq(id)
+      end
+
+      it "inserts the dataset and its own version 1 together" do
+        id = sys_subject.create(attributes)
+
+        # The dataset -> version key is DEFERRABLE INITIALLY DEFERRED, so it is
+        # only checked at commit; force the check now to prove the version row
+        # exists.
+        sys_subject.client { |db| db.execute("SET CONSTRAINTS ALL IMMEDIATE") }
+
+        expect(sys_subject.find!(id).labeling_configuration).to eq(tool: { values: [{ id: "cat" }] })
+      end
+
+      it "update still works with the added select" do
+        id = sys_subject.create(attributes)
+
+        sys_subject.update!(id, { name: "Renamed" })
+
+        expect(sys_subject.find!(id).name).to eq("Renamed")
+      end
+
+      it "delete still works with the added select" do
+        id = sys_subject.create(attributes)
+
+        sys_subject.delete!(id)
+
+        expect(sys_subject.find(id)).to be_nil
+      end
+
+      it "lock! still works with the added select" do
+        id = sys_subject.create(attributes)
+
+        sys_subject.transaction do
+          expect(sys_subject.lock!(id).id).to eq(id)
+        end
+      end
+
+      it "drops input-only attributes before the insert" do
+        id = sys_subject.create(
+          attributes.merge(
+            base_version_id: "base", label_config_template_id: "template", source_dataset_id: "source"
+          )
+        )
+
+        expect(sys_subject.find!(id).base_version_id).to be_nil
+      end
+    end
+
+    # The `label_config_template_id` filter resolves to the template's versions,
+    # so a caller can ask for "the datasets on this template" without listing
+    # every version id (which grows with each template save).
+    describe "label_config_template_id filter" do
+      let(:template_repo) { LabelConfigTemplate::Repository.new(auth_context) }
+      let(:versions) { LabelConfigVersion::Service.new(auth_context) }
+
+      let!(:template_id) do
+        template_repo.create(
+          organization_id: 1,
+          name: "Vehicles",
+          modality: "idah-image",
+          labeling_configuration: {},
+          created_by_id: 1,
+          updated_by_id: 1
+        )
+      end
+
+      let!(:template_version_id) do
+        versions.create_template_version(template_id, { "tool" => { "values" => [], "properties" => [] } })
+      end
+
+      let!(:on_template_id) do
+        sys_subject.create(
+          modality: "idah-image",
+          labels: [],
+          labeling_configuration: {},
+          workflow_configuration: {},
+          project_id: project_id,
+          label_config_version_id: template_version_id
+        )
+      end
+
+      it "returns only the datasets whose version belongs to the template" do
+        result = sys_subject.index({ label_config_template_id: template_id })
+
+        expect(result.map(&:id)).to eq([on_template_id])
+      end
+
+      it "returns nothing for a template with no datasets" do
+        expect(sys_subject.index({ label_config_template_id: 999_999 })).to be_empty
       end
     end
   end

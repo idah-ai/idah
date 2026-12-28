@@ -4,12 +4,16 @@ module Exports
   class DatasetContext
     attr_reader :record
 
-    def initialize(id, entry_ids = nil)
+    def initialize(id, entry_ids = nil, options = {})
       @record = Api[:idah].dataset.datasets.show(id:)
       @entry_ids = entry_ids
+      @options = options
     end
 
     def entries(filter = {})
+      # `exclude_entries` skips the entries that hold an invalid annotation.
+      filter = filter.merge(has_invalid_annotation: false) if exclude_entries?
+
       # Batch the requested ids into chunks so the lookup doesn't exceed URL
       # length limits
       id_batches = @entry_ids&.any? ? @entry_ids.each_slice(100) : [nil]
@@ -24,9 +28,15 @@ module Exports
           filter: batch_filter,
           included: []
         ).map do |entry|
-          EntryContext.new(entry)
+          EntryContext.new(entry, @options)
         end
       end
+    end
+
+    private
+
+    def exclude_entries?
+      @options[:invalid_annotations] == "exclude_entries"
     end
   end
 end

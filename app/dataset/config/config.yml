@@ -56,6 +56,20 @@ logging:
   level: <%= ENV.fetch("LOG_LEVEL", "info") %>
 
 idah:
+  # Background jobs (the label-config check sweep).
+  jobs:
+    concurrency: <%= ENV.fetch("IDAH_JOBS_CONCURRENCY", 1) %>
+    # The sweep keeps each batch short: at most `batch_size` annotations, and it
+    # stops adding to a batch once it has run for `batch_time_ms`. From its first
+    # write until commit a batch holds the project row, so every annotation save
+    # in the project waits for it. `batch_chunk_size` is how many rows are locked
+    # per query while a batch is built; `lock_timeout_ms` turns a lock held too
+    # long into an error, and the job is retried with backoff.
+    label_config_sweep:
+      batch_size: <%= ENV.fetch("IDAH_LABEL_CONFIG_SWEEP_BATCH_SIZE", 200) %>
+      batch_time_ms: <%= ENV.fetch("IDAH_LABEL_CONFIG_SWEEP_BATCH_TIME_MS", 200) %>
+      batch_chunk_size: <%= ENV.fetch("IDAH_LABEL_CONFIG_SWEEP_CHUNK_SIZE", 25) %>
+      lock_timeout_ms: <%= ENV.fetch("IDAH_LABEL_CONFIG_SWEEP_LOCK_TIMEOUT_MS", 3000) %>
   plugins:
     # Path to load plugins from, supports glob patterns.
     # Defaults to plugins/ at the repository root (see PluginSystem.default_path).

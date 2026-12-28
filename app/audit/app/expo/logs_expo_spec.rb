@@ -403,4 +403,98 @@ RSpec.describe LogsExpo, type: :exposition, as: :system do
       }.not_to raise_error
     end
   end
+
+  describe "label config version events" do
+    before do
+      @resource_type = "dataset:label_config_versions"
+      @version_id = UUIDv7.generate
+      @project_id = UUIDv7.generate
+      @dataset_id = UUIDv7.generate
+      @previous_version_id = UUIDv7.generate
+      @content = {
+        args: [],
+        resource_id: @version_id,
+        metadata: {
+          at: Time.now,
+          actor_account_id: 1,
+          actor_account_email: "admin@example.com",
+          actor_account_role_name: "admin",
+          organization_id: 1,
+          project_id: @project_id,
+          dataset_id: @dataset_id,
+          version: 2,
+          template_id: 5,
+          template_name: "Vehicles",
+          previous_version_id: @previous_version_id,
+          previous_version: 1,
+          via: "apply"
+        }
+      }
+    end
+
+    %w[created applied].each do |event|
+      it "logs a label config version #{event} event with its metadata" do
+        expect(service).to receive(:create).with(
+          hash_including(
+            action: event,
+            resource_service: "dataset",
+            resource_type: "label_config_versions",
+            resource_id: @version_id,
+            organization_id: 1,
+            project_id: @project_id,
+            dataset_id: @dataset_id,
+            metadata: hash_including(
+              version: 2,
+              template_id: 5,
+              template_name: "Vehicles",
+              previous_version_id: @previous_version_id,
+              previous_version: 1,
+              via: "apply"
+            )
+          )
+        )
+
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @version_id,
+          event: event,
+          payload: @content
+        )
+      end
+    end
+
+    it "drops the keys a created event does not carry" do
+      @content[:metadata].delete(:previous_version_id)
+      @content[:metadata].delete(:previous_version)
+      @content[:metadata].delete(:via)
+
+      expect(service).to receive(:create).with(
+        hash_including(metadata: { version: 2, template_id: 5, template_name: "Vehicles" })
+      )
+
+      Verse.publish_resource_event(
+        resource_type: @resource_type,
+        resource_id: @version_id,
+        event: "created",
+        payload: @content
+      )
+    end
+
+    it "skips a label config version event without actor_account_id" do
+      @content[:metadata].delete(:actor_account_id)
+      expect(service).not_to receive(:create)
+      allow(Verse.logger).to receive(:warn)
+
+      expect {
+        Verse.publish_resource_event(
+          resource_type: @resource_type,
+          resource_id: @version_id,
+          event: "created",
+          payload: @content
+        )
+      }.not_to raise_error
+
+      expect(Verse.logger).to have_received(:warn).with(/no actor_account_id/)
+    end
+  end
 end

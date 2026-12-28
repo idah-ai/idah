@@ -2,7 +2,7 @@
 // HISTORY_DIFF_SPEC.md worked examples.
 
 import { describe, it, expect } from "vitest";
-import { parsePath, diffLines, firstFrame, MAX_LINES, type ChangeEntry } from "./diff-lines";
+import { parsePath, diffLines, firstFrame, versionChangeLabel, MAX_LINES, type ChangeEntry } from "./diff-lines";
 
 const text = (changes: ChangeEntry[]) => diffLines(changes).map((l) => `${l.sign}${l.text}`);
 
@@ -187,5 +187,61 @@ describe("firstFrame", () => {
   it("finds the first frame in a row's paths", () => {
     expect(firstFrame([["~", "shape_args.frames[frame=57].points", [], []]])).toBe(57);
     expect(firstFrame([["~", "category", "a", "b"]])).toBeNull();
+  });
+
+  it("skips malformed rows", () => {
+    expect(firstFrame(["junk", ["~", "shape_args.frames[frame=9].points", [], []]] as unknown as ChangeEntry[])).toBe(9);
+  });
+});
+
+describe("versionChangeLabel", () => {
+  const versions = {
+    v2: { version: 2, owner: "template" as const, template_name: "Vehicles" },
+    v3: { version: 3, owner: "dataset" as const, template_name: null },
+  };
+
+  it("names a template version", () => {
+    expect(versionChangeLabel("v2", versions)).toBe("Vehicles v2");
+  });
+
+  it("labels a dataset-owned version", () => {
+    expect(versionChangeLabel("v3", versions)).toBe("Dataset config v3");
+  });
+
+  it("falls back to 'none' for null and the short id for a missing version", () => {
+    expect(versionChangeLabel(null, versions)).toBe("none");
+    expect(versionChangeLabel("", versions)).toBe("none");
+    expect(versionChangeLabel("0123456789abcdef", versions)).toBe("01234567");
+  });
+});
+
+describe("diffLines label-config and malformed rows", () => {
+  const versions = {
+    v1: { version: 2, owner: "template" as const, template_name: "Vehicles" },
+    v2: { version: 3, owner: "template" as const, template_name: "Vehicles" },
+  };
+
+  it("renders a label_config_version_id change as one readable line", () => {
+    const lines = diffLines([["~", "label_config_version_id", "v1", "v2"]], MAX_LINES, { versions });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text).toBe("Label configuration: Vehicles v2 → Vehicles v3");
+    expect(lines[0].kind).toBe("ctx");
+  });
+
+  it("labels a null side and a missing version", () => {
+    const lines = diffLines([["~", "label_config_version_id", null, "gone-1234567890"]], MAX_LINES, { versions });
+    expect(lines[0].text).toBe("Label configuration: none → gone-123");
+  });
+
+  it("skips a flat (unwrapped) row instead of throwing", () => {
+    const flat = ["~", "label_config_version_id", "old", "new"] as unknown as ChangeEntry[];
+    expect(diffLines(flat)).toEqual([]);
+  });
+
+  it("skips malformed rows but keeps well-formed ones", () => {
+    const changes = ["junk", ["+", "category", null, "car"], 42] as unknown as ChangeEntry[];
+    const lines = diffLines(changes);
+    expect(lines.map((l) => l.text)).toEqual(['category: "car"']);
+    expect(lines.map((l) => l.sign)).toEqual(["+"]);
   });
 });

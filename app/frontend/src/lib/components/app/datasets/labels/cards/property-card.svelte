@@ -25,8 +25,18 @@
     /** Returns whether the update was applied. */
     onSetProperty: (property: IConfigProperty) => boolean;
     onRemoveProperty: (propertyId: string) => void;
+    /** Render the card without any editing affordances. */
+    readonly?: boolean;
   }
-  let { property, categories, properties, visibilityErrors = [], onSetProperty, onRemoveProperty }: Props = $props();
+  let {
+    property,
+    categories,
+    properties,
+    visibilityErrors = [],
+    onSetProperty,
+    onRemoveProperty,
+    readonly = false,
+  }: Props = $props();
 
   // Variables
   let { id, label, type } = $derived(property);
@@ -54,7 +64,17 @@
     <ToggleShowContentButton {showContent} onClick={toggleContent} />
 
     <!-- HEADER::SELECT TYPE & TITLE -->
-    <PropertyTypeDropdownMenu {label} {selectedFieldType} onSetLabel={setProperty} onSetType={setProperty} />
+    {#if readonly}
+      <span class="flex min-w-0 items-center gap-1.5 px-2 text-sm font-medium" title={label}>
+        {#if selectedFieldType}
+          {@const SelectedTypeIcon = selectedFieldType.icon}
+          <SelectedTypeIcon class="size-4 shrink-0" />
+        {/if}
+        <span class="truncate">{label}</span>
+      </span>
+    {:else}
+      <PropertyTypeDropdownMenu {label} {selectedFieldType} onSetLabel={setProperty} onSetType={setProperty} />
+    {/if}
 
     {#if visibilityErrors.length > 0}
       <Tooltips align="center">
@@ -76,15 +96,17 @@
     {/if}
 
     <!-- HEADER::REMOVE BUTTON -->
-    <div class="ml-auto flex shrink-0 items-center gap-2">
-      <RemovePropertyButton propertyKey="property" onClick={() => onRemoveProperty(id)} />
-    </div>
+    {#if !readonly}
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        <RemovePropertyButton propertyKey="property" onClick={() => onRemoveProperty(id)} />
+      </div>
+    {/if}
   </CardHeader>
 
   <!-- CONTENT -->
   {#if opened}
     <CardContent class={cn("flex flex-col gap-4 px-0", !showContent && "hidden")}>
-      <PropertyOptions {property} {categories} {properties} onSetValue={setProperty}></PropertyOptions>
+      <PropertyOptions {property} {categories} {properties} onSetValue={setProperty} {readonly}></PropertyOptions>
     </CardContent>
   {/if}
 </Card>

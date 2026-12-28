@@ -24,8 +24,10 @@
     categories: IConfigValue[];
     properties: IConfigProperty[];
     onSetValue: (valueToSet: Hash) => void;
+    /** Render the options without any editing affordances. */
+    readonly?: boolean;
   }
-  let { property, categories, properties, onSetValue }: Props = $props();
+  let { property, categories, properties, onSetValue, readonly = false }: Props = $props();
 
   // Variables
   let { id, description, type, format, required, visibility } = $derived(property);
@@ -61,7 +63,7 @@
   <Text size="sm" class="text-muted-foreground">{heading}</Text>
 {/snippet}
 
-<div class="flex flex-col gap-4">
+<fieldset disabled={readonly} class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
   <div class="flex flex-col gap-2 px-6">
     <!-- PROPERTY OPTIONS:: DESCRIPTION -->
     <TextareaField
@@ -301,4 +303,4 @@
       onChange={(visibility) => onSetValue({ visibility })}
     />
   </div>
-</div>
+</fieldset>

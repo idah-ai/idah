@@ -18,6 +18,19 @@ interface LogResourceDetail {
   name: string | undefined;
 }
 
+/**
+ * The label config version rows show the version from the stored metadata, with
+ * no extra request: `<template_name> v<version>` for a template version, or
+ * `Dataset config v<version>` for a dataset version.
+ */
+export function labelConfigVersionText(logRecord: LogRecord): string {
+  const { metadata } = logRecord;
+  const version = metadata?.version;
+  if (version == null) return "";
+
+  return metadata?.template_name ? `${metadata.template_name} v${version}` : `Dataset config v${version}`;
+}
+
 export function getLogResourceDetails(
   logRecord: LogRecord,
   opts: {
@@ -154,6 +167,13 @@ export function getLogResourceDetails(
     }
     case "annotations": {
       resource.url = "";
+      break;
+    }
+    case "label_config_versions": {
+      // The version text comes from the stored metadata; the link opens the
+      // dataset's labels page (a template version has no dataset).
+      resource.name = labelConfigVersionText(logRecord);
+      resource.url = dataset_id ? `/projects/${project_id}/datasets/${dataset_id}/labels` : "";
       break;
     }
     case "medias": {

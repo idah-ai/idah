@@ -11,6 +11,7 @@ import type {
   ICommandDriverV2,
   ICommandStackEntry,
   IConfig,
+  IConfigProperty,
   IFilter,
   IAnnotationChange,
   IChangesQuery,

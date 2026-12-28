@@ -12,13 +12,15 @@
   // Masks are excluded (prepareLabelAnchor returns null for them) — they are drawn
   // to a canvas layer, not into this SVG.
   //
-  // An unresolved category (id set on the annotation but absent from the label
-  // config) renders a warning icon instead of text; hovering it opens a card
-  // explaining the data problem.
+  // An annotation with a label-config error (an unresolved category, or any
+  // stored error such as a missing required property) renders a warning icon;
+  // hovering it opens a card explaining every stored issue. A resolved category
+  // keeps its text label below the icon.
   // ---------------------------------------------------------------------------
   import { CircleAlertIcon } from "@lucide/svelte";
 
   import type { IAnnotationRecord } from "$idah/v2/types";
+  import AnnotationIssues from "$lib/components/App/Error/_AnnotationIssues.svelte";
   import AnnotationLabelNotFound from "$lib/components/App/Error/AnnotationLabelNotFound.svelte";
   import * as HoverCard from "$lib/components/ui/HoverCard/index";
   import { hover } from "$lib/state/hover.svelte";
@@ -27,6 +29,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import {
+    annotationHasErrors,
     buildLabelLines,
     isAnnotationLabelVisible,
     prepareLabelAnchor,
@@ -70,8 +73,10 @@
     id: string;
     anchorAt: (inset: number) => [number, number];
     lines: { text: string; isParent: boolean }[];
-    unresolved: boolean;
-    displayName: string;
+    text: string;
+    hasErrors: boolean;
+    hasErrorIssues: boolean;
+    annotation: IAnnotationRecord;
   };
 
   let labels = $derived.by<PositionedLabel[]>(() => {
@@ -84,21 +89,24 @@
       const label = resolveAnnotationLabel(ann);
       if (!label) continue;
 
-      if (!isAnnotationLabelVisible(label, ui.labelVisibility, isVisible(ann.id))) continue;
+      // The error icon is always shown for an error, whatever the label-visibility
+      // setting; the category text follows the setting (an unresolved category has
+      // no text — the icon carries the error).
+      const hasErrors = annotationHasErrors(ann, label.unresolved);
+      const showText = !label.unresolved && isAnnotationLabelVisible(label, ui.labelVisibility, isVisible(ann.id));
+      if (!hasErrors && !showText) continue;
 
       const anchorAt = prepareLabelAnchor(ann, w, h);
       if (!anchorAt) continue;
 
-      // An unresolved category id is a data problem worth surfacing — render a
-      // warning icon (with a hover card) instead of a blank or misleading text.
       out.push({
         id: ann.id,
         anchorAt,
-        lines: label.unresolved
-          ? []
-          : buildLabelLines(label.segments, (segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)),
-        unresolved: label.unresolved,
-        displayName: label.text,
+        lines: showText ? buildLabelLines(label.segments, (segment) => wrapText(segment, MAX_WIDTH, LABEL_FONT)) : [],
+        text: label.text,
+        hasErrors,
+        hasErrorIssues: (ann.label_config_issues ?? []).some((issue) => issue.severity === "error"),
+        annotation: ann,
       });
     }
     return out;
@@ -109,7 +117,7 @@
   {@const [x, y] = label.anchorAt(SHAPE_INSET * invScale)}
   <!-- Counter-scale so the text size and line spacing stay constant on screen. -->
   <g transform="translate({x} {y}) scale({invScale})">
-    {#if label.unresolved}
+    {#if label.hasErrors}
       <!--
         The card content is portaled to <body> by HoverCardPortal, so it escapes
         the SVG even though it is declared inside this <g>. Only the trigger
@@ -137,10 +145,16 @@
         </g>
 
         <HoverCard.Content align="center" side="top">
-          <AnnotationLabelNotFound displayName={label.displayName} />
+          {#if label.hasErrorIssues}
+            <AnnotationIssues annotations={[label.annotation]} />
+          {:else}
+            <AnnotationLabelNotFound displayName={label.text} />
+          {/if}
         </HoverCard.Content>
       </HoverCard.Root>
-    {:else if label.lines.length}
+    {/if}
+
+    {#if label.lines.length > 0}
       <!--
         paint-order:stroke draws the outline behind the glyphs, which is what
         keeps the text readable over arbitrary image content. Same treatment as
@@ -150,7 +164,7 @@
       -->
       <text
         x={0}
-        y={0}
+        y={label.hasErrors ? 18 : 0}
         style:font-family="sans-serif"
         style:font-size="{FONT_SIZE}px"
         style:font-weight="bold"

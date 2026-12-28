@@ -7,21 +7,35 @@
   import { showActionFailedToast } from "@/utils/error/error.toasts";
 
   import type { FormModalBaseProps } from "@/components/app/overlays/modals/form-modal.types";
+  import type { LabelConfigTemplateRecord } from "@/data/model/dataset/label-config-template/record";
   import type { IConfig } from "@/plugin/v2/types";
 
   interface Props extends FormModalBaseProps {
-    config: IConfig;
-    modality: string;
-    organizationId: number | string;
-    onSaved?: () => void;
+    /** Create from a config (template screen). */
+    config?: IConfig;
+    modality?: string;
+    organizationId?: number | string;
+    /** Save as template: create from a dataset's current config (labels page). */
+    sourceDatasetId?: string;
+    baseVersionId?: string;
+    onSaved?: (template: LabelConfigTemplateRecord) => void;
   }
-  let { action, open = $bindable(), title, config, modality, organizationId, onSaved }: Props = $props();
+  let {
+    action,
+    open = $bindable(),
+    title,
+    config,
+    modality,
+    organizationId,
+    sourceDatasetId,
+    baseVersionId,
+    onSaved,
+  }: Props = $props();
 
   let name = $state("");
   let submitting = $state(false);
 
-  const configIsEmpty = $derived(Object.keys(config).length === 0);
-  const disabledSaveButton = $derived(!name.trim() || configIsEmpty);
+  const disabledSaveButton = $derived(!name.trim());
 
   function resetForm() {
     name = "";
@@ -30,19 +44,13 @@
   async function submit() {
     submitting = true;
     try {
-      await labelConfigTemplateDataSource.create(
-        {
-          attributes: {
-            name,
-            labeling_configuration: config,
-            modality,
-            organization_id: String(organizationId),
-          },
-        },
-        { showErrorToast: false },
-      );
+      const attributes = sourceDatasetId
+        ? { name, source_dataset_id: sourceDatasetId, base_version_id: baseVersionId }
+        : { name, labeling_configuration: config, modality, organization_id: String(organizationId) };
+
+      const res = await labelConfigTemplateDataSource.create({ attributes }, { showErrorToast: false });
       showToast.success({ title: "Template created", description: ` The template "${name}" has been created.` });
-      onSaved?.();
+      onSaved?.(res.data);
       open = false;
       resetForm();
     } catch (error) {

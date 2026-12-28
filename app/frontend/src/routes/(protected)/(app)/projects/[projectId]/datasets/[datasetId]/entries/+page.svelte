@@ -19,8 +19,8 @@
 
   import { createEntriesController } from "@/components/app/datasets/entries/overlays/entries-list.svelte";
   import { EntrySelection } from "@/components/app/datasets/entries/util/entry-selection.svelte";
-  import { orphanFilterChanges } from "@/components/app/datasets/entries/util/orphan-filter";
-  import { orphanCountsByEntry } from "@/components/app/datasets/entries/util/orphan-counts";
+  import { invalidAnnotationFilterChanges } from "@/components/app/datasets/entries/util/invalid-annotation-filter";
+  import { issueCountsByEntry } from "@/components/app/datasets/entries/util/issue-counts";
   import { DatasetRecord } from "@/data/model/dataset/dataset-record";
   import { entryStatBackendDataSource, EntryStatRecord } from "@/data/model/dataset/entry-stats/record";
   import { ProjectRecord } from "@/data/model/dataset/projects/project-record";
@@ -42,36 +42,36 @@
   // Auth-gated flags (resolved on mount)
   let canUpdateEntry = $state(false);
   let canDeleteEntry = $state(false);
-  const showOrphanCategories = $derived(
-    controller.filters.orphan_categories === true || controller.filters.orphan_categories === "true",
+  const showInvalidAnnotations = $derived(
+    controller.filters.has_invalid_annotation === true || controller.filters.has_invalid_annotation === "true",
   );
-  let orphanCounts = $state<Record<string, number>>({});
-  let orphanCountsError = $state(false);
+  let issueCounts = $state<Record<string, number>>({});
+  let issueCountsError = $state(false);
   let canExportEntry = $state(false);
 
   $effect(() => {
     const entryIds = controller.response.data.map((entry) => entry.id);
     if (entryIds.length === 0) {
-      orphanCounts = {};
-      orphanCountsError = false;
+      issueCounts = {};
+      issueCountsError = false;
       return;
     }
 
     let cancelled = false;
-    orphanCounts = {};
-    orphanCountsError = false;
+    issueCounts = {};
+    issueCountsError = false;
     void entryStatBackendDataSource
       .list({
         fields: { [EntryStatRecord.type]: ["entry_id", "value"] },
-        filters: { entry_id__in: entryIds, key__eq: "orphan_category.count" },
+        filters: { entry_id__in: entryIds, key__eq: "label_config_issue.count" },
         pagination: { page: 1, itemsPerPage: entryIds.length },
         noCache: true,
       })
       .then((response) => {
-        if (!cancelled) orphanCounts = orphanCountsByEntry(entryIds, response.data);
+        if (!cancelled) issueCounts = issueCountsByEntry(entryIds, response.data);
       })
       .catch(() => {
-        if (!cancelled) orphanCountsError = true;
+        if (!cancelled) issueCountsError = true;
       });
 
     return () => {
@@ -96,9 +96,9 @@
     ]);
   });
 
-  async function handleOrphanFilterChange(checked: boolean) {
+  async function handleInvalidAnnotationFilterChange(checked: boolean) {
     await controller.applyFilter({
-      filters: orphanFilterChanges(controller.filters, checked),
+      filters: invalidAnnotationFilterChanges(controller.filters, checked),
     });
   }
 </script>
@@ -106,18 +106,18 @@
 {#key $refetches.entries.list}
   <DatasetEntriesAnnotationErrorAlert
     {datasetId}
-    checked={showOrphanCategories}
-    onCheckedChange={handleOrphanFilterChange}
+    checked={showInvalidAnnotations}
+    onCheckedChange={handleInvalidAnnotationFilterChange}
   />
 {/key}
 
-{#if orphanCountsError}
+{#if issueCountsError}
   <p class="text-destructive text-sm" role="status">Could not load annotation error counts.</p>
 {/if}
 
 <PageHeader title="Datasets">
   {#snippet slotTitle()}
-    {#if !showOrphanCategories}
+    {#if !showInvalidAnnotations}
       <EntriesFilterToolbar {controller} {sel} {canUpdateEntry} {canDeleteEntry} {canExportEntry} {projectId} />
     {/if}
   {/snippet}
@@ -127,7 +127,7 @@
   {#snippet DataSlot({ record })}
     <EntryCard
       entry={record}
-      orphanCategoryCount={orphanCounts[record.id] ?? 0}
+      annotationErrorCount={issueCounts[record.id] ?? 0}
       today={$today}
       selectedEntryIds={controller.selectedIds}
       onRowSelect={controller.toggleSelect.bind(controller)}

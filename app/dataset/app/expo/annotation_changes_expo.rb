@@ -24,6 +24,7 @@ class AnnotationChangesExpo < BaseExpo
                       :changed_at__lte,
                       :version__gte,
                       :version__lte
+      blacklist_filters :label_config_versions
     end
   end
 end

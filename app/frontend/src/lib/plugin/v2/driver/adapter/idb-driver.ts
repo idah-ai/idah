@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import { uuidv7 } from "uuidv7";
 import { createChangesAdapter, type ChangesAdapter } from "./changes";
+import { labelConfigCheckFieldsFromResponse } from "./write-response";
 
 // ─── Schema version ───────────────────────────────────────────────────────────
 
@@ -48,11 +49,11 @@ const EXPIRATION_PERIOD_MS = 14 * 24 * 60 * 60 * 1000; // 2 weeks
 export interface ICrudDriver<T extends { id: string }> {
   list(params: ListOptions): Promise<{ data: T[] }>;
   create(record: T): Promise<T>;
-  update(id: string, data: Partial<T>): Promise<void>;
+  update(id: string, data: Partial<T>): Promise<unknown>;
   delete(id: string): Promise<void>;
   restore(id: string): Promise<void>;
-  setShape(annotationId: string, key: string, value: object | null): Promise<void>;
-  setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<void>;
+  setShape(annotationId: string, key: string, value: object | null): Promise<unknown>;
+  setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<unknown>;
 }
 
 // ─── Minimal IDB helpers ──────────────────────────────────────────────────────
@@ -359,6 +360,12 @@ export interface IndexedDbAnnotationsDriverConfig<
   onReloadRequired?: (reason: ReloadReason) => void;
   /** Invoked when a previously-blocked open succeeds (e.g. to dismiss a notice). */
   onUnblocked?: () => void;
+  /**
+   * Invoked with the raw response of every annotation write (create / update /
+   * write_shape / write_shapes). Write responses carry the dataset's current
+   * label-config version, so the caller can notice a version change.
+   */
+  onWriteResponse?: (response: unknown) => void;
 }
 
 // ─── Internal type ────────────────────────────────────────────────────────────
@@ -383,6 +390,51 @@ export const IdbBackedAnnotationsDriverAdapter = <
   }
 
   const { entryId, backend, enqueue } = config;
+
+  const notifyWriteResponse = (op: Promise<unknown>): Promise<unknown> =>
+    op.then((response) => {
+      config.onWriteResponse?.(response);
+      return response;
+    });
+
+  // The last enqueued create/update per annotation id, so an older write's
+  // response can't overwrite a newer one's check result. Shape writes carry no
+  // check result, so they don't take part.
+  const writeSeq = new Map<string, number>();
+
+  const nextWriteSeq = (id: string): number => {
+    const seq = (writeSeq.get(id) ?? 0) + 1;
+    writeSeq.set(id, seq);
+    return seq;
+  };
+
+  // Write the check fields a create/update response carried into the cached
+  // record — only those fields, never the user's. A later create/update to the
+  // same annotation owns the result, so its response wins and this one is
+  // dropped.
+  const applyWriteResponse = async (id: string, seq: number, response: unknown): Promise<void> => {
+    if (writeSeq.get(id) !== seq) return;
+    const fields = labelConfigCheckFieldsFromResponse(response);
+    if (!fields) return;
+
+    const db = await getDb();
+    const existing = await idbGet<IAnnotationRecord<Shape, Annotation>>(db, entryId, id);
+    if (!existing) return;
+    await idbUpsertBatch(db, entryId, [{ ...existing, ...fields }]);
+  };
+
+  const notifyWriteResult = (id: string, seq: number, op: Promise<unknown>): Promise<unknown> =>
+    op.then(async (response) => {
+      config.onWriteResponse?.(response);
+      // Await the cache write so the enqueued op settles only once the check
+      // result is readable. The plugin reads the four `label_config_*` fields
+      // back when the queue drains (onSyncChange queued === 0); a fire-and-forget
+      // write here would race that read and leave a fixed annotation flagged.
+      await applyWriteResponse(id, seq, response).catch((err) =>
+        console.error("[idb-driver] failed to apply the check result", err),
+      );
+      return response;
+    });
 
   const assertWritable = () => {
     if (config.isReadOnly?.()) {
@@ -514,7 +566,8 @@ export const IdbBackedAnnotationsDriverAdapter = <
       if (!existing) throw new Error(`Annotation not found: ${id}`);
       if (existing.deleted_at) throw new Error(`Cannot write to a deleted annotation: ${id}`);
       await idbUpsertBatch(db, entryId, [{ ...existing, ...data }]);
-      enqueue(backend.update(id, data));
+      const seq = nextWriteSeq(id);
+      enqueue(notifyWriteResult(id, seq, backend.update(id, data)));
     },
 
     async delete(id): Promise<void> {
@@ -549,7 +602,8 @@ export const IdbBackedAnnotationsDriverAdapter = <
       const db = await getDb();
       const record = { ...data, id: data.id ?? uuidv7() } as IAnnotationRecord<Shape, Annotation>;
       await idbCreate(db, entryId, record);
-      enqueue(backend.create(record));
+      const seq = nextWriteSeq(record.id);
+      enqueue(notifyWriteResult(record.id, seq, backend.create(record)));
       return record;
     },
 
@@ -587,7 +641,7 @@ export const IdbBackedAnnotationsDriverAdapter = <
       });
 
       // Enqueue the backend sync
-      enqueue(backend.setShape(annotationId, key, value));
+      enqueue(notifyWriteResponse(backend.setShape(annotationId, key, value)));
     },
 
     async setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<void> {
@@ -623,7 +677,7 @@ export const IdbBackedAnnotationsDriverAdapter = <
 
       // Enqueue one backend write_shapes call so a stroke is recorded on the
       // server as one change (one version, one history row).
-      enqueue(backend.setShapes(annotationId, entries));
+      enqueue(notifyWriteResponse(backend.setShapes(annotationId, entries)));
     },
 
     // ── Annotation change history (delegated to the shared adapter) ──

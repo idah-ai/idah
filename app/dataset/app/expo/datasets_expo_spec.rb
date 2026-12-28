@@ -71,6 +71,46 @@ RSpec.describe DatasetsExpo, type: :exposition, as: :system do
     expect(record.modality).to eq "image_labeling"
   end
 
+  it "returns the label config counts on show" do
+    record = dataset_record
+    record.label_config_counts = {
+      label_config_valid_count: 1,
+      label_config_invalid_count: 2,
+      label_config_unchecked_count: 3
+    }
+    expect(service).to receive(:show).with(uuid, included: []).and_return(record)
+    get "/datasets/#{uuid}"
+
+    expect(last_response.status).to eq 200
+    attributes = JSON.parse(last_response.body, symbolize_names: true)[:data][:attributes]
+    expect(attributes[:label_config_valid_count]).to eq(1)
+    expect(attributes[:label_config_invalid_count]).to eq(2)
+    expect(attributes[:label_config_unchecked_count]).to eq(3)
+  end
+
+  it "allows the label_config_version include" do
+    expect(service).to receive(:show).with(uuid, included: ["label_config_version"]).and_return(dataset_record)
+    get "/datasets/#{uuid}?included[]=label_config_version"
+
+    expect(last_response.status).to eq 200
+  end
+
+  it "accepts the label_config_template_id filter and passes it to the service" do
+    # If :label_config_template_id were blacklisted again this request would 400.
+    expect(service).to receive(:index).with(
+      hash_including(label_config_template_id: "1"),
+      included: [],
+      page: 1,
+      items_per_page: 1000,
+      sort: nil,
+      query_count: false
+    ).and_return([dataset_record])
+
+    get "/datasets?filter[label_config_template_id]=1"
+
+    expect(last_response.status).to eq 200
+  end
+
   it "create" do
     expect(service).to receive(:create).and_return(dataset_record)
     post "/datasets", dataset_data
@@ -189,7 +229,8 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
       it "keeps metadata and rows correct for #{total} Datasets" do
         ids = Array.new(total) { UUIDv7.generate }.sort
         datasets.client do |db|
-          db[:datasets].multi_insert(
+          insert_datasets(
+            db,
             ids.map do |id|
               { id: id, project_id: project_id, name: "Dataset", modality: "video",
                 workflow_configuration: Sequel.pg_jsonb({}), labeling_configuration: Sequel.pg_jsonb({}) }
@@ -218,14 +259,15 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
     it "returns recoverable metadata after records disappear from a later page" do
       ids = Array.new(11) { UUIDv7.generate }.sort
       datasets.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           ids.map { |id|
             { id: id, project_id: project_id, name: "Dataset", modality: "video",
               workflow_configuration: Sequel.pg_jsonb({}), labeling_configuration: Sequel.pg_jsonb({}) }
           }
         )
-        db[:datasets].where(id: ids.last).delete
       end
+      datasets.client { |db| db[:datasets].where(id: ids.last).delete }
       get "/datasets?#{Rack::Utils.build_nested_query(
         filter: { project_id: project_id }, page: { number: 2, size: 10 }, count: true
       )}"
@@ -281,7 +323,8 @@ RSpec.describe DatasetsExpo, type: :exposition, database: true, as: :admin do
 
     it "returns exact counts above 1000 without list pagination" do
       datasets.client do |db|
-        db[:datasets].multi_insert(
+        insert_datasets(
+          db,
           Array.new(1001) do
             { id: UUIDv7.generate, project_id: project_id, modality: "video", labeling_configuration: "{}",
               workflow_configuration: "{}", delivery_date: Date.new(2026, 11, 16) }

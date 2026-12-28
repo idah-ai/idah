@@ -4,7 +4,9 @@ module Project
   class Service < Verse::Service::Base
     use projects: Project::Repository,
         datasets: Dataset::Repository,
-        project_members: ProjectMember::Repository
+        project_members: ProjectMember::Repository,
+        annotations: Annotation::Repository,
+        entries: Entry::Repository
     use_system system_datasets: Dataset::Repository
 
     def index(filter = {}, included: [], page: 1, items_per_page: 1000, sort: nil, query_count: false)
@@ -154,14 +156,21 @@ module Project
     end
 
     def delete(id)
-      # Check if atleast 1 dataset is in-progress or completed
-      dataset = system_datasets.find_by({ project_id: id, status: %w[in_progress completed] })
-      if dataset
-        raise Verse::Error::Unauthorized,
-              "Unable to delete project with in progress or completed datasets"
-      end
+      projects.transaction do
+        # Check if atleast 1 dataset is in-progress or completed
+        dataset = system_datasets.find_by({ project_id: id, status: %w[in_progress completed] })
+        if dataset
+          raise Verse::Error::Unauthorized,
+                "Unable to delete project with in progress or completed datasets"
+        end
 
-      projects.delete!(id)
+        # Lock the rows the cascade will delete, bottom-up (annotation -> entry
+        # -> dataset), so a delete can't deadlock with a save or a sweep batch.
+        annotations.lock_for_delete({ project_id: id })
+        entries.lock_for_delete({ project_id: id })
+        datasets.lock_for_delete({ project_id: id })
+        projects.delete!(id)
+      end
     end
   end
 end
