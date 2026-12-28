@@ -3,7 +3,7 @@
   import { media } from "$lib/state/media.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import { selection } from "$lib/state/selection.svelte";
-  import { resolveAnnotationColor } from "$lib/utils/color";
+  import { annotationFillOpacity, resolveAnnotationColor } from "$lib/utils/color";
   import { resolveShapeStyles } from "$lib/utils/styles";
   import { hover } from "$lib/state/hover.svelte";
   import { ui } from "$lib/state/ui.svelte";
@@ -280,7 +280,7 @@
   <path
     d={pathD}
     fill={color}
-    fill-opacity={(selected ? 0.7 : 0.4) * (ui.annotationOpacity / 100)}
+    fill-opacity={annotationFillOpacity(ui.colorMode, selected, ui.annotationOpacity)}
     stroke={color.replace("0.5", "1")}
     stroke-width={selected ? 1.5 : 1}
     vector-effect="non-scaling-stroke"
