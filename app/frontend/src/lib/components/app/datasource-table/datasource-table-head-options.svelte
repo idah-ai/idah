@@ -21,15 +21,7 @@
     onSort: (params: SortDataSourceParams) => Promise<void>;
     onHide: (columnKey: string) => void;
   }
-  let {
-    tableData,
-    columnKey,
-    columnSetting,
-    tablePreferences,
-    onFilter,
-    onSort,
-    onHide,
-  }: Props = $props();
+  let { tableData, columnKey, columnSetting, tablePreferences, onFilter, onSort, onHide }: Props = $props();
 
   const disabledActiveStateFilterSortKeys = getContext<Array<string>>("disabledActiveStateFilterSortKeys");
 </script>

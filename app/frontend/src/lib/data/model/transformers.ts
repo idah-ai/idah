@@ -9,21 +9,21 @@ export const Transformers = {
    * @returns A Date object
    */
   Time: {
-    from (value?: string) {
+    from(value?: string) {
       return value && new Date(value);
     },
-    to (value?: Date | string) {
+    to(value?: Date | string) {
       if (value instanceof Date) return value.toISOString();
       if (typeof value === "string") return new Date(value).toISOString();
       return value;
-    }
+    },
   },
   Date: {
-    from (value?: string) {
+    from(value?: string) {
       return value && new Date(value);
     },
-    to (value?: Date) {
+    to(value?: Date) {
       return value && format(value, "yyyy-MM-dd");
-    }
-  }
+    },
+  },
 };

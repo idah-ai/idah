@@ -77,7 +77,7 @@ module IdahVideo
         # Global audio encoding settings (apply to all outputs)
         if variants.any?(&:audiobitrate)
           args += ["-c:a", "aac"]
-          args += ["-ar", "48000"]             # Audio sample rate: 48kHz
+          args += ["-ar", "48000"] # Audio sample rate: 48kHz
         end
 
         args += ["-threads", encoding_threads] if encoding_threads
@@ -93,7 +93,7 @@ module IdahVideo
 
         # HLS output format and settings
         args += ["-f", "hls"]
-        args += ["-hls_time", streaming_time_per_segment.to_s]  # Target segment duration
+        args += ["-hls_time", streaming_time_per_segment.to_s] # Target segment duration
         args += ["-hls_playlist_type", "vod"]
         args += ["-hls_flags", "independent_segments"]
         args += ["-hls_segment_type", "mpegts"]
