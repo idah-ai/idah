@@ -102,6 +102,24 @@ describe("IdbBackedAnnotationsDriverAdapter tombstones", () => {
     await deleteDatabase(`idahPlugin::${PLUGIN_ID}`);
   });
 
+  it("merges assigned numbers without undoing a newer local deletion", async () => {
+    const queued: Promise<unknown>[] = [];
+    const { driver, backend } = await makeSeededDriver([], (op) => queued.push(op));
+    const saved = makeRecord({ metadata: { display_numbers: { "vehicles/car": 3 } } });
+    let acknowledge!: (record: IAnnotationRecord) => void;
+    vi.mocked(backend.create).mockReturnValue(new Promise((resolve) => (acknowledge = resolve)));
+    const listener = vi.fn();
+    driver.onDisplayNumbers?.(listener);
+    await driver.create(makeRecord());
+    await driver.delete(saved.id);
+    acknowledge(saved);
+    await Promise.all(queued);
+    expect(listener).toHaveBeenCalledWith(saved.id, saved.metadata);
+    const [deleted] = await driver.fetch({ deleted: "true" });
+    expect(deleted.metadata).toEqual(saved.metadata);
+    expect(deleted.deleted_at).toBeTruthy();
+  });
+
   it("sync keeps tombstones in the cache", async () => {
     const live = makeRecord({ id: "live-1" });
     const tomb = makeRecord({ id: "tomb-1", deleted_at: new Date("2026-01-02T00:00:00Z") });

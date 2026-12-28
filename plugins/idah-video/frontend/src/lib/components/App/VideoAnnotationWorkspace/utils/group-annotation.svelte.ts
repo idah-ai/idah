@@ -5,6 +5,7 @@ import AnnotationTrackBlock from "$lib/components/App/Timeline/annotations/_Anno
 import { TRACK_HEIGHT } from "$lib/components/App/Timeline/constants";
 import { findCategory } from "$lib/components/App/VideoAnnotationWorkspace/utils/category";
 
+import { trackReference } from "$lib/utils/label";
 import { compareGroups, categoryValueToLabel } from "$lib/utils/annotation";
 import type { IConfig } from "$idah/v2/types";
 
@@ -101,9 +102,9 @@ export function getGroupTitle(props: {
     shapeType: firstAnnotationInGroup.shape_type,
   });
 
-  if (!foundCategory) return ["", fallbackGroupTitle];
+  if (!foundCategory) return [categoryValueToLabel(firstAnnotationCategoryId), trackReference(firstAnnotationInGroup)];
 
-  return [categoryValueToLabel(foundCategory.id), `${foundCategory.label}-${lastPartOfGroupId}`];
+  return [categoryValueToLabel(foundCategory.id), trackReference(firstAnnotationInGroup, foundCategory.label)];
 }
 
 export function transformAnnotationsToTracks(props: {
@@ -116,13 +117,13 @@ export function transformAnnotationsToTracks(props: {
   const tracks: TrackData[] = [];
 
   groupedAnnotations.forEach((group) => {
-    let [groupTitle, groupTitleWithCategory] = getGroupTitle({ annotationGroup: group, labelConfig: labelConfig });
+    const [groupTitle, groupTitleWithCategory] = getGroupTitle({ annotationGroup: group, labelConfig: labelConfig });
 
     tracks.push({
       id: group.groupId,
       title: groupTitleWithCategory,
       subtitle: groupTitle,
-      top: (tracks.length) * TRACK_HEIGHT,
+      top: tracks.length * TRACK_HEIGHT,
       items: group.annotations.map((annotation) => ({
         trackId: (annotation.metadata?.id ?? annotation.id) as string,
         startRange: annotation.shape_args.start,

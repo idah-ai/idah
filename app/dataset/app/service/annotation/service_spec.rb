@@ -159,6 +159,13 @@ RSpec.describe Annotation::Service, database: true do
           expect(subject.index.size).to eq(1)
         end
 
+        it "returns the assigned number on retry of a drawable create" do
+          create = -> { in_savepoint { subject.create(build_record(shape_type: "idah-image:polygon")) } }
+          first = create.call
+          expect(create.call.metadata).to eq(first.metadata)
+          expect(first.metadata.to_h.transform_keys(&:to_s)).to have_key("display_numbers")
+        end
+
         it "reraises CannotCreateRecord when a nested shape_args value differs" do
           in_savepoint { subject.create(build_record) }
 

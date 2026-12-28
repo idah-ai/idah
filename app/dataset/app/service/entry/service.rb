@@ -405,18 +405,26 @@ module Entry
             system_datasets_repo.update_progress!(entry.dataset_id)
 
             if with_annotations
+              annotations.display_number_allocator(duping_entry.id)
+              copied_ids = Hash.new { |ids, key| ids[key] = UUIDv7.generate }
               annotations.chunked_index({ entry_id: duping_entry.id }).each do |annotation|
+                metadata = annotation.metadata&.transform_keys(&:to_s)
+                if metadata && metadata["group_id"]
+                  metadata["group_id"] = copied_ids[metadata["group_id"]]
+                end
                 annotations.no_event {
                   annotations.create(
                     {
                       **annotation.fields,
-                      id: UUIDv7.generate,
+                      id: copied_ids[annotation.id],
+                      metadata:,
                       project_id: duping_entry.project_id,
                       dataset_id: dataset_id,
                       entry_id: entry_id,
                       created_at: now,
                       updated_at: now,
-                    }
+                    },
+                    preserve_display_numbers: true # Preserve references within the new independent entry.
                   )
                 }
               end

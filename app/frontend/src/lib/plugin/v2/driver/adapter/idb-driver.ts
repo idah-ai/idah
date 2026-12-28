@@ -16,6 +16,7 @@
 import type { ListOptions } from "@/data/DataSource";
 import type {
   IAnnotationsDriverV2,
+  IAnnotationMetadata,
   IAnnotationRecord,
   IChangesQuery,
   IChangesResult,
@@ -48,9 +49,9 @@ const EXPIRATION_PERIOD_MS = 14 * 24 * 60 * 60 * 1000; // 2 weeks
 export interface ICrudDriver<T extends { id: string }> {
   list(params: ListOptions): Promise<{ data: T[] }>;
   create(record: T): Promise<T>;
-  update(id: string, data: Partial<T>): Promise<void>;
+  update(id: string, data: Partial<T>): Promise<T | void>;
   delete(id: string): Promise<void>;
-  restore(id: string): Promise<void>;
+  restore(id: string): Promise<T | void>;
   setShape(annotationId: string, key: string, value: object | null): Promise<void>;
   setShapes(annotationId: string, entries: Array<{ key: string; value: object | null }>): Promise<void>;
 }
@@ -404,6 +405,28 @@ export const IdbBackedAnnotationsDriverAdapter = <
 
   const virtualFields = new Map<string, (ann: IAnnotationRecord<Shape, Annotation>) => unknown>();
 
+  const numberListeners = new Set<(id: string, numbers: IAnnotationMetadata) => void>();
+
+  async function applyDisplayNumbers(db: IDBDatabase, record: IAnnotationRecord<Shape, Annotation> | void) {
+    if (!record?.metadata?.display_numbers) return;
+    const numbers: IAnnotationMetadata = { display_numbers: record.metadata.display_numbers };
+    if (record.metadata.display_group_numbers) numbers.display_group_numbers = record.metadata.display_group_numbers;
+    // Merge only immutable assignments into the current local row. Geometry,
+    // category and deletion state may already reflect a later queued command.
+    const tx = db.transaction("annotations", "readwrite");
+    const store = tx.objectStore("annotations");
+    const request = store.get([entryId, record.id]);
+    request.onsuccess = () => {
+      const current = request.result;
+      if (current) store.put({ ...current, metadata: { ...current.metadata, ...numbers } });
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    for (const listener of numberListeners) listener(record.id, numbers);
+  }
+
   const changesAdapter = config.changes ?? createChangesAdapter(entryId);
 
   let syncPromise: Promise<void> | null = null;
@@ -460,10 +483,16 @@ export const IdbBackedAnnotationsDriverAdapter = <
       virtualFields.set(name, fn as (ann: IAnnotationRecord<Shape, Annotation>) => unknown);
     },
 
+    onDisplayNumbers(listener) {
+      numberListeners.add(listener);
+      return () => numberListeners.delete(listener);
+    },
+
     sealed() {
       // eslint-disable-next-line @typescript-eslint/no-this-alias
       const driver = this;
       return {
+        onDisplayNumbers: driver.onDisplayNumbers?.bind(driver),
         registerField: driver.registerField.bind(driver),
         fetch: driver.fetch.bind(driver),
         create: driver.create.bind(driver),
@@ -514,7 +543,7 @@ export const IdbBackedAnnotationsDriverAdapter = <
       if (!existing) throw new Error(`Annotation not found: ${id}`);
       if (existing.deleted_at) throw new Error(`Cannot write to a deleted annotation: ${id}`);
       await idbUpsertBatch(db, entryId, [{ ...existing, ...data }]);
-      enqueue(backend.update(id, data));
+      enqueue(backend.update(id, data).then((saved) => applyDisplayNumbers(db, saved)));
     },
 
     async delete(id): Promise<void> {
@@ -541,7 +570,7 @@ export const IdbBackedAnnotationsDriverAdapter = <
       if (existing) {
         await idbUpsertBatch(db, entryId, [{ ...existing, deleted_at: null, deleted_by_id: null }]);
       }
-      enqueue(backend.restore(id));
+      enqueue(backend.restore(id).then((saved) => applyDisplayNumbers(db, saved)));
     },
 
     async create(data): Promise<IAnnotationRecord<Shape, Annotation>> {
@@ -549,7 +578,7 @@ export const IdbBackedAnnotationsDriverAdapter = <
       const db = await getDb();
       const record = { ...data, id: data.id ?? uuidv7() } as IAnnotationRecord<Shape, Annotation>;
       await idbCreate(db, entryId, record);
-      enqueue(backend.create(record));
+      enqueue(backend.create(record).then((saved) => applyDisplayNumbers(db, saved)));
       return record;
     },
 

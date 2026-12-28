@@ -62,6 +62,113 @@ RSpec.describe Annotation::Repository, database: true do
     )
   end
 
+  describe "display references" do
+    def draw(category, metadata = {})
+      subject.create(
+        project_id:,
+        dataset_id:,
+        entry_id:,
+        shape_type: "idah-video:polygon",
+        category:,
+        metadata:,
+        shape_args: {},
+        created_by_email: "user@example.com"
+      )
+    end
+
+    def metadata(id)
+      subject.client { |db| db[:annotations].where(id:).get(:metadata).to_h }
+    end
+
+    it "numbers only manifest drawables on create, category updates and backfill" do
+      modalities = %w[idah-image idah-video].map do |id|
+        { id:, shapes: { curve: {} }, tagging: { marker: {} }, system_shapes: { generated: {} } }
+      end
+      plugin = instance_double(PluginSystem::Plugin, modalities:)
+      allow(PluginSystem.registry).to receive(:plugins).and_return({ "test" => plugin })
+      attrs = { project_id:, dataset_id:, entry_id:, category: "car", shape_args: {},
+                created_by_email: "user@example.com" }
+      excluded = %w[idah-video:marker idah-video:generated idah-video:unknown entry:root].map do |type|
+        subject.create(attrs.merge(shape_type: type))
+      end
+      image = subject.create(attrs.merge(shape_type: "idah-image:curve"))
+      video = subject.create(attrs.merge(shape_type: "idah-video:curve"))
+      expect(metadata(image)).to eq("display_numbers" => { "car" => 1 })
+      expect(metadata(video)).to include("display_numbers" => { "car" => 2 }, "display_group_numbers" => { "car" => 1 })
+      excluded.each { |id| expect(metadata(id)).to be_empty }
+      subject.client { |db| db[:annotations].where(id: video).update(metadata: nil) }
+      subject.transaction { subject.display_number_allocator(entry_id) }
+      subject.update!(video, { category: "truck" })
+      expect(metadata(video)["display_numbers"]).to eq("car" => 2, "truck" => 1)
+      expect(metadata(video)["display_group_numbers"]).to eq("car" => 1, "truck" => 1)
+      excluded.each { |id| expect(metadata(id)).to be_empty }
+    end
+
+    it "reserves each visited category, including after deletion and restore" do
+      first = draw("vehicles/car")
+      second = draw("vehicles/car", { "display_numbers" => { "vehicles/car" => 99 } })
+      subject.update!(second, { category: "vehicles/car/truck" })
+      subject.soft_delete(first, deleted_by_email: "user@example.com")
+      third = draw("vehicles/car")
+      subject.update!(second, { category: "vehicles/car", metadata: { "custom" => true } })
+      subject.restore(first)
+      expect(metadata(first)["display_numbers"]).to eq("vehicles/car" => 1)
+      expect(metadata(second)).to include(
+        "custom" => true,
+        "display_numbers" => {
+          "vehicles/car" => 2, "vehicles/car/truck" => 1
+        }
+      )
+      expect(metadata(third)["display_numbers"]).to eq("vehicles/car" => 3)
+    end
+
+    it "backfills historical rows in order and preserves their assignments on reruns" do
+      first = draw("car")
+      second = draw("car")
+      subject.soft_delete(first, deleted_by_email: "user@example.com")
+      subject.client do |db|
+        db[:annotations].where(id: [first, second]).update(metadata: nil)
+      end
+
+      subject.update!(second, { category: "truck" })
+      expect(metadata(first)["display_numbers"]).to eq("car" => 1)
+      expect(metadata(second)["display_numbers"]).to eq("car" => 2, "truck" => 1)
+      subject.transaction { subject.display_number_allocator(entry_id) }
+      third = draw("car")
+      expect(metadata(third)["display_numbers"]).to eq("car" => 3)
+      rows = subject.scoped(:read).where(entry_id:)
+      expect { AnnotationDisplayNumbers.verify!(entry_id, rows) }.not_to raise_error
+      subject.client do |db|
+        db[:annotations].where(id: third).update(metadata: Sequel.pg_jsonb(metadata(first)))
+      end
+      expect { AnnotationDisplayNumbers.verify!(entry_id, rows) }.to raise_error(/Invalid display_numbers/)
+    end
+
+    it "fills already-numbered singleton tracks in creation order, preserving issued groups" do
+      first, second, existing = Array.new(3) { draw("car") }
+      subject.client do |db|
+        [first, second].each do |id|
+          old = metadata(id).except("display_group_numbers").merge("display_group_active" => false)
+          db[:annotations].where(id:).update(metadata: Sequel.pg_jsonb(old))
+        end
+      end
+      2.times { subject.transaction { subject.display_number_allocator(entry_id) } }
+      expect([first, second, existing].map { |id| metadata(id).dig("display_group_numbers", "car") }).to eq([4, 5, 3])
+      expect(metadata(first)["display_numbers"]).to eq("car" => 1)
+    end
+
+    it "reserves group numbers independently across undo and category changes" do
+      root = draw("car")
+      expect(metadata(root)["display_group_numbers"]).to eq("car" => 1)
+      child = draw("car", { "group_id" => root })
+      subject.update!(root, { metadata: { "display_group_active" => false } })
+      subject.update!(child, { category: "truck" })
+      subject.update!(root, { category: "truck", metadata: { "display_group_active" => true } })
+      expect(metadata(root)["display_group_numbers"]).to eq("car" => 1, "truck" => 1)
+      expect(metadata(child)["display_group_numbers"]).to eq(metadata(root)["display_group_numbers"])
+    end
+  end
+
   describe "#write_shape" do
     it "upserts a Hash value" do
       subject.write_shape(annotation_id, "tile-0x0", { rle: "ABC" })

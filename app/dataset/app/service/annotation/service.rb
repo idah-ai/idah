@@ -86,6 +86,10 @@ module Annotation
 
         annotation_h = annotation.to_h
         sliced_annotation = annotation_h.except(*(annotation_h.keys - attributes.keys))
+        if annotation.metadata&.to_h&.transform_keys(&:to_s)&.key?("display_numbers")
+          sliced_annotation[:metadata] = AnnotationDisplayNumbers.without_assignments(annotation.metadata)
+          attributes[:metadata] = AnnotationDisplayNumbers.without_assignments(attributes[:metadata])
+        end
         raise e unless sliced_annotation == attributes
 
         annotation

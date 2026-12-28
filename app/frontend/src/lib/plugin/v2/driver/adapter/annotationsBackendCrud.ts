@@ -2,7 +2,14 @@
 
 import { JsonRpcDatasource } from "@/data/jsonrpc";
 import { annotationsBackendDataSource, type AnnotationRecord } from "@/data/model/dataset/annotations/record";
-import type { IAnnotationRecord, IAnnotationsDriverV2, IChangesQuery, IChangesResult, IFilter } from "../../types";
+import type {
+  IAnnotationMetadata,
+  IAnnotationRecord,
+  IAnnotationsDriverV2,
+  IChangesQuery,
+  IChangesResult,
+  IFilter,
+} from "../../types";
 import type { ICrudDriver } from "./idb-driver";
 import { createChangesAdapter, type ChangesAdapter } from "./changes";
 
@@ -57,7 +64,7 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       return result as unknown as IAnnotationRecord;
     },
 
-    async update(id: string, data: Partial<IAnnotationRecord>): Promise<void> {
+    async update(id: string, data: Partial<IAnnotationRecord>): Promise<IAnnotationRecord> {
       const payload: Record<string, unknown> = {};
       if (data.shape_type) payload["shape_type"] = data.shape_type;
       if (data.shape_args) payload["shape_args"] = data.shape_args;
@@ -65,10 +72,11 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       if (data.properties) payload["properties"] = data.properties;
       if (data.metadata) payload["metadata"] = data.metadata;
 
-      await rpc.call({
+      const saved = await rpc.call({
         method: "update",
         params: { id, entry_id: entryId, ...payload },
       });
+      return saved as unknown as IAnnotationRecord;
     },
 
     async delete(id: string): Promise<void> {
@@ -78,11 +86,12 @@ export function createBackendCrudDriver(entryId: string, rpc: JsonRpcDatasource)
       });
     },
 
-    async restore(id: string): Promise<void> {
-      await rpc.call({
+    async restore(id: string): Promise<IAnnotationRecord> {
+      const saved = await rpc.call({
         method: "restore",
         params: { id, entry_id: entryId },
       });
+      return saved as unknown as IAnnotationRecord;
     },
 
     async setShape(annotationId: string, key: string, value: object | null): Promise<void> {
@@ -127,6 +136,20 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
     changes?: ChangesAdapter,
   ) {
     this.changesAdapter = changes ?? createChangesAdapter(entryId);
+  }
+
+  private numberListeners = new Set<(id: string, numbers: IAnnotationMetadata) => void>();
+
+  onDisplayNumbers(listener: (id: string, numbers: IAnnotationMetadata) => void) {
+    this.numberListeners.add(listener);
+    return () => this.numberListeners.delete(listener);
+  }
+
+  private publishDisplayNumbers(record: IAnnotationRecord | undefined) {
+    if (!record?.metadata?.display_numbers) return;
+    const numbers: IAnnotationMetadata = { display_numbers: record.metadata.display_numbers };
+    if (record.metadata.display_group_numbers) numbers.display_group_numbers = record.metadata.display_group_numbers;
+    for (const listener of this.numberListeners) listener(record.id, numbers);
   }
 
   registerField(name: string, fn: (ann: IAnnotationRecord) => unknown): void {
@@ -187,7 +210,8 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
     if (data.properties) payload["properties"] = data.properties;
     if (data.metadata) payload["metadata"] = data.metadata;
 
-    await this.rpc.call({ method: "update", params: { id, entry_id: this.entryId, ...payload } });
+    const result = await this.rpc.call({ method: "update", params: { id, entry_id: this.entryId, ...payload } });
+    this.publishDisplayNumbers(result as unknown as IAnnotationRecord);
   }
 
   async delete(id: string): Promise<void> {
@@ -195,7 +219,8 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
   }
 
   async restore(id: string): Promise<void> {
-    await this.rpc.call({ method: "restore", params: { id, entry_id: this.entryId } });
+    const result = await this.rpc.call({ method: "restore", params: { id, entry_id: this.entryId } });
+    this.publishDisplayNumbers(result as unknown as IAnnotationRecord);
   }
 
   async create(data: IAnnotationRecord): Promise<IAnnotationRecord> {
@@ -211,6 +236,7 @@ export class AnnotationsDriverAdapter implements IAnnotationsDriverV2 {
         metadata: data.metadata,
       },
     });
+    this.publishDisplayNumbers(result as unknown as IAnnotationRecord);
     return result as unknown as IAnnotationRecord;
   }
 

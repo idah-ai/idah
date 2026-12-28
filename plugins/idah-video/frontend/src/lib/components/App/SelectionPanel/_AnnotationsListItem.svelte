@@ -27,11 +27,7 @@
   const foundCategory = $derived(category !== undefined);
   const isOrphan = $derived(!foundCategory);
   const categoryColor = $derived(category?.color ?? null);
-  const annGroupId = $derived(annotation.metadata?.group_id ?? annotation.id);
-  const annGroupIdLastPart = $derived(annGroupId.split("-").pop());
-  const displayName = $derived(
-    foundCategory ? `${category?.label}-${annGroupIdLastPart}` : `Group-${annGroupIdLastPart}`,
-  );
+  const displayName = $derived(resolveAnnotationLabel(annotation)?.text.split(" / ").at(-1) ?? "Uncategorized");
   const parentLabel = $derived(
     foundCategory ? categoryValueToLabel(category!.id) : (resolveAnnotationLabel(annotation)?.text ?? ""),
   );

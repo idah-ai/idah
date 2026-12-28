@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackReference } from "$lib/utils/label";
   import { CircleAlertIcon } from "@lucide/svelte";
 
   import AnnotationLabelNotFound from "$lib/components/App/Error/AnnotationLabelNotFound.svelte";
@@ -53,7 +54,7 @@
     ),
   );
   const isGroupLocked = $derived(annotation.isLocked(id));
-  const showTooltip = $derived(isGroupHidden || title.length > 17);
+  const showTooltip = $derived(Boolean(firstAnnotation.category) || isGroupHidden || title.length > 17);
   const menus = $derived(getGroupContextMenus({ track }));
 
   // Functions
@@ -99,17 +100,15 @@
 
 {#snippet AnnotationTrackInfo()}
   <button
-    class={cn(
-      "relative box-border block w-full cursor-pointer border-b text-left select-none focus:outline-none",
-      {
-        "hover:bg-primary/5": !isGroupSelected && foundCategory,
-        "before:bg-primary before:pointer-events-none before:absolute before:inset-y-1.5 before:left-px before:w-1 before:rounded-full before:content-['']": isVisibleAtFrame,
-        "border-primary/50 bg-primary/10 hover:bg-primary/10 border-t border-b": isGroupSelected && foundCategory,
-        "border-destructive/20 bg-destructive/5 hover:bg-destructive/10": !foundCategory,
-        "border-destructive bg-destructive/20 hover:bg-destructive/20 border-t border-b":
-          isGroupSelected && !foundCategory,
-      },
-    )}
+    class={cn("relative box-border block w-full cursor-pointer border-b text-left select-none focus:outline-none", {
+      "hover:bg-primary/5": !isGroupSelected && foundCategory,
+      "before:bg-primary before:pointer-events-none before:absolute before:inset-y-1.5 before:left-px before:w-1 before:rounded-full before:content-['']":
+        isVisibleAtFrame,
+      "border-primary/50 bg-primary/10 hover:bg-primary/10 border-t border-b": isGroupSelected && foundCategory,
+      "border-destructive/20 bg-destructive/5 hover:bg-destructive/10": !foundCategory,
+      "border-destructive bg-destructive/20 hover:bg-destructive/20 border-t border-b":
+        isGroupSelected && !foundCategory,
+    })}
     style:height="{TRACK_HEIGHT}px;"
     oncontextmenu={handleOnContextMenu}
     onclick={handleClick}
@@ -120,7 +119,9 @@
           <ShapeIcon {shapeType} {color} />
         </span>
       {:else}
-        <CircleAlertIcon class={cn("fill-destructive text-primary-foreground size-5 shrink-0", { "opacity-50": isGroupHidden })} />
+        <CircleAlertIcon
+          class={cn("fill-destructive text-primary-foreground size-5 shrink-0", { "opacity-50": isGroupHidden })}
+        />
       {/if}
 
       <div class="flex min-w-0 flex-col" class:opacity-50={isGroupHidden}>
@@ -145,7 +146,7 @@
             {/snippet}
 
             {#snippet content()}
-              {title}
+              {trackReference(firstAnnotation)}
             {/snippet}
           </Tooltips>
         {:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteSet } from "svelte/reactivity";
   import TrackBlockContextMenu from "$lib/components/App/Timeline/annotations/_TrackBlockContextMenu.svelte";
   import NoteKeyframeContextMenu from "$lib/components/App/Timeline/review/_NoteKeyframeContextMenu.svelte";
 
@@ -12,6 +13,7 @@
   import { activeNoteId, focusNote, notes, pendingNoteScene } from "$lib/state/data.svelte";
   import { selection } from "$lib/state/selection.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
+  import { annotationReference } from "$lib/utils/label";
   import { resolveAnnotationColor } from "$lib/utils/color";
 
   import type { TimelineItem } from "$lib/components/App/Timeline/types";
@@ -23,13 +25,13 @@
   let { item }: Props = $props();
 
   // Variables
-  let { trackId, startRange, endRange, rawData: annotation } = $derived(item);
+  let { startRange, endRange, rawData: annotation } = $derived(item);
 
   const rangeSize = $derived(Number(endRange - startRange) + 1);
   const keyframes = $derived.by(() => {
     if (viewport.isReviewWorkspace) {
       // In review workspace, show note anchor frames as keyframes
-      const result = new Set(
+      const result = new SvelteSet(
         notes.list
           .filter((n) => n.anchor.anchor_type === "annotation" && n.anchor.annotation_id === annotation.id)
           .map((n) => {
@@ -153,6 +155,7 @@
 </script>
 
 <button
+  title={annotationReference(annotation)}
   class="relative h-full w-full cursor-pointer rounded-lg border transition-opacity hover:opacity-80 focus:outline-none"
   class:ring-2={isSelected}
   class:ring-offset-1={isSelected}
@@ -162,7 +165,7 @@
   onclick={handleAnnotationClick}
   oncontextmenu={(e) => {
     e.preventDefault();
-    viewport.isReviewWorkspace ? null : handleOnContextMenu(e);
+    if (!viewport.isReviewWorkspace) handleOnContextMenu(e);
   }}
 >
   <!-- KEYFRAMES -->

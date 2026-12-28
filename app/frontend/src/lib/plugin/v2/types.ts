@@ -346,6 +346,9 @@ export interface IFilter {
  * in the timeline. When absent, the annotation's own `id` is used as fallback.
  */
 export interface IAnnotationMetadata {
+  display_numbers?: Record<string, number>;
+  display_group_numbers?: Record<string, number>;
+  display_group_active?: boolean;
   group_id?: string;
   parent_id?: string;
   [key: string]: unknown;
@@ -559,6 +562,7 @@ export interface IChangesResult {
 // ─── V2 Driver — Annotations submodule ────────────────────────────────────
 
 export interface IAnnotationsDriverV2<ShapeArgs = Record<string, unknown>, Properties = Record<string, unknown>> {
+  onDisplayNumbers?(listener: (id: string, numbers: IAnnotationMetadata) => void): () => void;
   /**
    * Register a virtual (computed) field. The callback receives the raw annotation
    * and returns the computed value. Virtual fields can be used in filters.
