@@ -142,6 +142,47 @@ const CASES: ParityCase[] = [
     },
     frames: [2, 5],
   },
+  {
+    name: "bounding box held until the track ends",
+    shape_type: VIDEO_BOUNDING_BOX,
+    shape_args: {
+      start: 0,
+      end: 9,
+      frames: [
+        frame(
+          2,
+          [
+            [0.1, 0.1],
+            [0.3, 0.1],
+            [0.3, 0.2],
+            [0.1, 0.2],
+          ],
+          0.5,
+        ),
+      ],
+    },
+    frames: [1, 2, 5, 9, 10],
+  },
+  {
+    name: "polygon held until the track ends",
+    shape_type: VIDEO_POLYGON,
+    shape_args: {
+      start: 0,
+      end: 9,
+      frames: [
+        frame(
+          2,
+          [
+            [0.5, 0.1],
+            [0.8, 0.7],
+            [0.2, 0.7],
+          ],
+          1,
+        ),
+      ],
+    },
+    frames: [1, 2, 5, 9, 10],
+  },
 ];
 
 function compute(c: ParityCase) {

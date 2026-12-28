@@ -38,11 +38,18 @@ RSpec.describe IdahVideo::Export::Helpers::Interpolator do
       expect(described_class.at("idah-video:bounding-box", box_args, 21)).to be_nil
     end
 
-    it "returns nil inside the range but before the first or after the last keyframe" do
+    it "returns nil inside the range but before the first keyframe" do
       args = box_args.merge(start: 0, end: 30)
 
       expect(described_class.at("idah-video:bounding-box", args, 5)).to be_nil
-      expect(described_class.at("idah-video:bounding-box", args, 25)).to be_nil
+    end
+
+    it "holds the last keyframe until the track ends" do
+      geometry = described_class.at("idah-video:bounding-box", box_args.merge(end: 30), 25)
+
+      expect(geometry.points).to eq(box_args[:frames].last[:points])
+      expect(geometry.angle).to eq(0.5)
+      expect(geometry.keyframe).to be(false)
     end
 
     it "returns nil when the annotation has no keyframes" do

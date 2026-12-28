@@ -61,6 +61,7 @@
   import type { Point } from "$lib/utils/math/point";
   import { centroid as centroidUtil } from "$lib/utils/math/point";
   import { getInterpolatedFrame } from "$lib/utils/interpolation";
+  import { buildKeyframeEdit } from "$lib/commands/annotation/_keyframe_edit";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { sortByCreation } from "$lib/utils/annotation-order";
   import { hitTestStack } from "$lib/utils/hit-test-stack";
@@ -957,19 +958,11 @@
     if (!ann) return;
     const shape = ann.shape_args as IVideoAnnotationShape | undefined;
     if (!shape?.frames?.length) return;
-    const frames = [...shape.frames];
-    const existingIdx = frames.findIndex((f) => f.frame === currentFrame);
-    const newSelection: IVideoFrameSelection = { frame: currentFrame, points, angle };
-    if (existingIdx >= 0) frames[existingIdx] = newSelection;
-    else frames.push(newSelection);
-    frames.sort((a, b) => a.frame - b.frame);
-
-    const min = frames.reduce((m, f) => Math.min(m, f.frame), Infinity);
-    const max = frames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
+    const { frames, start, end } = buildKeyframeEdit(shape, { frame: currentFrame, points, angle });
 
     data.annotations!.upsert({
       ...ann,
-      shape_args: { ...shape, start: min, end: max, frames },
+      shape_args: { ...shape, start, end, frames },
     } as any);
   }
 

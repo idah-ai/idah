@@ -39,7 +39,7 @@ function lerpPoints(a: Point[], b: Point[], t: number): Point[] {
 function getSurroundingKeyFrames(
   frames: IVideoFrameSelection[],
   current: number,
-): [IVideoFrameSelection, IVideoFrameSelection] | null {
+): [IVideoFrameSelection | null, IVideoFrameSelection | null] {
   let before: IVideoFrameSelection | null = null;
   let after: IVideoFrameSelection | null = null;
 
@@ -48,7 +48,7 @@ function getSurroundingKeyFrames(
     if (f.frame > current && (!after || f.frame < after.frame)) after = f;
   }
 
-  return before && after ? [before, after] : null;
+  return [before, after];
 }
 
 /**
@@ -71,9 +71,12 @@ export function getInterpolatedFrame(
     return { points: exact?.points, angle: exact?.angle || 0 };
   }
 
-  const surrounding = getSurroundingKeyFrames(shape.frames, current_frame);
-  if (!surrounding) return;
-  const [before, after] = surrounding;
+  const [before, after] = getSurroundingKeyFrames(shape.frames, current_frame);
+  if (!before) return;
+  // Past the last keyframe the shape holds it until the track ends.
+  if (!after) {
+    return { points: before.points, angle: shape_type === VIDEO_POLYGON ? 0 : before.angle || 0 };
+  }
 
   const t = (current_frame - before.frame) / (after.frame - before.frame);
   const angle = ((after.angle || 0) - (before.angle || 0)) * t + (before.angle || 0);

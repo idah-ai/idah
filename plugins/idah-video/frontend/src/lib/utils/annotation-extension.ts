@@ -14,7 +14,7 @@ export function normalizeAnnotationExtension(value: unknown): AnnotationExtensio
   };
 }
 
-/** Store only the endpoint keyframes so the existing interpolation renders the extended range. */
+/** A single keyframe; the shape holds it until the track ends. */
 export function createExtendedShape(
   first: IVideoFrameSelection,
   totalFrames: number,
@@ -23,11 +23,6 @@ export function createExtendedShape(
   const start = first.frame;
   const requestedEnd = extension.mode === "last" ? totalFrames - 1 : start + extension.frames;
   const end = Math.max(start, Math.min(requestedEnd, totalFrames - 1));
-  const frames = [first];
 
-  if (end > start) {
-    frames.push({ ...first, frame: end, points: first.points.map(([x, y]) => [x, y]) });
-  }
-
-  return { start, end, frames };
+  return { start, end, frames: [first] };
 }

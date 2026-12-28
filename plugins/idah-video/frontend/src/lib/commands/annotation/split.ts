@@ -80,7 +80,8 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         const frames = (shape.frames ?? []) as IVideoFrameSelection[];
         const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
         if (!splitFrame) return noopAction(command);
-        const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
+        const { leftFrames, rightFrames, leftMin, leftMax, rightMin } = buildSplitFrames(frames, splitFrame, splitAt, at);
+        const rightMax = shape.end;
         const rightId = uuidv7();
         const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
         targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
@@ -119,7 +120,8 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
           const frames = (shape.frames ?? []) as IVideoFrameSelection[];
           const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
           if (!splitFrame) continue;
-          const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
+          const { leftFrames, rightFrames, leftMin, leftMax, rightMin } = buildSplitFrames(frames, splitFrame, splitAt, at);
+          const rightMax = shape.end;
           const rightId = uuidv7();
           const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
           targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
@@ -240,6 +242,5 @@ function buildSplitFrames(
     leftMin: leftFrames[0].frame,
     leftMax: leftFrames[leftFrames.length - 1].frame,
     rightMin: rightFrames[0].frame,
-    rightMax: rightFrames[rightFrames.length - 1].frame,
   };
 }

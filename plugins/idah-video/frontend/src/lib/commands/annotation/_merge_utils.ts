@@ -132,7 +132,14 @@ export function planMerge(records: any[]): MergePlan {
     }
   }
 
-  const allFrames = records.flatMap((r) => (r.shape_args.frames ?? []) as any[]);
+  // A piece holding its last keyframe up to the seam must keep holding once
+  // merged, so pin that geometry on its end frame.
+  const allFrames = sorted.flatMap((r, i) => {
+    const frames = (r.shape_args.frames ?? []) as any[];
+    const last = frames.reduce((best, f) => (!best || f.frame > best.frame ? f : best), undefined);
+    const end = r.shape_args.end;
+    return i < sorted.length - 1 && last && last.frame < end ? [...frames, { ...last, frame: end }] : frames;
+  });
   allFrames.sort((a, b) => a.frame - b.frame);
   const frameNums = allFrames.map((f) => f.frame);
   if (new Set(frameNums).size !== frameNums.length) {

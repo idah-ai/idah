@@ -349,4 +349,16 @@ describe("annotation.delete-after", () => {
     expect(ctx.action.undo).toBeUndefined();
     expect(update).not.toHaveBeenCalled();
   });
+
+  it("does not pin a keyframe when the track is holding its last one at the cutoff", async () => {
+    const held = segment("a", 0, 30);
+    const only = (held.shape_args.frames as unknown[])[0];
+    held.shape_args = { start: 0, end: 30, frames: [only] } as AnnotationItem["shape_args"];
+    items.push(held);
+    selectedAnnotations.add("a");
+    const ctx = setup();
+    ctx.callback({ frame: 14, trackIds: ["a"], skipConfirm: true });
+    await ctx.callback({ frame: 14, trackIds: ["a"], skipConfirm: true }).do();
+    expect(find("a")?.shape_args).toEqual({ start: 0, end: 14, frames: [only] });
+  });
 });

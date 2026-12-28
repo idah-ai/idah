@@ -389,3 +389,17 @@ describe("canMerge", () => {
     expect(canMerge([a])).toBe(false);
   });
 });
+
+describe("planMerge — held pieces", () => {
+  const box = (frame: number, x: number) => ({ frame, angle: 0, points: [[x, 0]] });
+
+  it("pins a held keyframe at the seam so merging does not change what is drawn", () => {
+    const first = makeRoot("a", 0, 9, { shape_args: { start: 0, end: 9, frames: [box(0, 1)] } });
+    const second = makeChild("b", "a", 10, 19, { shape_args: { start: 10, end: 19, frames: [box(10, 2)] } });
+
+    const plan = planMerge([first, second]);
+
+    expect(plan.ok && plan.merged.shape_args.frames).toEqual([box(0, 1), box(9, 1), box(10, 2)]);
+    expect(plan.ok && plan.merged.shape_args.end).toBe(19);
+  });
+});

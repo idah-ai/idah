@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 import { data } from "$lib/state/data.svelte";
 import type { IIdahDriverV2 } from "$idah/v2/types";
-import type { IVideoFrameSelection } from "$lib/types";
+import type { IVideoAnnotationShape, IVideoFrameSelection } from "$lib/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
@@ -95,8 +95,10 @@ export function register(driver: IIdahDriverV2): void {
           }
 
           const newFrames = frames.filter((f) => f.frame !== frame);
-          const min = newFrames.reduce((m, f) => Math.min(m, f.frame), Infinity);
-          const max = newFrames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
+          // The track only shrinks when the removed keyframe sat on its edge.
+          const { start, end } = snapshot.shape_args as IVideoAnnotationShape;
+          const min = frame === start ? Math.min(...newFrames.map((f) => f.frame)) : start;
+          const max = frame === end ? Math.max(...newFrames.map((f) => f.frame)) : end;
 
           await data.annotations!.update({
             ...snapshot,
