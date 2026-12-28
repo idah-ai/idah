@@ -15,13 +15,13 @@ describe("video settings", () => {
     expect(ui.annotationExtension).toEqual({ mode: "last", frames: 50 });
     accountSettings.get.mockReturnValue(undefined);
     hydrateSettings(driver);
-    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 0 });
+    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 1 });
   });
 
   it("ignores invalid saved extension settings", () => {
     const driver = { accountSettings: { get: () => ({ mode: "unknown", frames: -5 }) } } as unknown as IIdahDriverV2;
     hydrateSettings(driver);
-    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 0 });
+    expect(ui.annotationExtension).toEqual({ mode: "frames", frames: 1 });
   });
   it("hydrates saved values and restores defaults when opening an entry without preferences", () => {
     const accountSettings = {

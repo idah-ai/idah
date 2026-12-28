@@ -1,5 +1,6 @@
 import type { IVideoAnnotationShape, IVideoFrameSelection } from "$lib/types";
 
+/** `frames` is the total duration, counting the frame the annotation is created on. */
 export type AnnotationExtension = {
   mode: "frames" | "last";
   frames: number;
@@ -10,7 +11,7 @@ export function normalizeAnnotationExtension(value: unknown): AnnotationExtensio
   return {
     mode: saved.mode === "last" ? "last" : "frames",
     frames:
-      typeof saved.frames === "number" && Number.isSafeInteger(saved.frames) && saved.frames >= 0 ? saved.frames : 0,
+      typeof saved.frames === "number" && Number.isSafeInteger(saved.frames) && saved.frames >= 1 ? saved.frames : 1,
   };
 }
 
@@ -21,7 +22,7 @@ export function createExtendedShape(
   extension: AnnotationExtension,
 ): IVideoAnnotationShape {
   const start = first.frame;
-  const requestedEnd = extension.mode === "last" ? totalFrames - 1 : start + extension.frames;
+  const requestedEnd = extension.mode === "last" ? totalFrames - 1 : start + extension.frames - 1;
   const end = Math.max(start, Math.min(requestedEnd, totalFrames - 1));
 
   return { start, end, frames: [first] };

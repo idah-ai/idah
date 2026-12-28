@@ -15,16 +15,16 @@ const first: IVideoFrameSelection = {
 };
 
 describe("createExtendedShape", () => {
-  it("extends by the number of additional frames", () => {
+  it("counts the created frame in the number of frames", () => {
     const shape = createExtendedShape(first, 100, { mode: "frames", frames: 50 });
     expect(shape.start).toBe(9);
-    expect(shape.end).toBe(59);
+    expect(shape.end).toBe(58);
     expect(shape.frames).toEqual([first]);
   });
 
-  it("extends by one additional frame", () => {
-    const shape = createExtendedShape(first, 100, { mode: "frames", frames: 1 });
-    expect(shape.end).toBe(10);
+  it("lasts from frame 1 to frame 10 for a duration of 10 frames", () => {
+    const shape = createExtendedShape({ ...first, frame: 0 }, 100, { mode: "frames", frames: 10 });
+    expect([shape.start, shape.end]).toEqual([0, 9]);
   });
 
   it("defaults to no extension (a single-frame annotation)", () => {
@@ -33,8 +33,8 @@ describe("createExtendedShape", () => {
     expect(shape.frames).toEqual([first]);
   });
 
-  it("keeps just one keyframe when extension is zero or drawing on the last frame", () => {
-    expect(createExtendedShape(first, 100, { mode: "frames", frames: 0 }).frames).toEqual([first]);
+  it("covers only its own frame for a duration of 1 or when drawn on the last frame", () => {
+    expect(createExtendedShape(first, 100, { mode: "frames", frames: 1 }).end).toBe(first.frame);
     expect(createExtendedShape(first, 10, { mode: "last", frames: 50 }).frames).toEqual([first]);
   });
 
@@ -53,7 +53,7 @@ describe("createExtendedShape", () => {
     const shape = createExtendedShape(first, 100, { mode: "frames", frames: 50 });
     const middle = getInterpolatedFrame(shape, 34, true, type);
     expect(middle?.points?.length).toBeGreaterThan(0);
-    expect(getInterpolatedFrame(shape, 59, true, type)?.points).toEqual(first.points);
-    expect(getInterpolatedFrame(shape, 60, true, type)).toBeUndefined();
+    expect(getInterpolatedFrame(shape, 58, true, type)?.points).toEqual(first.points);
+    expect(getInterpolatedFrame(shape, 59, true, type)).toBeUndefined();
   });
 });
