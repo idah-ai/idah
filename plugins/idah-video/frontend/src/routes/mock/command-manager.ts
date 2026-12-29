@@ -20,6 +20,21 @@ export class CommandManagerV2 {
   /** Serial chain — ensures async do/undo never run concurrently. */
   private _chain: Promise<unknown> = Promise.resolve();
 
+  /** Listeners notified when the undo/redo stacks change (mirrors the core). */
+  private stackListeners = new Set<() => void>();
+
+  /** Subscribe to undo/redo stack changes. Returns unsubscribe function. */
+  onStackChange(cb: () => void): () => void {
+    this.stackListeners.add(cb);
+    return () => {
+      this.stackListeners.delete(cb);
+    };
+  }
+
+  private notifyStackChanged(): void {
+    for (const cb of this.stackListeners) cb();
+  }
+
   /** Maximum undo depth. */
   private maxStack = 200;
   /** Time window (ms) for auto-combine. */
@@ -112,7 +127,10 @@ export class CommandManagerV2 {
             action: combined,
             timestamp: Date.now(),
           };
-          this._chain = this._chain.then(() => combined.do()).catch((e) => console.error("[cmd]", e));
+          this._chain = this._chain
+            .then(() => combined.do())
+            .catch((e) => console.error("[cmd]", e))
+            .then(() => this.notifyStackChanged());
           return;
         }
       }
@@ -124,7 +142,10 @@ export class CommandManagerV2 {
       }
     }
 
-    this._chain = this._chain.then(() => action.do()).catch((e) => console.error("[cmd]", e));
+    this._chain = this._chain
+      .then(() => action.do())
+      .catch((e) => console.error("[cmd]", e))
+      .then(() => this.notifyStackChanged());
   }
 
   // ── Undo / Redo ────────────────────────────────────────────────────────
@@ -142,7 +163,10 @@ export class CommandManagerV2 {
     for (let i = 0; i < count; i++) {
       const entry = this.undoStack.pop();
       if (!entry) break;
-      this._chain = this._chain.then(() => entry.action.undo?.()).catch((e) => console.error("[cmd]", e));
+      this._chain = this._chain
+        .then(() => entry.action.undo?.())
+        .catch((e) => console.error("[cmd]", e))
+        .then(() => this.notifyStackChanged());
       this.redoStack.push(entry);
       did = true;
     }
@@ -154,7 +178,10 @@ export class CommandManagerV2 {
     for (let i = 0; i < count; i++) {
       const entry = this.redoStack.pop();
       if (!entry) break;
-      this._chain = this._chain.then(() => entry.action.do()).catch((e) => console.error("[cmd]", e));
+      this._chain = this._chain
+        .then(() => entry.action.do())
+        .catch((e) => console.error("[cmd]", e))
+        .then(() => this.notifyStackChanged());
       this.undoStack.push(entry);
       did = true;
     }

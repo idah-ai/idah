@@ -33,9 +33,9 @@ export const command = {
   name: "idah-video:selection.paste",
   group: "Selection",
   modes: ["editor"],
-  shortcut: "Control+V",
+  shortcut: null as string | null,
   shortDescription: "Paste copied annotations",
-  longDescription: "Paste annotations from the clipboard at the cursor position. Keyframes are shifted along the timeline so the copied geometry lands at the current playhead frame.",
+  longDescription: "Create the copied annotations at the given position (the placement ghost click). Keyframes are shifted along the timeline so the copied geometry lands at the current playhead frame.",
 };
 
 export function register(driver: IIdahDriverV2): void {

@@ -5,6 +5,8 @@ import { type IIdahDriverV2 } from "$idah/v2/types";
 import Plugin from "$lib/components/Plugin.svelte";
 import { initDriver } from "./state/driver.svelte";
 import { initDataStores, destroyDataStores } from "./state/data.svelte";
+import { clipboard } from "./state/clipboard.svelte";
+import { placement } from "./state/placement.svelte";
 import { registerAllCommands } from "./commands";
 import { initToolbar } from "./toolbar";
 import { registerStats } from "./stats";
@@ -34,6 +36,9 @@ const idahVideoPlugin: IPluginDriver = {
   init(driver: IIdahDriverV2) {
     console.debug("Initializing plugin", { this: this });
     initDriver(driver);
+    // A new entry: a copy of the previous entry must never be placed here.
+    placement.reset();
+    clipboard.clear();
     initDataStores();
     registerAllCommands(driver);
     initToolbar(driver);
@@ -61,6 +66,10 @@ const idahVideoPlugin: IPluginDriver = {
 
   close() {
     console.debug("Closing Plugin", { this: this, parent, mounted });
+    // Entry teardown: the armed ghost and the clipboard do not survive the
+    // entry switch (cross-entry paste is not supported).
+    placement.reset();
+    clipboard.clear();
     destroyDataStores();
     if (mounted) {
       unmount(mounted);

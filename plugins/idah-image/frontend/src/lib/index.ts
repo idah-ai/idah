@@ -6,6 +6,8 @@ import Plugin from "$lib/components/Plugin.svelte";
 import { registerAllCommands } from "./commands";
 import { initDataStores } from "./state/data.svelte";
 import { initDriver } from "./state/driver.svelte";
+import { clipboard } from "./state/clipboard.svelte";
+import { placement } from "./state/placement.svelte";
 import { initToolbar } from "./toolbar";
 import { registerSettings, hydrateSettings } from "./settings";
 import { snapEngine } from "./snap-engine/instance";
@@ -33,6 +35,9 @@ const idahImagePlugin: IPluginDriver = {
   init(driver: IIdahDriverV2) {
     console.debug("Initializing plugin", { this: this });
     initDriver(driver);
+    // A new entry: a copy of the previous entry must never be placed here.
+    placement.reset();
+    clipboard.clear();
     initDataStores();
     registerAllCommands(driver);
     initToolbar(driver);
@@ -59,6 +64,10 @@ const idahImagePlugin: IPluginDriver = {
 
   close() {
     console.debug("Closing Plugin", { this: this, mounted });
+    // Entry teardown: the armed ghost and the clipboard do not survive the
+    // entry switch (cross-entry paste is not supported).
+    placement.reset();
+    clipboard.clear();
     if (mounted) {
       unmount(mounted);
       mounted = undefined;
