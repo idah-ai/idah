@@ -17,9 +17,7 @@ describe("encodeUri", () => {
   it("flattens nested arrays instead of emitting indexed keys", () => {
     const query = encodeUri({ filter: { id__in: [["1", "2"], ["3"], [], [[]]] } });
 
-    expect(query).toEqual(
-      "filter%5Bid__in%5D%5B%5D=1&filter%5Bid__in%5D%5B%5D=2&filter%5Bid__in%5D%5B%5D=3",
-    );
+    expect(query).toEqual("filter%5Bid__in%5D%5B%5D=1&filter%5Bid__in%5D%5B%5D=2&filter%5Bid__in%5D%5B%5D=3");
     expect(query).not.toContain("%5B0%5D");
     expect(query).not.toContain("&&");
   });
