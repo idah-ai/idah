@@ -15,7 +15,7 @@ export const command = {
   group: "Annotation",
   modes: ["editor"],
   shortcut: "Shift+Backspace",
-  shortDescription: "End track here",
+  shortDescription: "Set as last frame",
   longDescription: "Delete everything after the current frame on the selected annotation tracks",
 };
 
@@ -98,11 +98,12 @@ export function register(driver: IIdahDriverV2): void {
         if (confirmActive) return noopAction(command);
         confirmActive = true;
         const count = affectedTrackIds.size;
-        const tracks = count === 1 ? "track" : "tracks";
+        const subject = count === 1 ? "The selected track" : `${count} selected tracks`;
+        const owner = count === 1 ? "its" : "their";
         showConfirmDeleteAnnotationsDialog({
           count,
-          title: `End ${tracks} at frame ${frame + 1}?`,
-          description: `Delete all annotation data after frame ${frame + 1} on ${count} selected ${tracks}.`,
+          title: `Set frame ${frame + 1} as the last frame?`,
+          description: `${subject} will end at frame ${frame + 1}. All ${owner} annotations after this frame will be deleted.`,
           onConfirm: () => {
             if (!confirmActive) return;
             confirmActive = false;

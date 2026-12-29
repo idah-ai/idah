@@ -14,7 +14,7 @@ import { humanize } from "$lib/utils/string";
 
 export function getEndTrackHereMenu(frame: number): Menu {
   return {
-    label: `End track here (frame ${frame + 1})`,
+    label: `Set as last frame (frame ${frame + 1})`,
     icon: Trash2Icon,
     destructive: true,
     disabled: !canDeleteAfter(frame),

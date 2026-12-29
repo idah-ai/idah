@@ -107,7 +107,11 @@ describe("annotation.delete-after", () => {
     expect(ctx.shortcut).toBe("Shift+Backspace");
     expect(ctx.activeWhen()).toBe(true);
     expect(ctx.callback().undo).toBeUndefined();
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ count: 1, title: expect.stringContaining("15") }));
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      count: 1,
+      title: "Set frame 15 as the last frame?",
+      description: "The selected track will end at frame 15. All its annotations after this frame will be deleted.",
+    }));
     expect(update).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     // Changing the playhead and selection while the prompt is open must not change the cutoff or tracks.
@@ -360,5 +364,15 @@ describe("annotation.delete-after", () => {
     ctx.callback({ frame: 14, trackIds: ["a"], skipConfirm: true });
     await ctx.callback({ frame: 14, trackIds: ["a"], skipConfirm: true }).do();
     expect(find("a")?.shape_args).toEqual({ start: 0, end: 14, frames: [only] });
+  });
+
+  it("words the confirmation for several tracks", () => {
+    items.push(segment("a", 0, 30), segment("b", 0, 30));
+    selectedAnnotations.add("a");
+    selectedAnnotations.add("b");
+    setup().callback();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      description: "2 selected tracks will end at frame 15. All their annotations after this frame will be deleted.",
+    }));
   });
 });
