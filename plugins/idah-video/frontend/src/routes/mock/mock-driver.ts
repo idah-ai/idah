@@ -380,6 +380,10 @@ class CommandDriverAdapter implements ICommandDriverV2 {
     return this.mgr.history(n);
   }
 
+  onStackChange(cb: () => void): () => void {
+    return this.mgr.onStackChange(cb);
+  }
+
   getActiveCommands(): ICommandDescriptor[] {
     return this.mgr.getActiveCommands();
   }

@@ -48,6 +48,7 @@
   import { maskTool } from "$lib/state/mask-tool.svelte";
   import { media } from "$lib/state/media.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { placement } from "$lib/state/placement.svelte";
   import { hover } from "$lib/state/hover.svelte";
   import { snapDebug, ui } from "$lib/state/ui.svelte";
   import { nearFirstPolygonPoint } from "./Polygon/utils";
@@ -306,9 +307,17 @@
   // so its mouse-up does not commit it.
   $effect(() => {
     if (!ui.coverageMaskActive) coverageMaskDrawing = false;
+    // Turning Done Area on cancels an armed placement ghost — the mask tool owns the canvas.
+    else placement.cancel();
   });
   let coverageMaskStart: Point = $state([0, 0]);
   let coverageMaskCurrent: Point = $state([0, 0]);
+
+  // Arming a placement ghost hides the hover stack — its dashed preview outline
+  // would sit under the ghost and compete with it for attention.
+  $effect(() => {
+    if (placement.isActive) clearHoverStack();
+  });
 
   /** Screen-pixel movement below which a press-and-release still counts as a click, not a drag. */
   const DRAG_SLOP_PX = 4;
@@ -320,6 +329,14 @@
    * no flag to set, so nothing can go stale between gestures.
    */
   let _mouseDownClient: Point | null = null;
+
+  /**
+   * Swallow the `click` that trails the press that placed the placement ghost.
+   * The press commits the copy in the capture phase; the browser still fires a
+   * `click` afterwards, which would otherwise select (or deselect) whatever is
+   * under the cursor. Reset on the next press, so it can never go stale.
+   */
+  let _suppressClick = false;
 
   /** Whether the pointer moved past the slop between the last mousedown and this event. */
   function movedSinceMouseDown(e: MouseEvent): boolean {
@@ -737,7 +754,7 @@
     }
 
     // Check if hovering over a mask pixel — update cursor accordingly (throttled via RAF)
-    if (viewport.mode === DEFAULT_MODE) {
+    if (viewport.mode === DEFAULT_MODE && !placement.isActive) {
       scheduleHoverHitTest();
     }
 
@@ -747,7 +764,8 @@
     // ── Stack detection (throttled via RAF) ───────────────────────────
     // We defer to scheduleStackHitTest which runs once per animation frame
     // and skips while the user is panning, dragging, or rectangle-selecting.
-    if (viewport.mode === DEFAULT_MODE && !fromDocument) {
+    // Skipped while a placement ghost is armed: the ghost is what's being aimed.
+    if (viewport.mode === DEFAULT_MODE && !fromDocument && !placement.isActive) {
       scheduleStackHitTest();
     }
 
@@ -779,6 +797,28 @@
   // Viewport's own document-level listeners carry the drag to completion.
   function onMouseDownCapture(e: MouseEvent) {
     _mouseDownClient = [e.clientX, e.clientY];
+    // A new press makes any pending click suppression from the previous press stale.
+    _suppressClick = false;
+
+    // ── Placement ghost (Ctrl+C) ───────────────────────────────────────
+    // A left press places the copy at the pointer. Handled in the capture
+    // phase so no shape handler, selection, marquee or pan sees the press.
+    if (placement.isActive && e.button === 0) {
+      if (svgEl) {
+        const rect = svgEl.getBoundingClientRect();
+        mousePosition = [e.clientX - rect.left, e.clientY - rect.top];
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      commitPlacement();
+      return;
+    }
+
+    // Middle-button panning leaves the spot the user was aiming at — cancel.
+    if (placement.isActive && e.button === 1) {
+      placement.cancel();
+    }
+
     // Capture phase: runs even for presses a shape stops on bubble, so every
     // gesture that starts here is tracked to its release, wherever that lands.
     // Middle-click is excluded: onMouseUpCapture stops that release in the
@@ -1207,7 +1247,24 @@
     }
   }
 
+  /**
+   * Place the armed placement ghost at the current pointer position.
+   * The actual create (plus undo/redo, id reuse, selection) lives in the
+   * selection.paste command — this only captures the click position, drops the
+   * ghost, and swallows the click that trails the press.
+   */
+  function commitPlacement(): void {
+    const pos = sceneNormalizedCursor;
+    viewport.cursor = [pos[0], pos[1]];
+    _suppressClick = true;
+    placement.cancel();
+    getDriver().command.call("idah-image:selection.paste", { x: pos[0], y: pos[1] });
+  }
+
   function onSvgClick(e: MouseEvent) {
+    // Swallow the click that trails a placement press.
+    if (_suppressClick) return;
+
     // Note mode: if the click wasn't already handled by an annotation's onclick,
     // create an entry-level note at the click position.
     if (isNoteMode && !_noteHandledByClick) {
@@ -1363,6 +1420,9 @@
   }
 
   function handleClick(ann: IAnnotationRecord, e: MouseEvent) {
+    // Swallow the click that trails a placement press.
+    if (_suppressClick) return;
+
     // Swallow the click that trails a drag (rectangle selection, or a shape move
     // released over another shape) — mouseup already did the meaningful work, and
     // running Shift+Click toggling here would undo it.
@@ -1468,6 +1528,23 @@
         />
       </g>
     {/each}
+
+    <!-- Placement ghost (Ctrl+C): preview of the copy a click commits.
+         Non-interactive — the press is caught by the container's capture
+         handler, and pointer-events are disabled on the whole group. -->
+    {#if placement.isActive}
+      <g class="placement-ghost">
+        {#each placement.ghostRecords as ghost (ghost.id)}
+          <AnnotationGeometry
+            annotation={ghost}
+            selected={false}
+            editable={false}
+            cursor={snappedCursor}
+            mode={viewport.mode}
+          />
+        {/each}
+      </g>
+    {/if}
 
     <!-- Magnetic snap visual feedback (handler-style dot + ring) -->
     {#if magneticSnap.enabled && _snapResult}
@@ -1714,5 +1791,20 @@
     left: 0;
     width: 100%;
     height: 100%;
+  }
+
+  /* Placement ghost (Ctrl+C preview): translucent + dashed, never interactive. */
+  .placement-ghost {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .placement-ghost :global(path),
+  .placement-ghost :global(polygon),
+  .placement-ghost :global(rect),
+  .placement-ghost :global(circle),
+  .placement-ghost :global(ellipse),
+  .placement-ghost :global(line) {
+    stroke-dasharray: 6 4;
   }
 </style>

@@ -2,12 +2,16 @@
 // idah-image:selection.copy — Copy selected annotations into clipboard
 //
 // Stores the shape, value, metadata, and group structure of every selected
-// annotation so they can be pasted with the same category, shape
+// annotation so they can be pasted with the same category, shape.
+//
+// Copying also ARMS the placement ghost: the copied selection follows the
+// pointer and a left-click places it (see state/placement.svelte.ts).
 // ---------------------------------------------------------------------------
 import { data } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { clipboard } from "$lib/state/clipboard.svelte";
-import { viewport } from "$lib/state/viewport.svelte";
+import { placement } from "$lib/state/placement.svelte";
+import { positionalPoints } from "$lib/utils/shape-translate";
 import type { IIdahDriverV2 } from "$idah/v2/types";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
@@ -18,7 +22,7 @@ export const command = {
   modes: ["editor"],
   shortcut: "Control+C",
   shortDescription: "Copy selected annotations",
-  longDescription: "Copy selected annotations to the clipboard",
+  longDescription: "Copy selected annotations and attach the copy to the pointer — click to place it, Escape cancels",
 };
 
 export function register(driver: IIdahDriverV2): void {
@@ -68,12 +72,13 @@ export function register(driver: IIdahDriverV2): void {
 
           if (entries.length === 0) return;
 
-          // Compute centroid of all annotations' interpolated points at the current frame
+          // Compute centroid of all annotations' positional points. Radii
+          // (ellipse points[1], circle `radius`) are not coordinates and are
+          // excluded by positionalPoints().
           let cx = 0, cy = 0, count = 0;
 
           for (const entry of entries) {
-            const pts = (entry.shape_args as any)?.points as [number, number][] | undefined;
-            if (!pts?.length) continue;
+            const pts = positionalPoints(entry.shape_type, entry.shape_args);
             for (const [px, py] of pts) { cx += px; cy += py; count++; }
           }
 
@@ -82,8 +87,8 @@ export function register(driver: IIdahDriverV2): void {
 
           // Compute centroid-relative offset for each entry
           for (const entry of entries) {
-            const pts = (entry.shape_args as any)?.points as [number, number][] | undefined;
-            if (pts?.length) {
+            const pts = positionalPoints(entry.shape_type, entry.shape_args);
+            if (pts.length) {
               const ex = pts.reduce((s, p) => s + p[0], 0) / pts.length;
               const ey = pts.reduce((s, p) => s + p[1], 0) / pts.length;
               entry.centroidOffset = [ex - centroid[0], ey - centroid[1]];
@@ -92,6 +97,10 @@ export function register(driver: IIdahDriverV2): void {
 
           // Store in clipboard
           clipboard.store(entries, centroid);
+
+          // Arm the placement ghost: the copy now follows the pointer until
+          // the user clicks to place it (or cancels with Escape).
+          placement.arm();
         },
         isCombinable() { return false; },
         combine(p: never) { return p; },

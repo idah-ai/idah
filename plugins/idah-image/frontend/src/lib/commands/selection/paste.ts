@@ -1,18 +1,23 @@
 // ---------------------------------------------------------------------------
-// idah-image:selection.paste — Paste copied annotations from clipboard
+// idah-image:selection.paste — Commit the placement ghost / paste clipboard
 //
 // Creates new annotations with the same shape data, category
 // as the copied ones, but with new IDs.
 // Pasted annotations are placed at the given cursor position (or, if absent,
 // at the center of the viewport).
 //
+// This is the COMMIT step of the placement flow: Ctrl+C arms the ghost (see
+// state/placement.svelte.ts) and ShapesContainer calls this command with the
+// click position. There is no keyboard shortcut — pasting happens by clicking.
+//
 // Usage:
-//   driver.command.call("selection.paste", { x: 0.5, y: 0.5 });
+//   driver.command.call("idah-image:selection.paste", { x: 0.5, y: 0.5 });
 // ---------------------------------------------------------------------------
 import { data } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { clipboard } from "$lib/state/clipboard.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { translateShapeArgs } from "$lib/utils/shape-translate";
 import { uuidv7 } from "uuidv7";
 import type { IIdahDriverV2 } from "$idah/v2/types";
 import { noopAction } from "..";
@@ -22,9 +27,9 @@ export const command = {
   name: "idah-image:selection.paste",
   group: "Selection",
   modes: ["editor"],
-  shortcut: "Control+V",
+  shortcut: null as string | null,
   shortDescription: "Paste copied annotations",
-  longDescription: "Paste annotations from the clipboard at the cursor position",
+  longDescription: "Create the copied annotations at the given position (the placement ghost click)",
 };
 
 export function register(driver: IIdahDriverV2): void {
@@ -89,14 +94,9 @@ export function register(driver: IIdahDriverV2): void {
             const dx = pastePos[0] - centroid[0];
             const dy = pastePos[1] - centroid[1];
 
-            const rawPoints = (entry.shape_args?.points ?? []) as [number, number][];
-            const newShapeArgs = {
-              ...entry.shape_args,
-              points:
-                rawPoints.length > 0
-                  ? rawPoints.map((p) => [p[0] + dx, p[1] + dy] as [number, number])
-                  : entry.shape_args?.points,
-            };
+            // Translate only positional points — ellipse radii ([rx, ry] in
+            // points[1]) and circle `radius` must not move.
+            const newShapeArgs = translateShapeArgs(entry.shape_type, entry.shape_args, [dx, dy]);
 
             const record = {
               id: newId,

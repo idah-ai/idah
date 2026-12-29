@@ -26,6 +26,21 @@ export class CommandManagerV2 {
   /** Serial chain — ensures async do/undo never run concurrently. */
   private _chain: Promise<unknown> = Promise.resolve();
 
+  /** Listeners notified when the undo/redo stacks change (mirrors the core). */
+  private stackListeners = new Set<() => void>();
+
+  /** Subscribe to undo/redo stack changes. Returns unsubscribe function. */
+  onStackChange(cb: () => void): () => void {
+    this.stackListeners.add(cb);
+    return () => {
+      this.stackListeners.delete(cb);
+    };
+  }
+
+  private notifyStackChanged(): void {
+    for (const cb of this.stackListeners) cb();
+  }
+
   /** Current driver mode, used by getActiveCommands(). Updated externally. */
   currentMode: string = DEFAULT_MODE;
 
@@ -136,7 +151,8 @@ export class CommandManagerV2 {
           this.undoStack.shift();
         }
       })
-      .catch((e) => console.error("[cmd]", e));
+      .catch((e) => console.error("[cmd]", e))
+      .then(() => this.notifyStackChanged());
   }
 
   // ── Undo / Redo ────────────────────────────────────────────────────────
@@ -164,7 +180,8 @@ export class CommandManagerV2 {
             throw e;
           }
         })
-        .catch((e) => console.error("[cmd]", e));
+        .catch((e) => console.error("[cmd]", e))
+        .then(() => this.notifyStackChanged());
       did = true;
     }
     return did;
@@ -185,7 +202,8 @@ export class CommandManagerV2 {
             throw e;
           }
         })
-        .catch((e) => console.error("[cmd]", e));
+        .catch((e) => console.error("[cmd]", e))
+        .then(() => this.notifyStackChanged());
       did = true;
     }
     return did;

@@ -12,6 +12,7 @@
 import { data } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { clipboard } from "$lib/state/clipboard.svelte";
+import { placement } from "$lib/state/placement.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
 import { getInterpolatedFrame } from "$lib/utils/interpolation";
 import { ENTRY_ROOT } from "$lib/types";
@@ -27,7 +28,7 @@ export const command = {
   modes: ["editor"],
   shortcut: "Control+C",
   shortDescription: "Copy selected annotations",
-  longDescription: "Copy selected annotations to the clipboard. The playhead frame at copy time is recorded so pasting at a different frame shifts the annotation's keyframes along the timeline.",
+  longDescription: "Copy selected annotations and attach the copy to the pointer — click to place it, Escape cancels. The playhead frame at copy time is recorded so the copy lands at the playhead of the click.",
 };
 
 export function register(driver: IIdahDriverV2): void {
@@ -164,6 +165,10 @@ export function register(driver: IIdahDriverV2): void {
 
           // Store in clipboard with copyFrame
           clipboard.store(entries, centroid, copyFrame);
+
+          // Arm the placement ghost: the copy now follows the pointer until
+          // the user clicks to place it (or cancels with Escape).
+          placement.arm();
 
           showToast.success({
             title: "Copied",

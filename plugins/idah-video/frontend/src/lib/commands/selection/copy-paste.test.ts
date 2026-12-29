@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { clipboard } from "$lib/state/clipboard.svelte";
+import { placement } from "$lib/state/placement.svelte";
 import { register as registerCopy } from "./copy";
 import { register as registerPaste } from "./paste";
 import { register as registerBatchMove } from "./batch_move";
@@ -174,6 +175,7 @@ function resetMocks(): void {
   mockToastWarning.mockReset();
   mockUuidv7.mockReset();
   mockRegister.mockReset();
+  placement.reset();
   clipboard.clear();
 }
 
@@ -785,6 +787,42 @@ describe("selection.copy + selection.paste", () => {
       // Move updated the restored id — no failure
       expect(mockUpdateFn).toHaveBeenCalledTimes(1);
       expect(mockUpdateFn.mock.calls[0][0].id).toBe(createdId);
+    });
+  });
+
+  // ── Placement ghost ──────────────────────────────────────────────────────
+
+  describe("placement ghost", () => {
+    it("arms the placement ghost on a successful copy", () => {
+      const ann = makeAnn("bbox-001");
+      mockDataItems.push(ann);
+      mockSelectedAnnotationIds.add("bbox-001");
+      mockCurrentFrameValue.value = 15;
+
+      const { copyCallback } = registerCommands();
+      expect(placement.isActive).toBe(false);
+
+      copyCallback().do();
+
+      expect(placement.isActive).toBe(true);
+    });
+
+    it("leaves no ghost armed when the copy is rejected", () => {
+      const rootAnn = {
+        id: "root-001",
+        shape_type: ENTRY_ROOT,
+        shape_args: {},
+        category: "scene",
+      };
+      mockDataItems.push(rootAnn);
+      mockSelectedAnnotationIds.add("root-001");
+      mockCurrentFrameValue.value = 15;
+
+      const { copyCallback } = registerCommands();
+      copyCallback().do();
+
+      expect(clipboard.hasData).toBe(false);
+      expect(placement.isActive).toBe(false);
     });
   });
 });
