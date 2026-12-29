@@ -50,9 +50,7 @@ function planChange(record: AnnotationItem, frame: number): Change | undefined {
   if (shape.start > frame) return { original };
 
   const retained = frames.filter((keyframe) => keyframe.frame <= frame);
-  // Pin the cutoff only when it falls between two keyframes; otherwise the
-  // shape already holds its last keyframe there.
-  if (retained.length < frames.length && !retained.some((keyframe) => keyframe.frame === frame)) {
+  if (!retained.some((keyframe) => keyframe.frame === frame)) {
     const cutoff = getInterpolatedFrame(shape, frame, true, record.shape_type);
     if (!cutoff?.points?.length) return undefined;
     retained.push({ frame, angle: cutoff.angle, points: cutoff.points });
