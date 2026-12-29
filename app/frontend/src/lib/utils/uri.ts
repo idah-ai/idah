@@ -1,6 +1,12 @@
 import type { Filters } from "../data/filtering";
 import type { Hash } from "./types";
 
+// Recursively flatten nested arrays so that `[["a", "b"], ["c"]]` is encoded
+// as `key[]=a&key[]=b&key[]=c` instead of the malformed
+// `key[][0]=a&key[][1]=b`.
+const flattenArray = (value: unknown[]): unknown[] =>
+  value.flatMap((item) => (item instanceof Array ? flattenArray(item) : [item]));
+
 export const encodeUri = (obj: Hash, parentKey: string | null = null): string => {
   const queryArray = [];
 
@@ -11,14 +17,13 @@ export const encodeUri = (obj: Hash, parentKey: string | null = null): string =>
       const encodedKey = parentKey ? `${parentKey}[${key}]` : key;
 
       if (value instanceof Array) {
-        for (let i = 0; i < value.length; i++) {
+        for (const arrayValue of flattenArray(value)) {
           const arrayKey = `${encodedKey}[]`;
-          const arrayValue = value[i];
           if (typeof arrayValue === "object" && arrayValue !== null) {
             // Recursively encode nested objects in arrays
-            queryArray.push(encodeUri(arrayValue, arrayKey));
+            queryArray.push(encodeUri(arrayValue as Hash, arrayKey));
           } else {
-            queryArray.push(`${encodeURIComponent(arrayKey)}=${encodeURIComponent(arrayValue)}`);
+            queryArray.push(`${encodeURIComponent(arrayKey)}=${encodeURIComponent(String(arrayValue))}`);
           }
         }
       } else if (value instanceof Object && value !== null) {
