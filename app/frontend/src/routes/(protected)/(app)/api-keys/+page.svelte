@@ -49,8 +49,23 @@
     openNewAPIKeyFormModal = true;
   }
 
+  // Each `scope_value` is already an array of ids (org ids or project ids,
+  // depending on `scope_type`). They are grouped by scope type and flattened,
+  // so organizations only receive org ids and projects only project ids.
+  function scopeValuesByType(keys: Record[], scopeType: string): string[] {
+    return Array.from(
+      new Set(
+        keys
+          .filter((key) => key.scope_type === scopeType)
+          .flatMap((key) => (key.scope_value instanceof Array ? key.scope_value : []))
+          .map((value) => String(value)),
+      ),
+    );
+  }
+
   async function onLoadSetContexts<T extends Record = ApiKeyRecord>(response: CollectionResponse<T>) {
-    const scopeValues = Array.from(new Set(response.data.map((key) => key.scope_value)));
+    const orgScopeValues = scopeValuesByType(response.data, "org");
+    const projectScopeValues = scopeValuesByType(response.data, "project");
 
     const [allPermissionRes, orgPermissionRes, projectPermissionRes] = await Promise.all([
       apiKeysBackendDataSource.permission_list({ scope_type: "all" }),
@@ -58,23 +73,28 @@
       apiKeysBackendDataSource.permission_list({ scope_type: "project" }),
     ]);
 
-    const organizationRes = await organizationsBackendDataSource.list({
-      fields: {
-        [OrganizationRecord.type]: ["name"],
-      },
-      filters: {
-        id__in: scopeValues,
-      },
-    });
-
-    const projectRes = await projectsBackendDataSource.list({
-      fields: {
-        [ProjectRecord.type]: ["name"],
-      },
-      filters: {
-        id__in: scopeValues,
-      },
-    });
+    const [organizationRes, projectRes] = await Promise.all([
+      orgScopeValues.length
+        ? organizationsBackendDataSource.list({
+            fields: {
+              [OrganizationRecord.type]: ["name"],
+            },
+            filters: {
+              id: orgScopeValues,
+            },
+          })
+        : Promise.resolve<CollectionResponse<OrganizationRecord>>({ data: [] }),
+      projectScopeValues.length
+        ? projectsBackendDataSource.list({
+            fields: {
+              [ProjectRecord.type]: ["name"],
+            },
+            filters: {
+              id: projectScopeValues,
+            },
+          })
+        : Promise.resolve<CollectionResponse<ProjectRecord>>({ data: [] }),
+    ]);
 
     return {
       permissions: [...allPermissionRes.data, ...orgPermissionRes.data, ...projectPermissionRes.data],
