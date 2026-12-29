@@ -21,9 +21,9 @@ export const encodeUri = (obj: Hash, parentKey: string | null = null): string =>
           const arrayKey = `${encodedKey}[]`;
           if (typeof arrayValue === "object" && arrayValue !== null) {
             // Recursively encode nested objects in arrays
-            queryArray.push(encodeUri(arrayValue, arrayKey));
+            queryArray.push(encodeUri(arrayValue as Hash, arrayKey));
           } else {
-            queryArray.push(`${encodeURIComponent(arrayKey)}=${encodeURIComponent(arrayValue)}`);
+            queryArray.push(`${encodeURIComponent(arrayKey)}=${encodeURIComponent(String(arrayValue))}`);
           }
         }
       } else if (value instanceof Object && value !== null) {
