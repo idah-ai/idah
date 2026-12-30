@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildKeyframeEdit } from "./_keyframe_edit";
-import { followTemporaryEnd, temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
+import { followTemporaryEnd, MAX_MARKS, STORAGE_KEY, temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import type { IVideoAnnotationShape, IVideoFrameSelection } from "$lib/types";
 
 const A: [number, number][] = [
@@ -71,7 +71,40 @@ describe("temporaryKeyframes.frameOf", () => {
     expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(50, A)]))).toBeUndefined();
   });
 
-  it("is nothing without a mark, as after a reload", () => {
+  it("is nothing without a mark, as in another browser", () => {
     expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(99, A)]))).toBeUndefined();
+  });
+});
+
+describe("temporaryKeyframes in localStorage", () => {
+  const items = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+  const stored = () => JSON.parse(items.get(STORAGE_KEY) ?? "[]") as [string, number][];
+
+  afterEach(() => {
+    items.clear();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("keeps marks across a reload", async () => {
+    vi.stubGlobal("localStorage", storage);
+    temporaryKeyframes.set("a", 99);
+    vi.resetModules();
+    const reloaded = await import("$lib/state/temporary-keyframes.svelte");
+    expect(reloaded.temporaryKeyframes.get("a")).toBe(99);
+  });
+
+  it("drops the least recently set marks past the limit, and removed ones", () => {
+    vi.stubGlobal("localStorage", storage);
+    for (let i = 0; i <= MAX_MARKS; i++) temporaryKeyframes.set(`id-${i}`, i);
+    expect(stored()).toHaveLength(MAX_MARKS);
+    expect(temporaryKeyframes.get("id-0")).toBeUndefined();
+    temporaryKeyframes.set("id-1", undefined);
+    expect(stored().some(([id]) => id === "id-1")).toBe(false);
   });
 });

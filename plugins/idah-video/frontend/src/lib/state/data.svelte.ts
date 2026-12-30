@@ -8,7 +8,6 @@
 // in memory, merges new items, and optionally cleans up old ones when the
 // collection grows beyond a threshold.
 // ---------------------------------------------------------------------------
-import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import { uuidv7 } from "uuidv7";
 
 /** Minimum interface an item must expose. */
@@ -637,7 +636,6 @@ export function destroyDataStores(): void {
   _unsubNotes = null;
   _annotations = null;
   _noteList = [];
-  temporaryKeyframes.clear();
 }
 
 /**
