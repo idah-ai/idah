@@ -15,6 +15,7 @@ import type { AnnotationItem } from "$lib/state/data.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import { buildKeyframeEdit } from "./_keyframe_edit";
 
 export const command = {
@@ -61,10 +62,19 @@ export function register(driver: IIdahDriverV2): void {
         }
       }
 
+      // Read before the viewport's optimistic update changes the store.
+      const temporaryFrame = temporaryKeyframes.frameOf(snapshot);
+      const editsTemporary = temporaryFrame !== undefined && selection.frame === temporaryFrame;
+
       return {
         command: { ...command },
         async do() {
-          const { frames, start, end } = buildKeyframeEdit(snapshot.shape_args as IVideoAnnotationShape, selection);
+          const { frames, start, end } = buildKeyframeEdit(
+            snapshot.shape_args as IVideoAnnotationShape,
+            selection,
+            temporaryFrame,
+          );
+          if (editsTemporary) temporaryKeyframes.set(snapshot.id, undefined);
 
           await data.annotations!.update({
             ...snapshot,
@@ -74,6 +84,7 @@ export function register(driver: IIdahDriverV2): void {
         },
         async undo() {
           if (!data.annotations) return;
+          if (editsTemporary) temporaryKeyframes.set(snapshot.id, temporaryFrame);
           await data.annotations.update(snapshot);
           viewport.video.currentFrame.value = selection.frame;
         },

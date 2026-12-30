@@ -5,43 +5,55 @@ import { data } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { nearestKeyframe } from "$lib/utils/interpolation";
 
-// A track can end after its last keyframe, so read the range off the shape.
-function startOf(a: any): number {
-  return a.shape_args.start ?? a.shape_args.frames?.[0]?.frame ?? Infinity;
-}
-
-function endOf(a: any): number {
-  return a.shape_args.end ?? a.shape_args.frames?.at(-1)?.frame ?? -1;
-}
-
 // ── Direction-specific finders ──────────────────────────────────────────
 
 function findNext(group: any[], frame: number) {
-  return group.filter((a) => startOf(a) > frame).sort((a, b) => startOf(a) - startOf(b))[0];
+  return group
+    .filter((a) => (a.shape_args.frames?.[0]?.frame ?? Infinity) > frame)
+    .sort((a, b) => (a.shape_args.frames?.[0]?.frame ?? Infinity) - (b.shape_args.frames?.[0]?.frame ?? Infinity))[0];
 }
 
 function findPrev(group: any[], frame: number) {
-  return group.filter((a) => endOf(a) < frame).sort((a, b) => endOf(b) - endOf(a))[0];
+  return group
+    .filter((a) => {
+      const last = a.shape_args.frames?.[a.shape_args.frames.length - 1]?.frame ?? -1;
+      return last < frame;
+    })
+    .sort((a, b) => {
+      const aEnd = a.shape_args.frames?.[a.shape_args.frames.length - 1]?.frame ?? -1;
+      const bEnd = b.shape_args.frames?.[b.shape_args.frames.length - 1]?.frame ?? -1;
+      return bEnd - aEnd;
+    })[0];
 }
 
 // ── Overlap protection ─────────────────────────────────────────────────
 
 function capNext(group: any[], target: { id: string; shape_args: any }, frame: number) {
-  const prev = findPrev(
-    group.filter((a) => a.id !== target.id),
-    frame,
-  );
+  const prev = group
+    .filter((a) => {
+      const last = a.shape_args.frames?.[a.shape_args.frames.length - 1]?.frame ?? -1;
+      return last < frame && a.id !== target.id;
+    })
+    .sort((a, b) => {
+      const aEnd = a.shape_args.frames?.[a.shape_args.frames.length - 1]?.frame ?? -1;
+      const bEnd = b.shape_args.frames?.[b.shape_args.frames.length - 1]?.frame ?? -1;
+      return bEnd - aEnd;
+    })[0];
   if (!prev) return frame;
-  return frame <= endOf(prev) ? endOf(prev) + 1 : frame;
+  const prevEnd = prev.shape_args.frames?.[prev.shape_args.frames.length - 1]?.frame ?? -Infinity;
+  return frame <= prevEnd ? prevEnd + 1 : frame;
 }
 
 function capPrev(group: any[], target: { id: string; shape_args: any }, frame: number) {
-  const next = findNext(
-    group.filter((a) => a.id !== target.id),
-    frame,
-  );
+  const next = group
+    .filter((a) => {
+      const first = a.shape_args.frames?.[0]?.frame ?? Infinity;
+      return first > frame && a.id !== target.id;
+    })
+    .sort((a, b) => (a.shape_args.frames?.[0]?.frame ?? Infinity) - (b.shape_args.frames?.[0]?.frame ?? Infinity))[0];
   if (!next) return frame;
-  return frame >= startOf(next) ? startOf(next) - 1 : frame;
+  const nextStart = next.shape_args.frames?.[0]?.frame ?? Infinity;
+  return frame >= nextStart ? nextStart - 1 : frame;
 }
 
 // ── Config ──────────────────────────────────────────────────────────────
@@ -58,21 +70,40 @@ export const EXTEND_NEXT_CONFIG: ExtendConfig = {
   direction: "next",
   findTarget: findNext,
   capFrame: capNext,
-  batchGuard: (group, frame) => frame > Math.max(-1, ...group.map(endOf)),
+  batchGuard: (group, frame) => {
+    const lastEnd = group.reduce((best: number, a: any) => {
+      const frames = (a.shape_args.frames as any[]) ?? [];
+      const last = frames.length > 0 ? (frames[frames.length - 1]?.frame as number) ?? -1 : -1;
+      return last > best ? last : best;
+    }, -1);
+    return frame > lastEnd;
+  },
 };
 
 export const EXTEND_PREV_CONFIG: ExtendConfig = {
   direction: "prev",
   findTarget: findPrev,
   capFrame: capPrev,
-  batchGuard: (group, frame) => frame < Math.min(...group.map(startOf)),
+  batchGuard: (group, frame) => {
+    const firstStart = group.reduce((best: number, a: any) => {
+      const frames = (a.shape_args.frames as any[]) ?? [];
+      const first = frames.length > 0 ? (frames[0]?.frame as number) ?? Infinity : Infinity;
+      return first < best ? first : best;
+    }, Infinity);
+    return frame < firstStart;
+  },
 };
 
 // ── Shared helpers ──────────────────────────────────────────────────────
 
 /** Check if any annotation in the group already covers `frame`. */
 function hasCovering(group: any[], frame: number): boolean {
-  return group.some((a) => startOf(a) <= frame && endOf(a) >= frame);
+  return group.some((a) => {
+    const frames = (a.shape_args.frames as any[]) ?? [];
+    const first = frames.length > 0 ? (frames[0]?.frame as number) ?? Infinity : Infinity;
+    const last = frames.length > 0 ? (frames[frames.length - 1]?.frame as number) ?? -1 : -1;
+    return first <= frame && last >= frame;
+  });
 }
 
 /** Resolve selected annotations + annotations in selected groups. */
@@ -117,8 +148,8 @@ export function planExtendSingleGroup(
   else existingFrames.push({ frame: cappedFrame, ...nearest });
   existingFrames.sort((a: any, b: any) => a.frame - b.frame);
 
-  const min = Math.min(startOf(target), cappedFrame);
-  const max = Math.max(endOf(target), cappedFrame);
+  const min = existingFrames.reduce((m: number, f: any) => Math.min(m, f.frame), Infinity);
+  const max = existingFrames.reduce((m: number, f: any) => Math.max(m, f.frame), -Infinity);
 
   const snapshot = {
     ...target,

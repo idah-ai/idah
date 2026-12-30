@@ -19,7 +19,8 @@ describe("createExtendedShape", () => {
     const shape = createExtendedShape(first, 100, { mode: "frames", frames: 50 });
     expect(shape.start).toBe(9);
     expect(shape.end).toBe(58);
-    expect(shape.frames).toEqual([first]);
+    expect(shape.frames).toEqual([first, { ...first, frame: 58 }]);
+    expect(shape.frames[1].points).not.toBe(first.points);
   });
 
   it("lasts from frame 1 to frame 10 for a duration of 10 frames", () => {
@@ -43,13 +44,13 @@ describe("createExtendedShape", () => {
     expect(createExtendedShape(first, 20, { mode: "last", frames: 1 }).end).toBe(19);
   });
 
-  it("stores a single keyframe even for a very long video", () => {
+  it("stores only two endpoint keyframes even for a very long video", () => {
     const shape = createExtendedShape(first, 1_000_000, { mode: "last", frames: 1 });
     expect(shape.end).toBe(999_999);
-    expect(shape.frames.map((keyframe) => keyframe.frame)).toEqual([first.frame]);
+    expect(shape.frames.map((keyframe) => keyframe.frame)).toEqual([first.frame, 999_999]);
   });
 
-  it.each([VIDEO_BOUNDING_BOX, VIDEO_POLYGON])("draws %s throughout the extended range", (type) => {
+  it.each([VIDEO_BOUNDING_BOX, VIDEO_POLYGON])("interpolates %s throughout the extended range", (type) => {
     const shape = createExtendedShape(first, 100, { mode: "frames", frames: 50 });
     const middle = getInterpolatedFrame(shape, 34, true, type);
     expect(middle?.points?.length).toBeGreaterThan(0);

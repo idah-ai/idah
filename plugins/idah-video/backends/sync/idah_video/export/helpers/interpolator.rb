@@ -23,7 +23,7 @@ module IdahVideo
         #   with symbol or string keys
         # @param frame [Integer] the frame number, from 0
         # @return [Geometry, nil] nil when nothing is drawn on that frame: outside
-        #   `start..end`, or before the first keyframe
+        #   `start..end`, or before the first or after the last keyframe
         def at(shape_type, shape_args, frame)
           frames = Array(value(shape_args, :frames))
           return if frames.empty?
@@ -36,9 +36,7 @@ module IdahVideo
           return geometry(value(exact, :points), angle(exact), keyframe: true) if exact
 
           before, after = surrounding_keyframes(frames, frame)
-          return unless before
-          # Past the last keyframe the shape holds it until the track ends.
-          return held(shape_type, before) unless after
+          return unless before && after
 
           t = (frame - value(before, :frame)).to_f / (value(after, :frame) - value(before, :frame))
           angle = ((angle(after) - angle(before)) * t) + angle(before)
@@ -54,11 +52,6 @@ module IdahVideo
         end
 
         private
-
-        def held(shape_type, keyframe)
-          rotation = shape_type == POLYGON ? 0.0 : angle(keyframe)
-          geometry(value(keyframe, :points), rotation, keyframe: false)
-        end
 
         def geometry(points, angle, keyframe:)
           return if points.nil? || points.empty?

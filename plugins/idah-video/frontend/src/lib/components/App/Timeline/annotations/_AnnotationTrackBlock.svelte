@@ -11,6 +11,7 @@
   import { annotation as annotationState } from "$lib/state/annotation.svelte";
   import { activeNoteId, focusNote, notes, pendingNoteScene } from "$lib/state/data.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
 
@@ -47,6 +48,8 @@
     // In editor workspace, show annotation keyframes
     return annotation.shape_args.frames.map((f: { frame: number }) => f.frame);
   });
+
+  const temporaryFrame = $derived(viewport.isReviewWorkspace ? undefined : temporaryKeyframes.frameOf(annotation));
 
   // Compute color using the same annotationColor() as the viewport shapes
   let color = $derived.by(() => resolveAnnotationColor(annotation));
@@ -170,21 +173,29 @@
   {#each keyframes as keyframe, idx (`${keyframe}-${idx}`)}
     {@const position = ((keyframe - startRange) / rangeSize) * 100}
     {@const width = (100 / rangeSize) * 0.9}
+    {@const isTemporary = keyframe === temporaryFrame}
     <div
       role="button"
       tabindex="-1"
-      class="absolute translate-x-[5%] rounded-sm focus:outline-none"
+      class="absolute rounded-sm focus:outline-none"
+      class:translate-x-[5%]={!isTemporary}
       class:opacity-50={isPendingFrame(keyframe)}
       class:cursor-pointer={!isPendingFrame(keyframe)}
       style:top="6px"
       style:height="calc(100% - {6 * 2}px)"
-      style:left="{position}%"
+      style:left={isTemporary ? undefined : `${position}%`}
+      style:right={isTemporary ? "1px" : undefined}
+      style:min-width={isTemporary ? "8px" : undefined}
       style:width="{width}%"
       style:background-color={isPendingFrame(keyframe)
         ? "var(--muted-foreground)"
-        : isHidden
-          ? `color-mix(in srgb, ${color} 35%, transparent)`
-          : color}
+        : isTemporary
+          ? "var(--background)"
+          : isHidden
+            ? `color-mix(in srgb, ${color} 35%, transparent)`
+            : color}
+      style:border={isTemporary ? `2px dashed ${color}` : undefined}
+      title={isTemporary ? "Temporary: follows your earlier edits" : undefined}
       onclick={(e) => handleKeyframeClick(e, keyframe)}
       oncontextmenu={(e) => handleKeyframeContextMenu(e, keyframe)}
       onkeypress={() => {}}

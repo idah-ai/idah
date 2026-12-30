@@ -19,6 +19,7 @@ import { isEditable } from "$lib/state/editor.svelte";
 import { draft as polygonDraft } from "./polygon.add_point.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
 import { uuidv7 } from "uuidv7";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 
 export const command = {
   name: "idah-video:annotation.add",
@@ -78,6 +79,8 @@ export function register(driver: IIdahDriverV2): void {
               category: props.category ?? "",
               properties: props.properties,
             });
+            // A duration over one frame ends on a temporary keyframe.
+            if (props.shape.frames?.length > 1) temporaryKeyframes.set(createdId, props.shape.end);
           }
           hasRun = true;
           if (!NON_DRAWABLE_SHAPE_TYPES.has(shapeType)) recentCategory.record(props.category, shapeType);

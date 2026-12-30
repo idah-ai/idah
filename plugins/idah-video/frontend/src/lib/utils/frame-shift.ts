@@ -80,7 +80,7 @@ export function shiftAndClampShape(
   return {
     frames,
     start: frames[0]?.frame ?? Math.max(minFrame, shiftedStart),
-    end: Math.min(maxFrame, shiftedEnd),
+    end: frames[frames.length - 1]?.frame ?? Math.min(maxFrame, shiftedEnd),
     outOfBounds: false,
   };
 }

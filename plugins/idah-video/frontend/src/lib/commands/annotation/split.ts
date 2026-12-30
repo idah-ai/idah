@@ -15,6 +15,7 @@
 // Active only when there's a selected annotation.
 // ---------------------------------------------------------------------------
 import { uuidv7 } from "uuidv7";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 
 import type { IAnnotationRecord, IIdahDriverV2 } from "$idah/v2/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
@@ -80,8 +81,7 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
         const frames = (shape.frames ?? []) as IVideoFrameSelection[];
         const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
         if (!splitFrame) return noopAction(command);
-        const { leftFrames, rightFrames, leftMin, leftMax, rightMin } = buildSplitFrames(frames, splitFrame, splitAt, at);
-        const rightMax = shape.end;
+        const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
         const rightId = uuidv7();
         const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
         targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
@@ -120,8 +120,7 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
           const frames = (shape.frames ?? []) as IVideoFrameSelection[];
           const splitFrame = ensureSplitFrame(shape, frames, splitAt, record.shape_type);
           if (!splitFrame) continue;
-          const { leftFrames, rightFrames, leftMin, leftMax, rightMin } = buildSplitFrames(frames, splitFrame, splitAt, at);
-          const rightMax = shape.end;
+          const { leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax } = buildSplitFrames(frames, splitFrame, splitAt, at);
           const rightId = uuidv7();
           const rightRecord = buildRightRecord(record, shape, rightId, rightMin, rightMax, rightFrames);
           targets.push({ record, shape, frames, at, rightId, rightRecord, leftFrames, rightFrames, leftMin, leftMax, rightMin, rightMax });
@@ -135,11 +134,14 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
       // instead, because the backend row still exists (deleted_at set) and a
       // plain create would collide with it.
       let hasRun = false;
+      // The right piece keeps the original end, temporary or not.
+      const temporaryFrames = targets.map((t) => temporaryKeyframes.frameOf(t.record));
 
       return {
         command: { ...command },
         async do() {
-          for (const t of targets) {
+          for (const [i, t] of targets.entries()) {
+            temporaryKeyframes.set(t.rightId, temporaryFrames[i]);
             // Update original annotation to left part
             await data.annotations!.update({
               ...t.record,
@@ -242,5 +244,6 @@ function buildSplitFrames(
     leftMin: leftFrames[0].frame,
     leftMax: leftFrames[leftFrames.length - 1].frame,
     rightMin: rightFrames[0].frame,
+    rightMax: rightFrames[rightFrames.length - 1].frame,
   };
 }

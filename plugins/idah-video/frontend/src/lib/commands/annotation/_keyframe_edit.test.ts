@@ -1,50 +1,77 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { buildKeyframeEdit } from "./_keyframe_edit";
-import type { IVideoFrameSelection } from "$lib/types";
+import { followTemporaryEnd, temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
+import type { IVideoAnnotationShape, IVideoFrameSelection } from "$lib/types";
 
 const A: [number, number][] = [
   [0, 0],
-  [1, 0],
   [1, 1],
-  [0, 1],
 ];
 const B: [number, number][] = [
   [2, 2],
-  [3, 2],
   [3, 3],
-  [2, 3],
 ];
-const NEW: [number, number][] = [
+const C: [number, number][] = [
   [5, 5],
-  [6, 5],
   [6, 6],
-  [5, 6],
 ];
 
 function kf(frame: number, points: [number, number][], angle = 0): IVideoFrameSelection {
   return { frame, angle, points };
 }
 
-describe("buildKeyframeEdit", () => {
-  const extended = (frames: IVideoFrameSelection[]) => ({ start: 10, end: 60, frames });
+function shape(frames: IVideoFrameSelection[]): IVideoAnnotationShape {
+  return { start: frames[0].frame, end: frames[frames.length - 1].frame, frames };
+}
 
-  it("writes only the edited keyframe and keeps the track length", () => {
-    const result = buildKeyframeEdit(extended([kf(10, A)]), kf(20, NEW));
-    expect(result).toEqual({ start: 10, end: 60, frames: [kf(10, A), kf(20, NEW)] });
+const record = (frames: IVideoFrameSelection[]) => ({ id: "a", shape_args: shape(frames) });
+
+afterEach(() => temporaryKeyframes.clear());
+
+describe("buildKeyframeEdit with a temporary end keyframe", () => {
+  it("moves the temporary keyframe with an earlier edit, rotation included", () => {
+    const { frames } = buildKeyframeEdit(shape([kf(0, A), kf(99, A)]), kf(24, B, 30), 99);
+    expect(frames).toEqual([kf(0, A), kf(24, B, 30), kf(99, B, 30)]);
   });
 
-  it("leaves later keyframes alone when an earlier frame is edited", () => {
-    const result = buildKeyframeEdit(extended([kf(10, A), kf(50, B)]), kf(20, NEW));
-    expect(result.frames).toEqual([kf(10, A), kf(20, NEW), kf(50, B)]);
+  it("follows the latest keyframe on the timeline, not the last one edited", () => {
+    const { frames } = buildKeyframeEdit(shape([kf(0, A), kf(74, B), kf(99, B)]), kf(24, C), 99);
+    expect(frames).toEqual([kf(0, A), kf(24, C), kf(74, B), kf(99, B)]);
   });
 
-  it("replaces the keyframe on the same frame", () => {
-    const result = buildKeyframeEdit(extended([kf(10, A)]), kf(10, NEW));
-    expect(result).toEqual({ start: 10, end: 60, frames: [kf(10, NEW)] });
+  it("moves with a first-frame edit when there is no other keyframe", () => {
+    const { frames } = buildKeyframeEdit(shape([kf(0, A), kf(99, A)]), kf(0, B), 99);
+    expect(frames).toEqual([kf(0, B), kf(99, B)]);
   });
 
-  it("grows the track when the edit falls outside it", () => {
-    const result = buildKeyframeEdit(extended([kf(10, A)]), kf(80, NEW));
-    expect([result.start, result.end]).toEqual([10, 80]);
+  it("keeps what was drawn on the temporary keyframe itself", () => {
+    const { frames } = buildKeyframeEdit(shape([kf(0, A), kf(99, A)]), kf(99, C), 99);
+    expect(frames).toEqual([kf(0, A), kf(99, C)]);
+  });
+
+  it("leaves a permanent end keyframe alone", () => {
+    const { frames } = buildKeyframeEdit(shape([kf(0, A), kf(99, B)]), kf(24, C));
+    expect(frames).toEqual([kf(0, A), kf(24, C), kf(99, B)]);
+  });
+
+  it("falls back to the keyframe before a deleted one", () => {
+    expect(followTemporaryEnd([kf(0, A), kf(24, B), kf(99, C)], 99)).toEqual([kf(0, A), kf(24, B), kf(99, B)]);
+  });
+});
+
+describe("temporaryKeyframes.frameOf", () => {
+  it("is the marked last keyframe while it matches the one before it", () => {
+    temporaryKeyframes.set("a", 99);
+    expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(99, A)]))).toBe(99);
+  });
+
+  it("is nothing once the end keyframe differs, or the track ends elsewhere", () => {
+    temporaryKeyframes.set("a", 99);
+    expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(99, B)]))).toBeUndefined();
+    expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(50, A)]))).toBeUndefined();
+  });
+
+  it("is nothing without a mark, as after a reload", () => {
+    expect(temporaryKeyframes.frameOf(record([kf(0, A), kf(99, A)]))).toBeUndefined();
   });
 });

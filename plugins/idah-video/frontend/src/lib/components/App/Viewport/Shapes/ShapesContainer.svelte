@@ -62,6 +62,7 @@
   import { centroid as centroidUtil } from "$lib/utils/math/point";
   import { getInterpolatedFrame } from "$lib/utils/interpolation";
   import { buildKeyframeEdit } from "$lib/commands/annotation/_keyframe_edit";
+  import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { sortByCreation } from "$lib/utils/annotation-order";
   import { hitTestStack } from "$lib/utils/hit-test-stack";
@@ -958,7 +959,11 @@
     if (!ann) return;
     const shape = ann.shape_args as IVideoAnnotationShape | undefined;
     if (!shape?.frames?.length) return;
-    const { frames, start, end } = buildKeyframeEdit(shape, { frame: currentFrame, points, angle });
+    const { frames, start, end } = buildKeyframeEdit(
+      shape,
+      { frame: currentFrame, points, angle },
+      temporaryKeyframes.frameOf(ann),
+    );
 
     data.annotations!.upsert({
       ...ann,

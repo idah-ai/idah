@@ -234,13 +234,3 @@ describe("shiftAndClampShape", () => {
     expect(result.frames).toHaveLength(0);
   });
 });
-
-describe("shiftAndClampShape — held track", () => {
-  it("keeps the track end past the last keyframe", () => {
-    const frames = [{ frame: 2, angle: 0, points: [[0, 0]] as [number, number][] }];
-    const result = shiftAndClampShape({ start: 2, end: 20, frames }, 5, 0, 100, "idah-video:bounding-box");
-
-    expect([result.start, result.end]).toEqual([7, 25]);
-    expect(result.frames.map((f) => f.frame)).toEqual([7]);
-  });
-});

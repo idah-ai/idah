@@ -107,8 +107,8 @@ module IdahVideo
           end
         end
 
-        # The shape on every frame it is drawn on: from its first keyframe to the
-        # end of its track.
+        # The shape on every frame it is drawn on: its keyframes and every frame
+        # between two of them.
         def collect_shape(record)
           shape_args = Keys.symbolize(record.shape_args || {})
           keyframes = Array(shape_args[:frames]).map { |f| f[:frame] }
@@ -116,7 +116,7 @@ module IdahVideo
 
           @shape_records << record
           first = [keyframes.min, shape_args[:start]].compact.max
-          last = shape_args[:end] || keyframes.max
+          last = [keyframes.max, shape_args[:end]].compact.min
 
           (first..last).each do |frame|
             geometry = Interpolator.at(record.shape_type, shape_args, frame)

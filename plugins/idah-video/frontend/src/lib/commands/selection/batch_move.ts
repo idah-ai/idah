@@ -27,6 +27,7 @@ import type { AnnotationItem } from "$lib/state/data.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import { buildKeyframeEdit } from "../annotation/_keyframe_edit";
 
 export const command = {
@@ -68,7 +69,7 @@ export function register(driver: IIdahDriverV2): void {
       // If points are empty, interpolate from surrounding keyframes
       // (same semantics as keyframe.add).
       const resolvedUpdates = updates
-        .map((u): { annotationId: string; selection: IVideoFrameSelection; snapshot: AnnotationItem } | null => {
+        .map((u) => {
           let selection = { ...u.selection };
           if (!selection.points || selection.points.length === 0) {
             const existingShape = u.snapshot.shape_args as IVideoAnnotationShape;
@@ -77,11 +78,9 @@ export function register(driver: IIdahDriverV2): void {
               selection = { ...selection, angle: result.angle, points: result.points ?? [] };
             }
           }
-          return { annotationId: u.annotationId, selection, snapshot: u.snapshot };
-        })
-        .filter(
-          (u): u is { annotationId: string; selection: IVideoFrameSelection; snapshot: AnnotationItem } => u !== null,
-        );
+          const temporaryFrame = temporaryKeyframes.frameOf(u.snapshot);
+          return { annotationId: u.annotationId, selection, snapshot: u.snapshot, temporaryFrame };
+        });
 
       if (resolvedUpdates.length === 0) return noopAction(command);
 
@@ -93,7 +92,9 @@ export function register(driver: IIdahDriverV2): void {
             const { frames, start, end } = buildKeyframeEdit(
               u.snapshot.shape_args as IVideoAnnotationShape,
               u.selection,
+              u.temporaryFrame,
             );
+            if (u.selection.frame === u.temporaryFrame) temporaryKeyframes.set(u.snapshot.id, undefined);
 
             await data.annotations!.update({
               ...u.snapshot,
@@ -107,6 +108,7 @@ export function register(driver: IIdahDriverV2): void {
           // Restore every snapshot — ALL shapes return to their pre-move
           // position in a single undo step.
           for (const u of resolvedUpdates) {
+            if (u.selection.frame === u.temporaryFrame) temporaryKeyframes.set(u.snapshot.id, u.temporaryFrame);
             await data.annotations.update(u.snapshot);
           }
         },
