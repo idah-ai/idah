@@ -15,6 +15,7 @@
 // Active only when there's a selected annotation.
 // ---------------------------------------------------------------------------
 import { uuidv7 } from "uuidv7";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 
 import type { IAnnotationRecord, IIdahDriverV2 } from "$idah/v2/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
@@ -133,11 +134,14 @@ export function register(driver: IIdahDriverV2, getCurrentFrame?: () => number):
       // instead, because the backend row still exists (deleted_at set) and a
       // plain create would collide with it.
       let hasRun = false;
+      // The right piece keeps the original end, temporary or not.
+      const temporaryFrames = targets.map((t) => temporaryKeyframes.frameOf(t.record));
 
       return {
         command: { ...command },
         async do() {
-          for (const t of targets) {
+          for (const [i, t] of targets.entries()) {
+            temporaryKeyframes.set(t.rightId, temporaryFrames[i]);
             // Update original annotation to left part
             await data.annotations!.update({
               ...t.record,

@@ -198,7 +198,7 @@ export class CommandManagerV2 {
             throw e;
           }
         })
-        .then(() => this.notifyStackChanged())
+        .finally(() => this.notifyStackChanged())
         .catch((e) => console.error("[cmd] redo error:", e));
 
       did = true;

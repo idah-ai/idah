@@ -61,6 +61,8 @@
   import type { Point } from "$lib/utils/math/point";
   import { centroid as centroidUtil } from "$lib/utils/math/point";
   import { getInterpolatedFrame } from "$lib/utils/interpolation";
+  import { buildKeyframeEdit } from "$lib/commands/annotation/_keyframe_edit";
+  import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
   import { sortByCreation } from "$lib/utils/annotation-order";
   import { hitTestStack } from "$lib/utils/hit-test-stack";
@@ -80,6 +82,7 @@
     frame: number;
     annotations_promise: Promise<IVideoAnnotationRecord[]>;
     children: Snippet;
+    toolPanel?: Snippet<[HTMLDivElement | null]>;
     onSelectAnnotation: (annotation?: IVideoAnnotationRecord) => void;
     onSelection: (type: string, frame: number, points?: Point[], angle?: number, id?: string) => void;
     onAddNewNote: (params: OnAddNewNoteParams) => void;
@@ -94,6 +97,7 @@
   let {
     frame,
     children,
+    toolPanel,
     onSelection,
     onAddNewNote,
     isPlaying,
@@ -103,6 +107,7 @@
 
   // ── SVG element ref ───────────────────────────────────────────────────
   let svgEl: SVGSVGElement | undefined = $state();
+  let containerEl: HTMLDivElement | null = $state(null);
 
   // ── Mouse state ───────────────────────────────────────────────────────
   let mousePosition: Point = $state([0, 0]);
@@ -954,19 +959,15 @@
     if (!ann) return;
     const shape = ann.shape_args as IVideoAnnotationShape | undefined;
     if (!shape?.frames?.length) return;
-    const frames = [...shape.frames];
-    const existingIdx = frames.findIndex((f) => f.frame === currentFrame);
-    const newSelection: IVideoFrameSelection = { frame: currentFrame, points, angle };
-    if (existingIdx >= 0) frames[existingIdx] = newSelection;
-    else frames.push(newSelection);
-    frames.sort((a, b) => a.frame - b.frame);
-
-    const min = frames.reduce((m, f) => Math.min(m, f.frame), Infinity);
-    const max = frames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
+    const { frames, start, end } = buildKeyframeEdit(
+      shape,
+      { frame: currentFrame, points, angle },
+      temporaryKeyframes.frameOf(ann),
+    );
 
     data.annotations!.upsert({
       ...ann,
-      shape_args: { ...shape, start: min, end: max, frames },
+      shape_args: { ...shape, start, end, frames },
     } as any);
   }
 
@@ -1060,7 +1061,11 @@
 <!-- Left is tracked here, not on the svg: the frame-pending overlay covers the svg on
      every seek, which would count as leaving it while the cursor has not moved. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={cn("shapes-container flex-1", pointer)} onmouseleave={() => (_cursorInside = false)}>
+<div
+  bind:this={containerEl}
+  class={cn("shapes-container flex-1", pointer)}
+  onmouseleave={() => (_cursorInside = false)}
+>
   <!-- Layer 0: Viewport with video content -->
   <div class="viewport-layer">
     <Viewport bind:this={zoomableElement} onPanStart={() => (isPanning = true)} onPanStop={() => (isPanning = false)}>
@@ -1204,6 +1209,7 @@
 
   <!-- Layer 2: Frame-pending blocking overlay -->
   <FramePendingOverlay {zoomableElement} />
+  {@render toolPanel?.(containerEl)}
 </div>
 
 <style>

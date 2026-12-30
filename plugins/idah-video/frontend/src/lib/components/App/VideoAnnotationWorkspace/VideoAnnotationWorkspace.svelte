@@ -19,11 +19,12 @@
   import { entryRoot } from "$lib/state/entry-root.svelte";
   import { media } from "$lib/state/media.svelte";
   import { selection } from "$lib/state/selection.svelte";
-  import { BOUNDING_BOX_MODE, POLYGON_MODE, viewport } from "$lib/state/viewport.svelte";
+  import { POLYGON_MODE, viewport } from "$lib/state/viewport.svelte";
+  import { ui } from "$lib/state/ui.svelte";
+  import { createExtendedShape } from "$lib/utils/annotation-extension";
   import { annotation } from "$lib/state/annotation.svelte";
   import { categoryPicker } from "$lib/state/category-picker";
   import {
-    VIDEO_BOUNDING_BOX as IDAH_VIDEO_BOUNDING_BOX,
     VIDEO_POLYGON as IDAH_VIDEO_POLYGON,
     ENTRY_ROOT,
     VIDEO_FRAME,
@@ -35,11 +36,14 @@
   import PropertiesSidebar from "$lib/components/App/CategorySelector/PropertiesCategorySelector.svelte";
   import ContextMenu from "$lib/components/App/ContextMenu/ContextMenu.svelte";
   import DebugConsole from "$lib/components/App/DebugConsole.svelte";
+  import FloatingToolPanel from "$lib/components/App/FloatingToolPanel/FloatingToolPanel.svelte";
+  import AnnotationExtensionConfigurations from "$lib/components/App/FloatingToolPanel/AnnotationExtensionConfigurations.svelte";
   import SelectionPanel from "$lib/components/App/SelectionPanel/SelectionPanel.svelte";
   import ShapesContainer from "$lib/components/App/Viewport/Shapes/ShapesContainer.svelte";
   import Video from "$lib/components/App/Viewport/Video.svelte";
   import VideoCanvas from "$lib/components/App/Viewport/VideoCanvas.svelte";
   import ConfirmDialog from "$lib/components/App/ConfirmDialog/ConfirmDialog.svelte";
+  import { confirmDialogState } from "$lib/components/App/ConfirmDialog/confirm-dialog";
   import { showConfirmDeleteAnnotationsDialog } from "$lib/components/App/ConfirmDialog/confirm-delete";
   import { draft as polygonDraft } from "$lib/commands/annotation/polygon.add_point.svelte";
 
@@ -79,6 +83,7 @@
   let mediaInfo: { meta: Record<string, unknown> } | undefined = $state(undefined);
   let editable = $derived<boolean>(editableWorkflowSteps.includes(workflowStep) && !viewport.isReviewWorkspace);
   let isNoteMode = $derived(mode === "note");
+  let isDrawingMode = $derived(isDrawingShape(mode));
 
   let player: Video | undefined = $state();
   let player_container: HTMLDivElement | undefined = $state();
@@ -124,22 +129,37 @@
   let overlay: ShapesContainer | undefined = $state();
   let showPopOver = $state(false);
 
+  function isDrawingShape(type: string): boolean {
+    return Boolean(getDriver().config[type]) && !NON_DRAWABLE_SHAPE_TYPES.has(type);
+  }
+
+  function createAnnotationShape(type: string, frame: number, points: Point[], angle: number): AnnotationShape {
+    switch (type) {
+      case "default":
+        return { type };
+      case VIDEO_FRAME:
+        return { type, start: frame, end: frame, frames: [] };
+      case ENTRY_ROOT:
+        return entryRootFullRangeShape();
+      default:
+        if (!isDrawingShape(type)) throw `unhandled type ${type}`;
+        return {
+          type,
+          ...createExtendedShape(
+            { frame, points, angle: type === IDAH_VIDEO_POLYGON ? 0 : angle },
+            media.totalFrames,
+            ui.annotationExtension,
+          ),
+        };
+    }
+  }
+
   /** Pending annotation (shape + value) waiting for category confirmation. */
   let pendingAnnotation = $derived.by<IVideoAnnotationRecord | undefined>(() => {
     if (!shapeSelectionArgs) return undefined;
     const [type, frame, points, angle] = shapeSelectionArgs;
-    let shape: AnnotationShape = { type };
-    switch (type) {
-      case IDAH_VIDEO_BOUNDING_BOX:
-        shape = { ...shape, start: frame, end: frame, frames: [{ frame, angle, points }] };
-        break;
-      case IDAH_VIDEO_POLYGON:
-        shape = { ...shape, start: frame, end: frame, frames: [{ frame, points, angle: 0 }] };
-        break;
-      default:
-        return undefined;
-    }
-    const { type: _t, ...shapeArgs } = shape;
+    if (!isDrawingShape(type)) return undefined;
+    const { type: _t, ...shapeArgs } = createAnnotationShape(type, frame, points, angle);
     return {
       id: "pending",
       shape_type: type,
@@ -170,6 +190,9 @@
         return;
       }
 
+      // Let the confirmation dialog handle its own keys while it is open.
+      if ($confirmDialogState.open) return;
+
       const activeElement = document.activeElement as HTMLElement | null;
       const isTyping =
         activeElement?.tagName === "INPUT" || activeElement?.tagName === "TEXTAREA" || activeElement?.isContentEditable;
@@ -198,12 +221,12 @@
 
     // Reset pendingValue when getting out of drawing modes,
     // to avoid stale pendingValue when user switches back to drawing mode later
-    if (viewportMode !== BOUNDING_BOX_MODE && viewportMode !== POLYGON_MODE) {
+    if (!isDrawingShape(viewportMode)) {
       resetPending();
     }
 
     // Deselect group or annotation when switching to drawing modes
-    if (viewport.isCreationMode) selection.deselect();
+    if (isDrawingShape(viewportMode) || viewport.isCreationMode) selection.deselect();
   });
 
   onMount(async () => {
@@ -384,25 +407,7 @@
     let attributes = $state.snapshot(pendingValue) as AnnotationAttributes;
     let category = pendingCategory;
 
-    let shape: AnnotationShape = { type };
-    switch (type) {
-      case "default":
-        break;
-      case IDAH_VIDEO_BOUNDING_BOX:
-        shape = { ...shape, start: frame, end: frame, frames: [{ frame, angle, points }] };
-        break;
-      case IDAH_VIDEO_POLYGON:
-        shape = { ...shape, start: frame, end: frame, frames: [{ frame, points, angle: 0 }] };
-        break;
-      case VIDEO_FRAME:
-        shape = { ...shape, start: frame, end: frame, frames: [] };
-        break;
-      case ENTRY_ROOT:
-        shape = entryRootFullRangeShape();
-        break;
-      default:
-        throw `unhandled type ${type}`;
-    }
+    const shape = createAnnotationShape(type, frame, points, angle);
 
     shapeSelectionArgs = undefined;
     resetPending();
@@ -423,41 +428,7 @@
       let annotation_category_from = $state.snapshot(pendingCategory);
       let annotation_properties_from = $state.snapshot(pendingValue) as AnnotationAttributes;
 
-      // todo proper validation
-      let shape: AnnotationShape = { type };
-      switch (type) {
-        case "default":
-          break;
-        case IDAH_VIDEO_BOUNDING_BOX:
-          shape = {
-            ...shape,
-            start: frame,
-            end: frame,
-            frames: [{ frame, angle, points }],
-          };
-          break;
-        case IDAH_VIDEO_POLYGON:
-          shape = {
-            ...shape,
-            start: frame,
-            end: frame,
-            frames: [{ frame, points, angle: 0 }],
-          };
-          break;
-        case VIDEO_FRAME:
-          shape = {
-            ...shape,
-            start: frame,
-            end: frame,
-            frames: [],
-          };
-          break;
-        case ENTRY_ROOT:
-          shape = entryRootFullRangeShape();
-          break;
-        default:
-          throw `unhandled type ${type}`;
-      }
+      const shape = createAnnotationShape(type, frame, points, angle);
 
       if (
         getDriver().config[type]?.values.some((v) => v.id == annotation_category_from) &&
@@ -862,6 +833,11 @@
                   isPlaying={viewport.video.status === "play"}
                 >
                   <VideoCanvas bind:canvas={canvasElement} bind:element={player_container} />
+                  {#snippet toolPanel(containerEl)}
+                    <FloatingToolPanel {containerEl} open={editable && isDrawingMode && !showPopOver}>
+                      <AnnotationExtensionConfigurations />
+                    </FloatingToolPanel>
+                  {/snippet}
                 </ShapesContainer>
               {/if}
 

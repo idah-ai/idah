@@ -15,6 +15,7 @@ import type { IVideoFrameSelection } from "$lib/types";
 import type { AnnotationItem } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { followTemporaryEnd, temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
 
@@ -80,6 +81,7 @@ export function register(driver: IIdahDriverV2): void {
       // Removing the last remaining keyframe must delete the whole annotation —
       // an annotation with zero keyframes is invalid and must never persist.
       const isLastKeyframe = frames.length === 1;
+      const temporaryFrame = temporaryKeyframes.frameOf(record);
 
       return {
         command: { ...command },
@@ -94,7 +96,10 @@ export function register(driver: IIdahDriverV2): void {
             return;
           }
 
-          const newFrames = frames.filter((f) => f.frame !== frame);
+          const newFrames = followTemporaryEnd(
+            frames.filter((f) => f.frame !== frame),
+            temporaryFrame,
+          );
           const min = newFrames.reduce((m, f) => Math.min(m, f.frame), Infinity);
           const max = newFrames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
 

@@ -35,6 +35,18 @@ describe("selection state", () => {
     });
   });
 
+  it("resolves and deduplicates tracks selected through annotations and group IDs", () => {
+    mockItems.push(
+      { ...mockAnn("a"), metadata: { group_id: "track" } },
+      { ...mockAnn("b"), metadata: { group_id: "track" } },
+      mockAnn("standalone"),
+      { ...mockAnn("frame-tag"), shape_type: "idah-video:frame" },
+    );
+    selection.selectGroup("track");
+    selection.addAnnotations(["a", "b", "standalone", "frame-tag", "missing"]);
+    expect(selection.selectedTrackIds).toEqual(new Set(["track", "standalone"]));
+  });
+
   describe("selectAnnotation", () => {
     it("selects a single annotation", () => {
       const ann = mockAnn("ann-001");

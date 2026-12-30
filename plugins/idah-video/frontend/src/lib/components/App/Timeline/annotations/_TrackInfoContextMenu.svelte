@@ -3,7 +3,7 @@
   import Button from "$lib/components/ui/Button/Button.svelte";
   import Separator from "$lib/components/ui/Separator/Separator.svelte";
 
-  import { getGroupContextMenus } from "$lib/components/App/Timeline/annotations/menus";
+  import { getEndTrackHereMenu, getGroupContextMenus } from "$lib/components/App/Timeline/annotations/menus";
   import { getDriver } from "$lib/state/driver.svelte";
   import { annotation } from "$lib/state/annotation.svelte";
   import { selection } from "$lib/state/selection.svelte";
@@ -20,11 +20,16 @@
     trackId?: string;
     frame?: number;
     items?: TimelineItem[];
+    kind?: TrackData["kind"];
   }
-  let { track, trackId, frame, items }: Props = $props();
+  let { track, trackId, frame, items, kind }: Props = $props();
 
   // ── Track title context menus (existing) ──────────────────────────────
-  let groupMenus = $derived(track ? getGroupContextMenus({ track }) : null);
+  let groupMenus = $derived(track ? {
+    ...getGroupContextMenus({ track }),
+    danger: { items: { deleteAfter: getEndTrackHereMenu(viewport.video.currentFrame.value) } },
+  } : null);
+  let endTrackHere = $derived(getEndTrackHereMenu(frame ?? viewport.video.currentFrame.value));
   let annotationIsLocked = $derived(trackId && items ? items.some((item) => annotation.isLocked(item.rawData)) : false);
   let disabled = $derived(annotationIsLocked || !isEditable());
 
@@ -247,6 +252,17 @@
       {#if !prevAnnotation && !nextAnnotation}
         <div class="text-muted-foreground px-4 py-2 text-xs">No annotations to extend</div>
       {/if}
+    {/if}
+    {#if kind !== "tagging"}
+      {@const Icon = endTrackHere.icon!}
+      <Separator class="my-1" />
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div role="none" onclick={(e) => { if (endTrackHere.disabled) e.stopPropagation(); }}>
+        <Button variant="destructive-ghost" size="sm" class="mx-1 w-full justify-start" disabled={endTrackHere.disabled} onclick={endTrackHere.onClick}>
+          <Icon />
+          {endTrackHere.label}
+        </Button>
+      </div>
     {/if}
   {/if}
 </div>

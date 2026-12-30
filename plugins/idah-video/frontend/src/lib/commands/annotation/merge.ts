@@ -14,6 +14,7 @@ import type { AnnotationItem } from "$lib/state/data.svelte";
 import { data } from "$lib/state/data.svelte";
 import { selection } from "$lib/state/selection.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
 import { isEditable } from "$lib/state/editor.svelte";
 import { showToast } from "$lib/components/ui/Toast/index.svelte";
 import { noopAction } from "..";
@@ -57,9 +58,17 @@ export function register(driver: IIdahDriverV2): void {
         return noopAction(command);
       }
 
+      // The merged track ends where its last piece did, temporary or not.
+      const tail = [plan.survivor, ...plan.absorbed].reduce((a, b) =>
+        (b.shape_args.end as number) > (a.shape_args.end as number) ? b : a,
+      );
+      const temporaryFrame = temporaryKeyframes.frameOf(tail);
+      const previousMark = temporaryKeyframes.get(plan.survivor.id);
+
       return {
         command: { ...command },
         async do() {
+          temporaryKeyframes.set(plan.merged.id, temporaryFrame);
           await data.annotations!.update(plan.merged);
           for (const r of plan.absorbed) await data.annotations!.delete(r.id);
           selection.selectAnnotation(plan.merged);
@@ -69,6 +78,7 @@ export function register(driver: IIdahDriverV2): void {
           });
         },
         async undo() {
+          temporaryKeyframes.set(plan.survivor.id, previousMark);
           await data.annotations!.update(plan.survivor);
           for (const r of plan.absorbed) await data.annotations!.restore(r);
           selection.selectAnnotations([plan.survivor.id, ...plan.absorbed.map((r) => r.id)]);

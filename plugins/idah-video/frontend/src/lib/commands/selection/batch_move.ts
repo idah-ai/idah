@@ -27,6 +27,8 @@ import type { AnnotationItem } from "$lib/state/data.svelte";
 import { noopAction } from "..";
 import { isEditable } from "$lib/state/editor.svelte";
 import { viewport } from "$lib/state/viewport.svelte";
+import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
+import { buildKeyframeEdit } from "../annotation/_keyframe_edit";
 
 export const command = {
   name: "idah-video:selection.batch-move",
@@ -67,7 +69,7 @@ export function register(driver: IIdahDriverV2): void {
       // If points are empty, interpolate from surrounding keyframes
       // (same semantics as keyframe.add).
       const resolvedUpdates = updates
-        .map((u): { annotationId: string; selection: IVideoFrameSelection; snapshot: AnnotationItem } | null => {
+        .map((u) => {
           let selection = { ...u.selection };
           if (!selection.points || selection.points.length === 0) {
             const existingShape = u.snapshot.shape_args as IVideoAnnotationShape;
@@ -76,9 +78,9 @@ export function register(driver: IIdahDriverV2): void {
               selection = { ...selection, angle: result.angle, points: result.points ?? [] };
             }
           }
-          return { annotationId: u.annotationId, selection, snapshot: u.snapshot };
-        })
-        .filter((u): u is { annotationId: string; selection: IVideoFrameSelection; snapshot: AnnotationItem } => u !== null);
+          const temporaryFrame = temporaryKeyframes.frameOf(u.snapshot);
+          return { annotationId: u.annotationId, selection, snapshot: u.snapshot, temporaryFrame };
+        });
 
       if (resolvedUpdates.length === 0) return noopAction(command);
 
@@ -87,28 +89,26 @@ export function register(driver: IIdahDriverV2): void {
         async do() {
           // Apply every update — one keyframe write per annotation.
           for (const u of resolvedUpdates) {
-            const frames = [...((u.snapshot.shape_args.frames as IVideoFrameSelection[]) ?? [])];
-            const existing = frames.findIndex((f) => f.frame === u.selection.frame);
-            if (existing >= 0) frames[existing] = u.selection;
-            else frames.push(u.selection);
-            frames.sort((a, b) => a.frame - b.frame);
-
-            const min = frames.reduce((m, f) => Math.min(m, f.frame), Infinity);
-            const max = frames.reduce((m, f) => Math.max(m, f.frame), -Infinity);
+            const { frames, start, end } = buildKeyframeEdit(
+              u.snapshot.shape_args as IVideoAnnotationShape,
+              u.selection,
+              u.temporaryFrame,
+            );
+            if (u.selection.frame === u.temporaryFrame) temporaryKeyframes.set(u.snapshot.id, undefined);
 
             await data.annotations!.update({
               ...u.snapshot,
-              shape_args: { ...u.snapshot.shape_args, start: min, end: max, frames },
+              shape_args: { ...u.snapshot.shape_args, start, end, frames },
             });
           }
-          viewport.video.currentFrame.value =
-            resolvedUpdates[0]?.selection.frame ?? viewport.video.currentFrame.value;
+          viewport.video.currentFrame.value = resolvedUpdates[0]?.selection.frame ?? viewport.video.currentFrame.value;
         },
         async undo() {
           if (!data.annotations) return;
           // Restore every snapshot — ALL shapes return to their pre-move
           // position in a single undo step.
           for (const u of resolvedUpdates) {
+            if (u.selection.frame === u.temporaryFrame) temporaryKeyframes.set(u.snapshot.id, u.temporaryFrame);
             await data.annotations.update(u.snapshot);
           }
         },

@@ -11,6 +11,7 @@
   import { annotation as annotationState } from "$lib/state/annotation.svelte";
   import { activeNoteId, focusNote, notes, pendingNoteScene } from "$lib/state/data.svelte";
   import { selection } from "$lib/state/selection.svelte";
+  import { temporaryKeyframes } from "$lib/state/temporary-keyframes.svelte";
   import { viewport } from "$lib/state/viewport.svelte";
   import { resolveAnnotationColor } from "$lib/utils/color";
 
@@ -48,6 +49,8 @@
     return annotation.shape_args.frames.map((f: { frame: number }) => f.frame);
   });
 
+  const temporaryFrame = $derived(viewport.isReviewWorkspace ? undefined : temporaryKeyframes.frameOf(annotation));
+
   // Compute color using the same annotationColor() as the viewport shapes
   let color = $derived.by(() => resolveAnnotationColor(annotation));
 
@@ -60,14 +63,14 @@
   let isSelected = $derived(selection.isAnnotationSelected(annotation.id));
 
   // Functions
-  function handleOnContextMenu(e: MouseEvent) {
+  function handleOnContextMenu(e: MouseEvent, keyframe?: number) {
     e.preventDefault();
 
     // Compute the frame under the cursor from the mouse position within the block
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const relX = e.clientX - rect.left;
     const rangeSpan = endRange - startRange + 1;
-    const hoverFrame = Math.min(endRange, Math.floor(startRange + (relX / rect.width) * rangeSpan));
+    const hoverFrame = keyframe ?? Math.max(startRange, Math.min(endRange, Math.floor(startRange + (relX / rect.width) * rangeSpan)));
 
     const contextMenuProps: ContextMenuComponentProps = {
       item,
@@ -76,7 +79,7 @@
 
     /* Select annotation — keep the current selection when this one is already
        selected (mirrors the track right-click in Timeline/_Track.svelte). */
-    if (!selection.isAnnotationSelected(annotation.id)) selection.selectAnnotation(annotation);
+    if (!selection.selectedTrackIds.has(trackId)) selection.selectAnnotation(annotation);
 
     showContextMenu(TrackBlockContextMenu as ContextMenuComponent, contextMenuProps, e.clientX, e.clientY);
   }
@@ -92,6 +95,7 @@
 
   function handleKeyframeContextMenu(e: MouseEvent, keyframe: number) {
     e.preventDefault();
+    e.stopPropagation();
     if (viewport.isReviewWorkspace) {
       // In review mode — show note selection menu
       const notesAtFrame = notes.list.filter((n) => {
@@ -111,7 +115,7 @@
       return;
     }
     // Editor mode — show annotation menu
-    handleOnContextMenu(e);
+    handleOnContextMenu(e, keyframe);
   }
 
   function isPendingFrame(keyframe: number): boolean {
@@ -169,21 +173,29 @@
   {#each keyframes as keyframe, idx (`${keyframe}-${idx}`)}
     {@const position = ((keyframe - startRange) / rangeSize) * 100}
     {@const width = (100 / rangeSize) * 0.9}
+    {@const isTemporary = keyframe === temporaryFrame}
     <div
       role="button"
       tabindex="-1"
-      class="absolute translate-x-[5%] rounded-sm focus:outline-none"
+      class="absolute rounded-sm focus:outline-none"
+      class:translate-x-[5%]={!isTemporary}
       class:opacity-50={isPendingFrame(keyframe)}
       class:cursor-pointer={!isPendingFrame(keyframe)}
       style:top="6px"
       style:height="calc(100% - {6 * 2}px)"
-      style:left="{position}%"
+      style:left={isTemporary ? undefined : `${position}%`}
+      style:right={isTemporary ? "1px" : undefined}
+      style:min-width={isTemporary ? "8px" : undefined}
       style:width="{width}%"
       style:background-color={isPendingFrame(keyframe)
         ? "var(--muted-foreground)"
-        : isHidden
-          ? `color-mix(in srgb, ${color} 35%, transparent)`
-          : color}
+        : isTemporary
+          ? "var(--background)"
+          : isHidden
+            ? `color-mix(in srgb, ${color} 35%, transparent)`
+            : color}
+      style:border={isTemporary ? `2px dashed ${color}` : undefined}
+      title={isTemporary ? "Temporary: follows your earlier edits" : undefined}
       onclick={(e) => handleKeyframeClick(e, keyframe)}
       oncontextmenu={(e) => handleKeyframeContextMenu(e, keyframe)}
       onkeypress={() => {}}

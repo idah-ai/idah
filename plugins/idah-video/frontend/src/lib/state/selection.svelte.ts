@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import type { IAnnotationRecord } from "$idah/v2/types";
 import { data } from "$lib/state/data.svelte";
+import { getAnnotationGroupId, NON_DRAWABLE_SHAPE_TYPES } from "$lib/types";
 
 // ── Types (backward-compatible exports) ────────────────────────────────
 export interface IAnnotationSelection {
@@ -68,6 +69,16 @@ export const selection = {
 
   get selectedGroupIds(): ReadonlySet<string> {
     return _selectedGroupIds;
+  },
+
+  /** Timeline track IDs implied by both group and drawable annotation selections. */
+  get selectedTrackIds(): ReadonlySet<string> {
+    const trackIds = new Set(_selectedGroupIds);
+    if (_selectedAnnotationIds.size === 0) return trackIds;
+    for (const record of resolveAnnotations()) {
+      if (!NON_DRAWABLE_SHAPE_TYPES.has(record.shape_type)) trackIds.add(getAnnotationGroupId(record));
+    }
+    return trackIds;
   },
 
   get selectedAnnotations(): IAnnotationRecord[] {
